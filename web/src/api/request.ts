@@ -30,6 +30,11 @@ function withProof({ method = 'GET', headers }: RequestInit) {
   return sent
 }
 
+async function contentOf(response: Response): Promise<unknown> {
+  if (response.headers.get('content-type')?.includes('json')) return response.json()
+  return response.headers.has('content-disposition') ? response.blob() : undefined
+}
+
 export async function request<T>(url: string, options: RequestInit): Promise<T> {
   const timeLimit = AbortSignal.timeout(TIME_LIMIT)
   const signal = options.signal ? AbortSignal.any([options.signal, timeLimit]) : timeLimit
@@ -37,8 +42,10 @@ export async function request<T>(url: string, options: RequestInit): Promise<T> 
     if (options.signal?.aborted) throw failure
     throw new RequestFailed('The server cannot be reached. Try again in a moment.')
   })
-  const isJson = response.headers.get('content-type')?.includes('json') ?? false
-  const content: unknown = isJson ? await response.json() : undefined
+  const content = await contentOf(response).catch((failure: unknown) => {
+    if (options.signal?.aborted) throw failure
+    throw new RequestFailed('The answer broke off. Try again in a moment.')
+  })
   if (!response.ok) {
     const problem = content as ProblemWithDetails | undefined
     const login = wayToLogin(url, { status: response.status, type: problem?.type })

@@ -133,3 +133,26 @@ test('a choice that always has a value cannot be emptied and is not a filter to 
   expect(address()).toBe('?kind=jobs')
   expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
 })
+
+test('a field for a whole name waits until the person leaves it', async () => {
+  const { address } = show(<FilterBar filters={[{ type: 'search', name: 'person', label: 'Customer', whole: 'Full username' }]} />)
+  expect(screen.getByPlaceholderText('Full username')).toBeTruthy()
+  type('maria')
+  await pass(1000)
+  expect(address()).toBe('')
+  fireEvent.blur(screen.getByLabelText('Customer'))
+  await pass(0)
+  expect(address()).toBe('?person=maria')
+})
+
+test('a day is chosen, kept in the address and cleared', async () => {
+  const { address } = show(<FilterBar filters={[{ type: 'date', name: 'from', label: 'From' }]} />)
+  const field = screen.getByLabelText<HTMLInputElement>('From')
+  expect(field.type).toBe('date')
+  fireEvent.change(field, { target: { value: '2026-12-24' } })
+  await pass(300)
+  expect(address()).toBe('?from=2026-12-24')
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+  await pass(0)
+  expect(address()).toBe('')
+})

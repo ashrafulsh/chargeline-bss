@@ -5,7 +5,8 @@ import { useAddress } from './address'
 const SETTLE_MILLIS = 300
 
 export type Filter =
-  | { type: 'search'; name: string; label: string }
+  | { type: 'search'; name: string; label: string; whole?: string }
+  | { type: 'date'; name: string; label: string }
   | { type: 'choice'; name: string; label: string; options: { value: string; label: string }[]; initial?: string }
 
 interface FieldProps {
@@ -14,7 +15,7 @@ interface FieldProps {
   onChange: (value: string) => void
 }
 
-function SearchField({ id, value, onChange }: FieldProps) {
+function TypedField({ id, value, onChange, type, whole }: FieldProps & { type: 'search' | 'date'; whole?: string | undefined }) {
   const [typed, setTyped] = useState(value)
   const [sent, setSent] = useState(value)
   const [seen, setSeen] = useState(value)
@@ -25,22 +26,26 @@ function SearchField({ id, value, onChange }: FieldProps) {
       setTyped(value)
     }
   }
-  const settle = useEffectEvent(() => {
+  const send = () => {
+    if (typed === sent) return
     setSent(typed)
     onChange(typed)
-  })
+  }
+  const settle = useEffectEvent(send)
   useEffect(() => {
-    if (typed === sent) return
+    if (whole || typed === sent) return
     const timer = setTimeout(settle, SETTLE_MILLIS)
     return () => {
       clearTimeout(timer)
     }
-  }, [typed, sent])
+  }, [typed, sent, whole])
   return (
     <Input
       id={id}
-      type="search"
+      type={type}
       value={typed}
+      placeholder={whole}
+      {...(whole ? { onBlur: send, onPressEnter: send } : {})}
       onChange={(event) => {
         setTyped(event.target.value)
       }}
@@ -53,8 +58,8 @@ function FilterField({ filter, value, onChange }: { filter: Filter; value: strin
   return (
     <div className={`cl-filter cl-filter-${filter.type}`}>
       <label htmlFor={id}>{filter.label}</label>
-      {filter.type === 'search' ? (
-        <SearchField id={id} value={value} onChange={onChange} />
+      {filter.type !== 'choice' ? (
+        <TypedField id={id} value={value} onChange={onChange} type={filter.type} whole={filter.type === 'search' ? filter.whole : undefined} />
       ) : (
         <Select
           id={id}
@@ -74,7 +79,7 @@ function FilterField({ filter, value, onChange }: { filter: Filter; value: strin
 export function FilterBar({ filters }: { filters: Filter[] }) {
   const { params, change } = useAddress()
   const [cleared, setCleared] = useState(0)
-  const clearable = filters.filter((filter) => filter.type === 'search' || filter.initial === undefined)
+  const clearable = filters.filter((filter) => filter.type !== 'choice' || filter.initial === undefined)
   const used = clearable.some(({ name }) => params.has(name))
   return (
     <div role="search" className="cl-filters">
@@ -84,7 +89,7 @@ export function FilterBar({ filters }: { filters: Filter[] }) {
           filter={filter}
           value={params.get(filter.name) ?? ''}
           onChange={(value) => {
-            change({ [filter.name]: value }, { replace: filter.type === 'search' })
+            change({ [filter.name]: value }, { replace: filter.type !== 'choice' })
           }}
         />
       ))}

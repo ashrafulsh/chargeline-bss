@@ -67,6 +67,10 @@ export const routes: RouteObject[] = [
                 ],
               },
               {
+                element: <Needs permission="audit.read" />,
+                children: [{ path: '/console/audit', lazy: async () => ({ Component: (await import('./audit/AuditPage')).AuditPage }) }],
+              },
+              {
                 element: <Needs permission="ops.deadletter" />,
                 children: [
                   { path: '/console/ops/dead-letters', lazy: async () => ({ Component: (await import('./ops/DeadLettersPage')).DeadLettersPage }) },

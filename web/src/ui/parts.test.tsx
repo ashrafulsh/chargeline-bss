@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { Amount, AppFrame, ChoiceList, ConfirmAction, FormField, FormPage, IdText, LinkButton, StateView, StatusTag, When } from './index'
+import { Amount, AppFrame, Changes, ChoiceList, ConfirmAction, FormField, FormPage, IdText, LinkButton, StateView, StatusTag, When } from './index'
 import { show } from './testing'
 
 afterEach(() => {
@@ -159,4 +159,10 @@ test('a list of choices has a name, explains each choice and gives back what is 
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await screen.findByText('Saved.')
   expect(save.mock.calls).toEqual([[{ roles: ['agent', 'auditor'] }]])
+})
+
+test('a change shows lists as words and tells an empty list from a missing value', () => {
+  show(<Changes before={{ roles: ['agent', 'supervisor'], limit: { amount: '5.00' } }} after={{ roles: [], limit: undefined }} />)
+  expect(screen.getByRole('row', { name: 'roles agent, supervisor none' })).toBeTruthy()
+  expect(screen.getByRole('row', { name: 'limit {"amount":"5.00"} –' })).toBeTruthy()
 })

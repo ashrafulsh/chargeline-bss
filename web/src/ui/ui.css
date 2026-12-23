@@ -176,6 +176,9 @@ section + section {
   gap: 6px;
   white-space: nowrap;
 }
+.cl-facts .cl-status .cl-one-line {
+  align-self: baseline;
+}
 .cl-id {
   display: inline-flex;
   align-items: center;
@@ -261,6 +264,26 @@ section + section {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.cl-values {
+  width: 100%;
+  margin-bottom: var(--cl-space-5);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.cl-values :is(th, td) {
+  padding: var(--cl-space-2) var(--cl-space-2) var(--cl-space-2) 0;
+  border-bottom: 1px solid var(--cl-line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.cl-values :is(thead, tbody th) {
+  color: var(--cl-muted);
+}
+.cl-values td:last-child {
+  font-weight: 600;
+}
 .cl-pages {
   display: flex;
   justify-content: flex-end;
@@ -289,6 +312,12 @@ section + section {
 }
 .cl-filter-choice {
   flex: 0 1 180px;
+}
+.cl-filter-date {
+  flex: 0 1 150px;
+}
+.cl-filter-date ::-webkit-datetime-edit {
+  margin-block: -1px;
 }
 .cl-form {
   max-width: 640px;
