@@ -21,6 +21,10 @@ final class Staff {
 
   private Staff() {}
 
+  static void createAgain() {
+    createdByTheScript();
+  }
+
   static TestBrowser signedIn(String username) {
     TestBrowser browser = new TestBrowser();
     HttpResponse<String> landed = signIn(browser, username, "/console");

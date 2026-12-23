@@ -277,7 +277,7 @@ services:
       - keycloak-data:/opt/keycloak/data
       - keycloak-build:/opt/keycloak/lib/quarkus
     healthcheck:
-      test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready"]
+      test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready", "http://127.0.0.1:8080/realms/chargeline/.well-known/openid-configuration"]
       start_period: 120s
       start_interval: 5s
       interval: 30s

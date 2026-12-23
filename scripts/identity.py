@@ -78,12 +78,12 @@ class Admin:
         self.give(self.find(username)["id"], role)
 
     def give(self, user, role):
+        path = f"/users/{user}/role-mappings/realm"
+        if role in [given["name"] for given in self.call("GET", path)]:
+            return
         described = self.call("GET", f"/roles/{role}")
-        self.call(
-            "POST",
-            f"/users/{user}/role-mappings/realm",
-            [{"id": described["id"], "name": described["name"]}],
-        )
+        self.call("POST", path, [{"id": described["id"], "name": described["name"]}])
+        self.call("POST", f"/users/{user}/logout")
 
 
 def send(method, url, data, headers):
@@ -126,6 +126,7 @@ def first_admin(slug, tenant):
         print(f"{username} exists and is kept")
         return
     password = text(20)
+    print(f"{username} can sign in once with this password: {password}", flush=True)
     admin.create(
         username,
         "First",
@@ -134,7 +135,6 @@ def first_admin(slug, tenant):
         tenant,
         [{"type": "password", "value": password, "temporary": True}],
     )
-    print(f"{username} can sign in once with this password: {password}")
 
 
 def demo_staff(tenants):
@@ -150,6 +150,7 @@ def demo_staff(tenants):
                     json.dump(known, target, indent=2)
             user = admin.find(username)
             if user and not fresh and user["attributes"]["tenant_id"] == [tenants[slug]]:
+                admin.give(user["id"], role)
                 continue
             if user:
                 admin.call("DELETE", f"/users/{user['id']}")

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 class LoginSessions {
 
-  private static final Duration LONGEST_LOGIN = Duration.ofHours(8);
+  static final Duration LONGEST_LOGIN = Duration.ofHours(8);
 
   private final StringRedisTemplate redis;
   private final SessionRepository<?> sessions;

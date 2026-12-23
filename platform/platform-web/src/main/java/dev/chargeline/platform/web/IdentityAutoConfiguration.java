@@ -8,12 +8,16 @@ import com.nimbusds.jose.util.DefaultResourceRetriever;
 import jakarta.servlet.DispatcherType;
 import java.time.Duration;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -23,6 +27,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -38,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableConfigurationProperties(PlatformWebSettings.class)
 class IdentityAutoConfiguration {
 
+  private static final Logger LOG = LoggerFactory.getLogger(IdentityAutoConfiguration.class);
   private static final String AUDIENCE = "chargeline-api";
   private static final Duration CLOCK_DIFFERENCE = Duration.ofSeconds(1);
   private static final Duration KEYS_ARE_FRESH = Duration.ofMinutes(10);
@@ -84,6 +90,17 @@ class IdentityAutoConfiguration {
               json,
               Problems.of(HttpStatus.UNAUTHORIZED, "login.required", "Sign in first."));
         };
+    AuthenticationEntryPoint keysAway =
+        (request, response, outage) -> {
+          LOG.warn("the signing keys cannot be loaded: {}", outage.getMessage());
+          write(
+              response,
+              json,
+              Problems.of(
+                  HttpStatus.SERVICE_UNAVAILABLE,
+                  "login.unavailable",
+                  "The login service does not answer. Try again in a moment."));
+        };
     AccessDeniedHandler denied =
         (request, response, refused) ->
             write(
@@ -106,7 +123,23 @@ class IdentityAutoConfiguration {
                 tokens
                     .jwt(withDefaults())
                     .authenticationEntryPoint(signInFirst)
-                    .accessDeniedHandler(denied))
+                    .accessDeniedHandler(denied)
+                    .withObjectPostProcessor(
+                        new ObjectPostProcessor<BearerTokenAuthenticationFilter>() {
+                          @Override
+                          public <F extends BearerTokenAuthenticationFilter> F postProcess(
+                              F filter) {
+                            filter.setAuthenticationFailureHandler(
+                                (request, response, refused) -> {
+                                  if (refused instanceof AuthenticationServiceException) {
+                                    keysAway.commence(request, response, refused);
+                                  } else {
+                                    signInFirst.commence(request, response, refused);
+                                  }
+                                });
+                            return filter;
+                          }
+                        }))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .csrf(AbstractHttpConfigurer::disable)

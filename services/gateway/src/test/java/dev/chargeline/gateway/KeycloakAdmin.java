@@ -4,6 +4,7 @@ import dev.chargeline.platform.test.LocalLogin;
 import java.util.List;
 import java.util.Map;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -57,6 +58,26 @@ final class KeycloakAdmin {
 
   void signOutEverywhere(String username) {
     http.post().uri("/users/{id}/logout", user(username).get("id")).retrieve().toBodilessEntity();
+  }
+
+  List<String> roles(String username) {
+    return http
+        .get()
+        .uri("/users/{id}/role-mappings/realm", user(username).get("id"))
+        .retrieve()
+        .body(LIST)
+        .stream()
+        .map(role -> (String) role.get("name"))
+        .toList();
+  }
+
+  void takeRole(String username, String name) {
+    Map<String, Object> role = http.get().uri("/roles/{name}", name).retrieve().body(OBJECT);
+    http.method(HttpMethod.DELETE)
+        .uri("/users/{id}/role-mappings/realm", user(username).get("id"))
+        .body(List.of(role))
+        .retrieve()
+        .toBodilessEntity();
   }
 
   void tokensLast(int seconds) {

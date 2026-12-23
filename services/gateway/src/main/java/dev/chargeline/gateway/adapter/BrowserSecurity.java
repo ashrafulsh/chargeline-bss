@@ -5,6 +5,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -13,6 +14,7 @@ import org.springframework.boot.web.servlet.AbstractFilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -25,10 +27,12 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.firewall.HttpFirewall;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.session.SessionRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration(proxyBeanMethods = false)
@@ -38,12 +42,14 @@ class BrowserSecurity {
   static final Set<String> OPEN = Set.of(LoginStart.PATH, CALLBACK, BackChannel.PATH);
   static final String CSRF_HEADER = "X-XSRF-TOKEN";
 
+  private static final String SIGNED_IN =
+      HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
   private static final String SAFE_PAGE =
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
           + " frame-ancestors 'none'; base-uri 'none'";
 
   @Bean
-  static BeanPostProcessor pagesOpenWithoutTheSessionStore() {
+  static BeanPostProcessor sessionsOnlyWhereNeededAndReadable() {
     return new BeanPostProcessor() {
       @Override
       public Object postProcessBeforeInitialization(Object bean, String name) {
@@ -51,6 +57,11 @@ class BrowserSecurity {
           ((AbstractFilterRegistrationBean<?>) bean).addUrlPatterns("/api/*", "/auth/*");
         }
         return bean;
+      }
+
+      @Override
+      public Object postProcessAfterInitialization(Object bean, String name) {
+        return bean instanceof SessionRepository<?> stored ? new ReadableSessions<>(stored) : bean;
       }
     };
   }
@@ -108,14 +119,23 @@ class BrowserSecurity {
                           sessions.remember((OAuth2AuthenticationToken) person, session.getId());
                           Object page = session.getAttribute(LoginStart.RETURN_PATH);
                           session.removeAttribute(LoginStart.RETURN_PATH);
+                          response.addHeader(
+                              HttpHeaders.SET_COOKIE, LoginStart.askForPassword(Duration.ZERO));
                           metrics.counter("cl.login", "result", "success").increment();
                           response.sendRedirect(
                               Objects.requireNonNullElse(page, ReturnPath.START).toString());
                         })
                     .failureHandler(
                         (request, response, refused) -> {
+                          HttpSession session = request.getSession(false);
+                          if (session != null && session.getAttribute(SIGNED_IN) != null) {
+                            response.sendRedirect(ReturnPath.START);
+                            return;
+                          }
                           metrics.counter("cl.login", "result", "failed").increment();
-                          response.sendRedirect("/login?reason=failed");
+                          Object page =
+                              session == null ? null : session.getAttribute(LoginStart.RETURN_PATH);
+                          response.sendRedirect(LoginStart.pageWithReason("failed", (String) page));
                         }))
         .logout(
             logout ->
@@ -125,6 +145,9 @@ class BrowserSecurity {
                         (request, response, person) -> {
                           if (person != null) {
                             keycloak.end(tokens.held(request, person).getRefreshToken());
+                            response.addHeader(
+                                HttpHeaders.SET_COOKIE,
+                                LoginStart.askForPassword(LoginSessions.LONGEST_LOGIN));
                           }
                         })
                     .logoutSuccessHandler(

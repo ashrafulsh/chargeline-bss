@@ -51,7 +51,7 @@ class Keycloak {
   private static final Logger LOG = LoggerFactory.getLogger(Keycloak.class);
   private static final String CLIENT = "chargeline-gateway";
   private static final String LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
-  private static final Duration PATIENCE = Duration.ofSeconds(2);
+  private static final Duration PATIENCE = Duration.ofSeconds(5);
   private static final int KEY_BYTES = 64 * 1024;
 
   private final ClientRegistration client;

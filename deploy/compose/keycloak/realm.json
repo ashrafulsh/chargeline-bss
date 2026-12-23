@@ -11,7 +11,7 @@
   "verifyEmail": false,
   "defaultSignatureAlgorithm": "RS256",
   "accessTokenLifespan": 300,
-  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionIdleTimeout": 2100,
   "ssoSessionMaxLifespan": 28800,
   "accessCodeLifespan": 60,
   "accessCodeLifespanLogin": 900,

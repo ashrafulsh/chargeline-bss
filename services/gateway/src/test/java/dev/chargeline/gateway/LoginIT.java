@@ -23,6 +23,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -197,8 +198,68 @@ class LoginIT extends GatewayTest {
   }
 
   @Test
-  void sessionEndedByAnAdministratorEndsHere() {
+  void signingOutWhileKeycloakIsAwayStillAsksTheNextPersonForThePassword() {
     signIn();
+    LocalLogin.pauseKeycloak();
+    assertThat(Staff.post(browser, "/auth/logout").statusCode()).isEqualTo(303);
+    LocalLogin.resumeAll();
+
+    HttpResponse<String> next = browser.follow(browser.get(GATEWAY + "/auth/login"));
+
+    assertThat(next.uri().toString()).startsWith(LocalLogin.keycloakAddress());
+    assertThat(next.body()).contains("name=\"password\"");
+    Staff.givePassword(browser, next, "nadia.agent");
+    assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
+    assertThat(TestBrowser.target(browser.get(GATEWAY + "/auth/login")))
+        .doesNotContain("prompt=login");
+  }
+
+  @Test
+  void roleGivenLaterCountsFromANewLoginOn() {
+    KeycloakAdmin admin = new KeycloakAdmin();
+    signIn();
+    admin.takeRole("nadia.agent", "agent");
+
+    Staff.createAgain();
+
+    assertThat(admin.roles("nadia.agent")).contains("agent");
+    await()
+        .atMost(Duration.ofSeconds(5))
+        .untilAsserted(() -> refused(browser.get(CALL), 401, "login.required"));
+    signIn();
+    Staff.createAgain();
+    assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
+  }
+
+  @Test
+  void loginThatASecondTabOvertookKeepsThePage() {
+    HttpResponse<String> first =
+        browser.follow(browser.get(GATEWAY + "/auth/login?return=/console/first"));
+    browser.cookies().remove(SESSION);
+    HttpResponse<String> second =
+        browser.follow(browser.get(GATEWAY + "/auth/login?return=/console/second"));
+
+    HttpResponse<String> landed = Staff.givePassword(browser, first, "nadia.agent");
+    assertThat(URLDecoder.decode(landed.uri().toString(), UTF_8))
+        .isEqualTo(GATEWAY + "/login?reason=failed&return=/console/second");
+    assertThat(second.statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void oldLoginAddressOfAPersonWhoIsAlreadySignedInGoesToTheConsole() {
+    signIn();
+    HttpResponse<String> landed =
+        browser.follow(browser.get(GATEWAY + "/auth/callback?code=old&state=old"));
+    assertThat(landed.uri()).hasPath("/console").hasNoQuery();
+  }
+
+  @Test
+  void sessionEndedByAnAdministratorEndsHere() {
+    Set<String> others = redis.keys("cl:sid:*");
+    signIn();
+    Set<String> mine = new HashSet<>(redis.keys("cl:sid:*"));
+    mine.removeAll(others);
+    assertThat(mine).hasSize(1);
     assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
 
     new KeycloakAdmin().signOutEverywhere("nadia.agent");
@@ -206,7 +267,7 @@ class LoginIT extends GatewayTest {
     await()
         .atMost(Duration.ofSeconds(5))
         .untilAsserted(() -> refused(browser.get(CALL), 401, "login.required"));
-    assertThat(redis.keys("cl:sid:*")).isEmpty();
+    assertThat(redis.keys("cl:sid:*")).doesNotContainAnyElementsOf(mine);
   }
 
   @Test
@@ -335,6 +396,24 @@ class LoginIT extends GatewayTest {
     await()
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() -> assertThat(browser.get(CALL).statusCode()).isEqualTo(201));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void sessionOfAnOlderVersionThatCannotBeReadHasEnded(boolean loginFirst) {
+    signIn();
+    redis.keys("cl:sess:sessions:*").forEach(this::storedByAnOlderVersion);
+
+    if (!loginFirst) {
+      refused(browser.get(CALL), 401, "login.required");
+    }
+    HttpResponse<String> landed = browser.follow(browser.get(GATEWAY + "/auth/login?return=/care"));
+    assertThat(landed.uri()).hasPath("/care");
+    assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
+  }
+
+  private void storedByAnOlderVersion(String session) {
+    redis.opsForHash().put(session, "sessionAttr:old", "unknown to this version");
   }
 
   @Test
