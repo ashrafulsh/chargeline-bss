@@ -51,6 +51,7 @@ final class DeadLetterQueues {
               before.accept(textOf(letter));
               sendAgain(queue, letter);
               channel.basicAck(letter.getEnvelope().getDeliveryTag(), false);
+              letters.remove(letter);
               return true;
             }
           }
@@ -75,22 +76,36 @@ final class DeadLetterQueues {
   private <T> T reading(JobQueue queue, Reading<T> reading) {
     return rabbit.execute(
         channel -> {
-          long waiting = channel.queueDeclarePassive(queue.deadLetters()).getMessageCount();
-          int expected = (int) Math.min(waiting, AT_ONCE);
+          int expected = Math.min(waiting(channel, queue), AT_ONCE);
           if (expected == 0) {
             return reading.of(channel, List.of());
           }
+          List<Delivery> letters = new ArrayList<>(expected);
           try {
-            return reading.of(channel, take(channel, queue, expected));
+            take(channel, queue, expected, letters);
+            return reading.of(channel, letters);
           } finally {
-            channel.basicNack(0, true, true);
+            giveBack(channel, queue, letters.size());
           }
         });
   }
 
-  private static List<Delivery> take(Channel channel, JobQueue queue, int expected)
+  private static int waiting(Channel channel, JobQueue queue) throws IOException {
+    return channel.queueDeclarePassive(queue.deadLetters()).getMessageCount();
+  }
+
+  private static void giveBack(Channel channel, JobQueue queue, int letters)
       throws IOException, InterruptedException {
-    List<Delivery> letters = new ArrayList<>(expected);
+    int all = waiting(channel, queue) + letters;
+    channel.basicNack(0, true, true);
+    long deadline = System.nanoTime() + PATIENCE.toNanos();
+    while (waiting(channel, queue) < all && deadline - System.nanoTime() > 0) {
+      Thread.sleep(1);
+    }
+  }
+
+  private static void take(Channel channel, JobQueue queue, int expected, List<Delivery> letters)
+      throws IOException, InterruptedException {
     int bytes = 0;
     while (letters.size() < expected && bytes < ENOUGH_BYTES) {
       List<Delivery> next = next(channel, queue, Math.min(ROUND, expected - letters.size()));
@@ -100,7 +115,6 @@ final class DeadLetterQueues {
       letters.addAll(next);
       bytes += next.stream().mapToInt(letter -> letter.getBody().length).sum();
     }
-    return letters;
   }
 
   private static List<Delivery> next(Channel channel, JobQueue queue, int expected)

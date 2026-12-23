@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Binding;
@@ -54,6 +55,16 @@ class RabbitIT extends MessagingTest {
     rabbit.declareBinding(binding);
 
     await().atMost(Duration.ofSeconds(40)).until(() -> dead() == before + 1);
+  }
+
+  @Test
+  void aDeadLetterIsFoundEveryTimeItIsLookedFor() {
+    rabbit.purgeQueue(DEAD);
+    keep(3, "x");
+    DeadLetterQueues queues = new DeadLetterQueues(template, null);
+
+    assertThat(IntStream.range(0, 200).map(look -> queues.pending(WORK).size())).containsOnly(3);
+    rabbit.purgeQueue(DEAD);
   }
 
   @Test
