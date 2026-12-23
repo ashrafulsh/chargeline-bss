@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+shopt -s inherit_errexit
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 postgres=${CHARGELINE_POSTGRES_CONTAINER:-chargeline-bss-postgres-1}
@@ -23,9 +24,10 @@ sql() {
 }
 
 ready_databases() {
-  local database
+  local database present
   for database in "${databases[@]}"; do
-    if [ "$(sql "$database" "select to_regclass('tenant') is not null")" = t ]; then
+    present=$(sql "$database" "select to_regclass('tenant') is not null")
+    if [ "$present" = t ]; then
       echo "$database"
     else
       echo "$database has no tables yet: start its service once and run this again" >&2
