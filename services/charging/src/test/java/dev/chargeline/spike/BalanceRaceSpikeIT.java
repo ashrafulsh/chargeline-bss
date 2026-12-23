@@ -24,7 +24,7 @@ class BalanceRaceSpikeIT {
   private static final long BUCKET = 15_728_640;
   private static final long ASKED = 10_485_760;
   private static final int THREADS = 64;
-  private static final int CONTROL_ROUNDS = 200;
+  private static final int ROUNDS = 20;
 
   private final HikariDataSource dataSource =
       BalanceSchema.pool(
@@ -52,13 +52,38 @@ class BalanceRaceSpikeIT {
     AccountCharging charging =
         new AccountCharging(dataSource, BalanceSchema.TENANT, Clock.systemUTC());
 
-    for (int round = 0; round < 20; round++) {
+    for (int round = 0; round < ROUNDS; round++) {
       UUID accountId = schema.account(BUCKET);
       Race race = race(charging, accountId);
 
       assertThat(race.failures()).isEmpty();
       assertThat(race.granted()).isEqualTo(BUCKET);
       assertThat(schema.reserved(accountId)).isEqualTo(BUCKET);
+    }
+    assertThat(schema.broken()).isEmpty();
+  }
+
+  @Test
+  void usageCountsOnceWhenSessionsSettleTogetherAndRepeatTheirCalls() throws InterruptedException {
+    AccountCharging charging =
+        new AccountCharging(dataSource, BalanceSchema.TENANT, Clock.systemUTC());
+    long part = BUCKET / THREADS;
+    long allSessions = BUCKET / 2;
+
+    for (int round = 0; round < ROUNDS; round++) {
+      UUID accountId = schema.account(BUCKET);
+      List<UUID> sessions = Stream.generate(UUID::randomUUID).limit(THREADS / 2).toList();
+      List<UUID> twice = Stream.concat(sessions.stream(), sessions.stream()).toList();
+
+      assertThat(atOnce(charging, accountId, sessions, 0, Call.Kind.CREATE, 0, part))
+          .isEqualTo(new Race(allSessions, List.of()));
+      assertThat(atOnce(charging, accountId, twice, 1, Call.Kind.UPDATE, part, part))
+          .isEqualTo(new Race(2 * allSessions, List.of()));
+      assertThat(schema.reserved(accountId)).isEqualTo(allSessions);
+      assertThat(atOnce(charging, accountId, twice, 2, Call.Kind.RELEASE, part, 0))
+          .isEqualTo(new Race(0, List.of()));
+      assertThat(schema.reserved(accountId)).isZero();
+      assertThat(schema.used(accountId)).isEqualTo(BUCKET);
     }
     assertThat(schema.broken()).isEmpty();
   }
@@ -71,7 +96,7 @@ class BalanceRaceSpikeIT {
         new AccountCharging(dataSource, BalanceSchema.TENANT, Clock.systemUTC());
     long mostGranted = 0;
 
-    for (int round = 0; round < CONTROL_ROUNDS && mostGranted <= BUCKET; round++) {
+    for (int round = 0; round < ROUNDS && mostGranted <= BUCKET; round++) {
       mostGranted = race(charging, schema.account(BUCKET)).granted();
     }
 
@@ -86,7 +111,7 @@ class BalanceRaceSpikeIT {
         new AccountCharging(dataSource, BalanceSchema.TENANT, Clock.systemUTC());
     List<Exception> failures = new ArrayList<>();
 
-    for (int round = 0; round < CONTROL_ROUNDS && failures.isEmpty(); round++) {
+    for (int round = 0; round < ROUNDS && failures.isEmpty(); round++) {
       Race race = race(charging, schema.account(BUCKET));
       assertThat(race.granted()).isLessThanOrEqualTo(BUCKET);
       failures.addAll(race.failures());
@@ -100,9 +125,9 @@ class BalanceRaceSpikeIT {
 
   private static Race race(AccountCharging charging, UUID accountId) throws InterruptedException {
     List<UUID> sessions = Stream.generate(UUID::randomUUID).limit(THREADS).toList();
-    Race opened = atOnce(charging, accountId, sessions, 0, Call.Kind.CREATE, 0);
+    Race opened = atOnce(charging, accountId, sessions, 0, Call.Kind.CREATE, 0, 0);
     assertThat(opened).isEqualTo(new Race(0, List.of()));
-    return atOnce(charging, accountId, sessions, 1, Call.Kind.UPDATE, ASKED);
+    return atOnce(charging, accountId, sessions, 1, Call.Kind.UPDATE, 0, ASKED);
   }
 
   private static Race atOnce(
@@ -111,12 +136,13 @@ class BalanceRaceSpikeIT {
       List<UUID> sessions,
       long sequence,
       Call.Kind kind,
+      long used,
       long asked)
       throws InterruptedException {
     Instant callerTime = Instant.now();
     List<Callable<Long>> calls =
         sessions.stream()
-            .map(id -> new Call(accountId, id, sequence, kind, 0, asked, callerTime))
+            .map(id -> new Call(accountId, id, sequence, kind, used, asked, callerTime))
             .map(call -> (Callable<Long>) () -> charging.handle(call))
             .toList();
     long granted = 0;

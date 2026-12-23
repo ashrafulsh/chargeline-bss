@@ -194,10 +194,18 @@ final class BalanceSchema {
   }
 
   long reserved(UUID accountId) {
+    return units("reserved", accountId);
+  }
+
+  long used(UUID accountId) {
+    return units("used", accountId);
+  }
+
+  private long units(String column, UUID accountId) {
     return inTenant(
         () ->
             database
-                .sql("select reserved::bigint from bucket where account_id = ?")
+                .sql("select " + column + "::bigint from bucket where account_id = ?")
                 .param(accountId)
                 .query(Long.class)
                 .single());
