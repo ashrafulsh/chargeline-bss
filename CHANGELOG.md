@@ -13,3 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Gateway routes to commerce, serves the web pages and answers with a problem document when a service is silent.
 - API contract of commerce; the server interface and the web client are generated from it, and each build checks the running service against it.
 - Continuous integration with unit, integration, image and security jobs.
+- Reports with raw data of five experiments on charging, the bill run, the cut-off marker, the network port and generated TM Forum code. The profile `spikes` runs them at full size.
+
+### Changed
+
+- Waiting service notices are sent to Kafka together, with one wait for the broker instead of one per notice.

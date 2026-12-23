@@ -3,6 +3,7 @@ package dev.chargeline.commerce.adapter;
 import dev.chargeline.commerce.application.NoticeBoard;
 import dev.chargeline.commerce.domain.Notice;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -35,13 +36,17 @@ class NoticeTopic {
   @Scheduled(fixedDelay = 1000)
   void publishWaiting() throws InterruptedException {
     try {
-      for (Notice notice : board.waiting()) {
-        kafka.send(new ProducerRecord<>(NAME, notice.id().toString(), notice.body())).get();
-      }
+      CompletableFuture.allOf(
+              board.waiting().stream().map(this::send).toArray(CompletableFuture[]::new))
+          .get();
     } catch (ExecutionException | KafkaException outage) {
       LOG.warn("notices wait for the broker: {}", outage.getMessage());
       makeTopicAgain();
     }
+  }
+
+  private CompletableFuture<?> send(Notice notice) {
+    return kafka.send(new ProducerRecord<>(NAME, notice.id().toString(), notice.body()));
   }
 
   @KafkaListener(topics = NAME)

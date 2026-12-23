@@ -1,0 +1,5 @@
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.347 s -- in dev.chargeline.spike.tmf.OrderRoundTripTest
+BUILD SUCCESS
+class files 517
+833d15f23c6e79c43594e68a236821669f1257426dedf51111e98fccdf30a3ba  TMF622.yaml
+661587c5d236e364199218046a6db4266c639ca443b9a4f312ab89f2c8c6c181  TMF678.yaml

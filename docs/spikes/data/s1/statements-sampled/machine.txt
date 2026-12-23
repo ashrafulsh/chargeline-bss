@@ -1,0 +1,426 @@
+15:28:46 busy=39% iowait=0% vm=0% mhz=2698 throttled_ms=0 
+15:28:47 busy=52% iowait=0% vm=1% mhz=3057 throttled_ms=0 
+15:28:48 busy=53% iowait=0% vm=1% mhz=3135 throttled_ms=0 
+15:28:49 busy=33% iowait=0% vm=17% mhz=1604 throttled_ms=1 
+15:28:50 busy=14% iowait=0% vm=0% mhz=2486 throttled_ms=0 
+15:28:51 busy=53% iowait=1% vm=35% mhz=2144 throttled_ms=0 
+15:28:52 busy=24% iowait=0% vm=18% mhz=2609 throttled_ms=0 09:28:53|0/0/0/0/0|29170640|IO:VersionFileSync=1
+15:28:54 busy=28% iowait=1% vm=11% mhz=3059 throttled_ms=0 09:28:54|0/1/4760/54/49|54673408|CPU=1
+15:28:55 busy=27% iowait=0% vm=11% mhz=2098 throttled_ms=11 09:28:55|0/1/4760/54/49|108937216|CPU=1
+15:28:56 busy=25% iowait=0% vm=11% mhz=2161 throttled_ms=4 09:28:56|0/1/4760/54/49|158760960|CPU=1
+15:28:57 busy=37% iowait=0% vm=13% mhz=2251 throttled_ms=0 09:28:58|0/1/4760/54/49|207618048|CPU=1
+15:28:58 busy=22% iowait=0% vm=12% mhz=2143 throttled_ms=0 09:28:59|0/1/4760/54/49|257949696|CPU=1
+15:29:00 busy=22% iowait=0% vm=11% mhz=2676 throttled_ms=0 09:29:00|0/1/4760/54/49|301989888|IO:WalInitSync=1
+15:29:01 busy=38% iowait=0% vm=19% mhz=1733 throttled_ms=0 09:29:02|0/1/4760/54/49|339738624|CPU=1
+15:29:02 busy=37% iowait=0% vm=16% mhz=1701 throttled_ms=0 09:29:03|0/1/4760/54/49|371195904|CPU=1
+15:29:04 busy=35% iowait=0% vm=14% mhz=2046 throttled_ms=0 09:29:04|0/1/4760/54/49|374767616|CPU=1
+15:29:05 busy=29% iowait=0% vm=13% mhz=2039 throttled_ms=0 09:29:05|0/1/4760/54/49|376676352|CPU=1
+15:29:06 busy=24% iowait=0% vm=13% mhz=2270 throttled_ms=0 09:29:07|0/1/4760/54/49|379199488|CPU=1
+15:29:07 busy=28% iowait=0% vm=13% mhz=1984 throttled_ms=0 09:29:08|0/1/4760/54/49|381706240|CPU=1
+15:29:09 busy=26% iowait=0% vm=13% mhz=2323 throttled_ms=0 09:29:09|0/1/4760/54/49|383778816|CPU=1
+15:29:10 busy=29% iowait=0% vm=13% mhz=2172 throttled_ms=0 09:29:10|0/1/4760/54/49|386768896|CPU=1
+15:29:11 busy=40% iowait=0% vm=21% mhz=1841 throttled_ms=0 09:29:12|0/1/4760/54/49|388849664|CPU=1
+15:29:13 busy=26% iowait=0% vm=13% mhz=1965 throttled_ms=0 09:29:13|0/1/4760/54/49|389726208|CPU=1
+15:29:14 busy=27% iowait=0% vm=13% mhz=1767 throttled_ms=0 09:29:14|0/1/4760/54/49|389726208|CPU=1
+15:29:15 busy=25% iowait=0% vm=12% mhz=2366 throttled_ms=0 09:29:15|0/1/4760/54/49|389726208|CPU=1
+15:29:16 busy=25% iowait=0% vm=12% mhz=1634 throttled_ms=0 09:29:17|0/1/4760/54/49|389726208|CPU=1
+15:29:17 busy=24% iowait=0% vm=12% mhz=2239 throttled_ms=0 09:29:18|0/1/4760/54/49|389726208|CPU=1
+15:29:19 busy=29% iowait=0% vm=14% mhz=1823 throttled_ms=0 09:29:19|0/1/4760/54/49|389845760|CPU=1
+15:29:21 busy=55% iowait=0% vm=29% mhz=1724 throttled_ms=0 09:29:21|0/1/4760/54/49|391726408|
+15:29:22 busy=68% iowait=0% vm=35% mhz=1686 throttled_ms=0 09:29:22|0/1/4760/54/49|391726408|
+15:29:23 busy=63% iowait=0% vm=35% mhz=1583 throttled_ms=0 09:29:24|0/1/4760/54/49|391726464|
+15:29:26 busy=95% iowait=0% vm=64% mhz=1326 throttled_ms=0 09:29:26|0/1/4760/54/49|393409888|CPU=4 IO:WalSync=1 LWLock:WALWrite=1
+15:29:28 busy=95% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:29:28|0/1/4760/54/49|395311744|Client:ClientRead=3 CPU=1 IO:WalSync=1 LWLock:WALInsert=1 LWLock:WALWrite=1
+15:29:30 busy=95% iowait=0% vm=69% mhz=1348 throttled_ms=0 09:29:30|0/1/4760/54/49|398090776|CPU=3 LWLock:WALWrite=2 IO:WalSync=1
+15:29:32 busy=94% iowait=0% vm=66% mhz=1330 throttled_ms=0 09:29:32|0/1/4760/54/49|400731688|CPU=9 LWLock:WALWrite=4 IO:WalSync=1
+15:29:33 busy=94% iowait=0% vm=65% mhz=1333 throttled_ms=0 09:29:34|0/1/4760/54/49|403383304|LWLock:WALWrite=3 Client:ClientRead=1 IO:WalSync=1
+15:29:35 busy=94% iowait=0% vm=63% mhz=1385 throttled_ms=0 09:29:36|0/1/4760/54/49|405899392|LWLock:WALWrite=3 CPU=2 Client:ClientRead=1
+15:29:37 busy=92% iowait=0% vm=67% mhz=1325 throttled_ms=0 09:29:37|0/1/4760/54/49|408410632|
+15:29:39 busy=91% iowait=0% vm=68% mhz=1464 throttled_ms=0 09:29:39|0/1/4760/54/49|410745448|Client:ClientRead=3 LWLock:WALWrite=2 IO:WalSync=1
+15:29:40 busy=93% iowait=0% vm=61% mhz=1324 throttled_ms=0 09:29:41|0/1/4760/54/49|413138600|CPU=2 IO:WalSync=1 LWLock:WALWrite=1
+15:29:42 busy=96% iowait=0% vm=61% mhz=1333 throttled_ms=0 09:29:43|0/1/4760/54/49|415480016|IO:WalSync=1 LWLock:WALWrite=1
+15:29:44 busy=93% iowait=0% vm=64% mhz=1330 throttled_ms=0 09:29:44|0/1/4760/54/49|417785152|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:29:46 busy=94% iowait=0% vm=59% mhz=1333 throttled_ms=0 09:29:46|0/1/4760/54/49|420558808|CPU=3 Client:ClientRead=1 IO:WalSync=1
+15:29:48 busy=94% iowait=0% vm=62% mhz=1333 throttled_ms=0 09:29:48|0/1/4760/54/49|423043168|CPU=5 Client:ClientRead=1 LWLock:WALWrite=1
+15:29:50 busy=94% iowait=0% vm=60% mhz=1333 throttled_ms=0 09:29:50|0/1/4760/54/49|425436840|Client:ClientRead=2 CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:29:52 busy=95% iowait=0% vm=61% mhz=1325 throttled_ms=0 09:29:52|0/1/4760/54/49|428146976|IO:WalSync=1
+15:29:54 busy=94% iowait=0% vm=58% mhz=1320 throttled_ms=0 09:29:54|0/1/4760/54/49|430042368|LWLock:WALWrite=4 Client:ClientRead=3 IO:WalSync=1
+15:29:55 busy=90% iowait=0% vm=62% mhz=1499 throttled_ms=0 09:29:56|0/1/4760/54/49|431537760|Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:29:57 busy=88% iowait=0% vm=63% mhz=1466 throttled_ms=0 09:29:57|0/1/4760/54/49|432942200|CPU=1 IO:WalSync=1
+15:29:59 busy=90% iowait=0% vm=61% mhz=1334 throttled_ms=0 09:29:59|0/1/4760/54/49|434508904|LWLock:WALWrite=2 CPU=1 IO:WalSync=1
+15:30:01 busy=91% iowait=0% vm=66% mhz=1322 throttled_ms=0 09:30:01|0/1/4760/54/49|436638440|CPU=2 IO:WalSync=1
+15:30:02 busy=93% iowait=0% vm=66% mhz=1328 throttled_ms=0 09:30:03|0/1/4760/54/49|439042856|IO:WalSync=1
+15:30:04 busy=90% iowait=0% vm=70% mhz=1329 throttled_ms=0 09:30:04|0/1/4760/54/49|441329872|Client:ClientRead=2
+15:30:06 busy=90% iowait=0% vm=71% mhz=1488 throttled_ms=0 09:30:06|0/1/4760/54/49|443616816|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:07 busy=90% iowait=0% vm=72% mhz=1421 throttled_ms=0 09:30:08|0/1/4760/54/49|446067968|CPU=2 LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:30:09 busy=89% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:30:09|0/1/4760/54/49|448236800|CPU=1 IO:WalSync=1
+15:30:11 busy=93% iowait=0% vm=65% mhz=1407 throttled_ms=0 09:30:11|0/1/4760/54/49|450745424|CPU=2 IO:WalSync=1 LWLock:WALWrite=1
+15:30:12 busy=92% iowait=0% vm=71% mhz=1331 throttled_ms=0 09:30:13|0/1/4760/54/49|452981208|LWLock:WALWrite=21 IO:WalSync=1
+15:30:14 busy=91% iowait=0% vm=66% mhz=1333 throttled_ms=0 09:30:14|0/1/4760/54/49|455164344|Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:16 busy=90% iowait=0% vm=69% mhz=1333 throttled_ms=0 09:30:16|0/1/4760/54/49|457277896|Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:17 busy=90% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:30:18|0/1/4760/54/49|459355336|Client:ClientRead=3 IO:WalWrite=1
+15:30:19 busy=91% iowait=0% vm=67% mhz=1330 throttled_ms=0 09:30:19|0/1/4760/54/49|461530840|CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:21 busy=91% iowait=0% vm=67% mhz=1322 throttled_ms=0 09:30:21|0/1/4760/54/49|463679704|Client:ClientRead=2 CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:22 busy=93% iowait=0% vm=64% mhz=1466 throttled_ms=0 09:30:23|0/1/4760/54/49|465759952|IO:WalSync=1 LWLock:WALWrite=1
+15:30:24 busy=89% iowait=0% vm=61% mhz=1458 throttled_ms=0 09:30:25|0/1/4760/54/49|467305592|Client:ClientRead=3 CPU=1 IO:WalSync=1
+15:30:26 busy=87% iowait=0% vm=62% mhz=1333 throttled_ms=0 09:30:26|0/1/4760/54/49|468706088|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:27 busy=87% iowait=0% vm=63% mhz=1428 throttled_ms=0 09:30:28|0/1/4760/54/49|470197304|IO:WalSync=1 LWLock:WALWrite=1
+15:30:29 busy=92% iowait=0% vm=67% mhz=1463 throttled_ms=0 09:30:29|0/1/4760/54/49|472590512|IO:WalSync=1 LWLock:WALWrite=1
+15:30:31 busy=94% iowait=0% vm=59% mhz=1333 throttled_ms=0 09:30:31|0/1/4760/54/49|474956280|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:33 busy=95% iowait=0% vm=60% mhz=1433 throttled_ms=0 09:30:33|0/1/4760/54/49|477471128|CPU=3 IO:WalSync=1
+15:30:35 busy=93% iowait=0% vm=61% mhz=1333 throttled_ms=0 09:30:35|0/1/4760/54/49|479933272|IO:WalSync=1
+15:30:36 busy=92% iowait=0% vm=66% mhz=1433 throttled_ms=0 09:30:37|0/1/4760/54/49|482214448|LWLock:WALWrite=3 CPU=1 IO:WalSync=1
+15:30:38 busy=93% iowait=0% vm=62% mhz=1333 throttled_ms=0 09:30:38|0/1/4760/54/49|484682056|LWLock:WALWrite=6 Client:ClientRead=2 CPU=1 IO:WalSync=1
+15:30:40 busy=94% iowait=0% vm=62% mhz=1450 throttled_ms=0 09:30:40|0/1/4760/54/49|487062624|IO:WalSync=1
+15:30:42 busy=93% iowait=0% vm=65% mhz=1424 throttled_ms=0 09:30:42|0/1/4760/54/49|489574600|CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:44 busy=91% iowait=0% vm=65% mhz=1247 throttled_ms=0 09:30:44|0/1/4760/54/49|491752688|IO:WalSync=1
+15:30:45 busy=60% iowait=0% vm=33% mhz=1600 throttled_ms=0 09:30:45|0/1/4760/54/49|491815944|
+15:30:46 busy=51% iowait=0% vm=29% mhz=1730 throttled_ms=0 09:30:47|0/1/4760/54/49|491815944|
+15:30:48 busy=57% iowait=0% vm=40% mhz=1699 throttled_ms=0 09:30:48|0/1/4760/54/49|491835384|
+15:30:50 busy=93% iowait=0% vm=72% mhz=1408 throttled_ms=0 09:30:50|0/1/4760/54/49|493248824|CPU=4 Client:ClientRead=1 IO:WalSync=1 IPC:XactGroupUpdate=1 LWLock:WALWrite=1 LWLock:XactSLRU=1
+15:30:52 busy=95% iowait=0% vm=69% mhz=1325 throttled_ms=0 09:30:52|0/1/4760/54/49|494831464|CPU=4 LWLock:WALWrite=3 Client:ClientRead=1 IO:WalSync=1
+15:30:54 busy=95% iowait=0% vm=69% mhz=1326 throttled_ms=0 09:30:54|0/1/4760/54/49|497480816|CPU=2 LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:30:55 busy=93% iowait=0% vm=68% mhz=1427 throttled_ms=0 09:30:56|0/1/4760/54/49|499945912|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:30:57 busy=93% iowait=0% vm=65% mhz=1333 throttled_ms=0 09:30:58|0/1/4760/54/49|502560504|LWLock:WALWrite=5 Client:ClientRead=1 IO:WalSync=1
+15:30:59 busy=93% iowait=0% vm=64% mhz=1317 throttled_ms=0 09:31:00|0/1/4760/54/49|505084928|LWLock:WALWrite=2 IO:WalSync=1
+15:31:01 busy=93% iowait=0% vm=65% mhz=1333 throttled_ms=0 09:31:01|0/1/4760/54/49|507438864|LWLock:WALWrite=5 CPU=4 Client:ClientRead=2 IO:WalSync=1
+15:31:03 busy=93% iowait=0% vm=66% mhz=1338 throttled_ms=0 09:31:03|0/1/4760/54/49|509873072|LWLock:WALWrite=2 CPU=1 Client:ClientRead=1 IO:WalSync=1
+15:31:05 busy=93% iowait=0% vm=63% mhz=1459 throttled_ms=0 09:31:05|0/1/4760/54/49|512362200|Client:ClientRead=3 CPU=2 LWLock:WALWrite=2 IO:WalSync=1
+15:31:06 busy=94% iowait=0% vm=67% mhz=1321 throttled_ms=0 09:31:07|0/1/4760/54/49|514854088|CPU=1
+15:31:08 busy=93% iowait=0% vm=66% mhz=1333 throttled_ms=0 09:31:09|0/1/4760/54/49|517239152|CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:31:10 busy=91% iowait=0% vm=69% mhz=1458 throttled_ms=0 09:31:10|0/1/4760/54/49|519432768|LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:31:12 busy=92% iowait=0% vm=67% mhz=1333 throttled_ms=0 09:31:12|0/1/4760/54/49|522004488|CPU=2 IO:WalSync=1
+15:31:14 busy=92% iowait=0% vm=67% mhz=1327 throttled_ms=0 09:31:14|0/1/4760/54/49|524117432|LWLock:WALWrite=2 IO:WalSync=1
+15:31:15 busy=91% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:31:16|0/1/4760/54/49|526383520|CPU=1 IO:WalSync=1
+15:31:17 busy=89% iowait=0% vm=69% mhz=1333 throttled_ms=0 09:31:17|0/1/4760/54/49|528294752|CPU=1 IO:WalSync=1
+15:31:19 busy=87% iowait=0% vm=62% mhz=1333 throttled_ms=0 09:31:19|0/1/4760/54/49|529759384|LWLock:WALWrite=2 IO:WalSync=1
+15:31:20 busy=89% iowait=0% vm=60% mhz=1328 throttled_ms=0 09:31:21|0/1/4760/54/49|531210536|IO:WalSync=1
+15:31:22 busy=93% iowait=0% vm=62% mhz=1433 throttled_ms=0 09:31:23|0/1/4760/54/49|532684224|Client:ClientRead=2 IO:WalSync=1
+15:31:24 busy=92% iowait=0% vm=61% mhz=1392 throttled_ms=0 09:31:24|0/1/4760/54/49|534902776|CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:31:26 busy=92% iowait=0% vm=61% mhz=1410 throttled_ms=0 09:31:26|0/1/4760/54/49|537442288|LWLock:WALWrite=8 CPU=3 Client:ClientRead=1 IO:WalSync=1
+15:31:28 busy=94% iowait=0% vm=64% mhz=1333 throttled_ms=0 09:31:28|0/1/4760/54/49|540039840|CPU=2 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:31:29 busy=93% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:31:30|0/1/4760/54/49|542477664|LWLock:WALWrite=2 CPU=1 IO:WalSync=1
+15:31:31 busy=93% iowait=0% vm=70% mhz=1387 throttled_ms=0 09:31:32|0/1/4760/54/49|545550312|Client:ClientRead=2 CPU=1 IO:WalSync=1
+15:31:33 busy=89% iowait=0% vm=66% mhz=1495 throttled_ms=0 09:31:33|0/1/4760/54/49|547598640|IO:WalSync=1
+15:31:34 busy=88% iowait=0% vm=62% mhz=1599 throttled_ms=0 09:31:35|0/1/4760/54/49|549776904|CPU=1 IO:WalSync=1
+15:31:36 busy=85% iowait=1% vm=61% mhz=1600 throttled_ms=0 09:31:36|0/1/4760/54/49|551821544|IO:WalSync=1
+15:31:38 busy=91% iowait=0% vm=66% mhz=1466 throttled_ms=0 09:31:38|0/1/4760/54/49|553953456|CPU=3 Client:ClientRead=2 LWLock:WALWrite=2
+15:31:39 busy=91% iowait=0% vm=65% mhz=1333 throttled_ms=0 09:31:40|0/1/4760/54/49|556196008|CPU=2 IO:WalSync=1 LWLock:WALWrite=1
+15:31:41 busy=91% iowait=0% vm=69% mhz=1360 throttled_ms=0 09:31:42|0/1/4760/54/49|558569984|LWLock:WALWrite=5 IO:DataFileExtend=1 IO:WalSync=1
+15:31:43 busy=90% iowait=0% vm=69% mhz=1333 throttled_ms=0 09:31:43|0/1/4760/54/49|560667784|CPU=2 IO:WalSync=1 LWLock:WALWrite=1
+15:31:45 busy=90% iowait=0% vm=68% mhz=1433 throttled_ms=0 09:31:45|0/1/4760/54/49|562904912|IO:WalSync=1 LWLock:WALWrite=1
+15:31:46 busy=88% iowait=0% vm=68% mhz=1463 throttled_ms=0 09:31:47|0/1/4760/54/49|564926024|CPU=1 IO:WalSync=1
+15:31:48 busy=84% iowait=1% vm=67% mhz=1485 throttled_ms=0 09:31:48|0/1/4760/54/49|566327816|LWLock:WALWrite=3 CPU=1 IO:WalSync=1
+15:31:50 busy=85% iowait=1% vm=65% mhz=1427 throttled_ms=0 09:31:50|0/1/4760/54/49|567677808|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:31:51 busy=85% iowait=1% vm=66% mhz=1425 throttled_ms=0 09:31:52|0/1/4760/54/49|569159872|CPU=2 IO:WalSync=1 LWLock:WALWrite=1
+15:31:53 busy=86% iowait=0% vm=68% mhz=1333 throttled_ms=0 09:31:54|0/1/4760/54/49|571010120|LWLock:WALWrite=3 Client:ClientRead=2 IO:WalSync=1
+15:31:55 busy=90% iowait=0% vm=68% mhz=1417 throttled_ms=0 09:31:55|0/1/4760/54/49|572991432|Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:31:56 busy=88% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:31:57|0/1/4760/54/49|575193376|CPU=4 Client:ClientRead=1 IO:WalSync=1
+15:31:58 busy=90% iowait=0% vm=71% mhz=1457 throttled_ms=0 09:31:58|0/1/4760/54/49|577533568|CPU=2 IO:WalSync=1
+15:32:00 busy=90% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:32:00|0/1/4760/54/49|579807256|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:32:02 busy=91% iowait=0% vm=71% mhz=1445 throttled_ms=0 09:32:02|0/1/4760/54/49|582419528|Client:ClientRead=3 IO:WalSync=1 LWLock:WALWrite=1
+15:32:03 busy=89% iowait=0% vm=71% mhz=1422 throttled_ms=0 09:32:04|0/1/4760/54/49|584658312|LWLock:WALWrite=3 CPU=1 IO:WalSync=1
+15:32:05 busy=89% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:32:05|0/1/4760/54/49|586858424|Client:ClientRead=2 CPU=1 IO:WalSync=1
+15:32:07 busy=90% iowait=0% vm=68% mhz=1458 throttled_ms=0 09:32:07|0/2/5298/54/49|605422072|LWLock:WALWrite=2 IO:WalSync=1
+15:32:08 busy=79% iowait=0% vm=60% mhz=1245 throttled_ms=0 09:32:09|0/2/5637/54/49|614530152|
+15:32:09 busy=66% iowait=0% vm=43% mhz=1605 throttled_ms=0 09:32:10|0/2/5650/54/49|614530208|
+15:32:11 busy=45% iowait=0% vm=35% mhz=1697 throttled_ms=0 09:32:11|0/2/5816/54/49|621190712|IO:DataFileRead=1
+15:32:12 busy=62% iowait=0% vm=50% mhz=1433 throttled_ms=0 09:32:13|0/2/5845/54/49|622596856|CPU=4 LWLock:WALWrite=4 Client:ClientRead=1 IO:WalSync=1
+15:32:14 busy=92% iowait=0% vm=74% mhz=1328 throttled_ms=0 09:32:15|0/2/6220/54/49|633651488|CPU=2 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:32:16 busy=93% iowait=0% vm=75% mhz=1393 throttled_ms=0 09:32:16|0/2/6432/54/49|639688936|LWLock:WALWrite=2 CPU=1 IO:WalSync=1
+15:32:18 busy=91% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:32:18|0/2/6549/54/49|643083344|CPU=3 IO:WalSync=1
+15:32:19 busy=94% iowait=0% vm=66% mhz=1331 throttled_ms=0 09:32:20|0/2/6669/54/49|646655256|Client:ClientRead=4 CPU=1 LWLock:WALWrite=1
+15:32:21 busy=92% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:32:22|0/2/6772/54/49|649849216|CPU=6 LWLock:WALWrite=6 IO:WalSync=1
+15:32:23 busy=91% iowait=0% vm=70% mhz=1327 throttled_ms=0 09:32:24|0/2/6859/54/49|652444576|Client:ClientRead=2
+15:32:25 busy=91% iowait=0% vm=67% mhz=1433 throttled_ms=0 09:32:25|0/2/6946/54/49|655068568|LWLock:WALWrite=3 IO:WalSync=1
+15:32:27 busy=90% iowait=0% vm=69% mhz=1333 throttled_ms=0 09:32:27|0/2/7024/54/49|657337608|CPU=1 IO:WalSync=1
+15:32:28 busy=92% iowait=0% vm=70% mhz=1313 throttled_ms=0 09:32:29|0/2/7400/54/49|668421504|LWLock:WALWrite=2 CPU=1 Client:ClientRead=1 IO:WalSync=1
+15:32:30 busy=93% iowait=0% vm=65% mhz=1429 throttled_ms=0 09:32:30|0/2/7751/54/49|678823032|IO:WalSync=1 LWLock:WALWrite=1
+15:32:32 busy=94% iowait=0% vm=65% mhz=1456 throttled_ms=0 09:32:32|0/2/7817/54/49|681189768|
+15:32:34 busy=91% iowait=0% vm=69% mhz=1333 throttled_ms=0 09:32:34|0/2/7887/54/49|683510432|
+15:32:35 busy=91% iowait=0% vm=70% mhz=1330 throttled_ms=0 09:32:36|0/2/7949/54/49|685785960|Client:ClientRead=1 IO:WalSync=1
+15:32:37 busy=90% iowait=0% vm=71% mhz=1433 throttled_ms=0 09:32:37|0/2/8011/54/49|688034896|Client:ClientRead=2 IO:WalWrite=1 LWLock:WALWrite=1
+15:32:39 busy=89% iowait=0% vm=69% mhz=1433 throttled_ms=0 09:32:39|0/2/8063/54/49|690276096|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:32:40 busy=89% iowait=0% vm=68% mhz=1337 throttled_ms=0 09:32:41|0/2/8127/54/49|693335648|
+15:32:42 busy=92% iowait=0% vm=60% mhz=1330 throttled_ms=0 09:32:43|0/2/8236/54/49|697942264|LWLock:WALWrite=6 CPU=2 IO:DataFileRead=2 IO:WalSync=1
+15:32:44 busy=85% iowait=1% vm=62% mhz=1333 throttled_ms=0 09:32:44|0/2/8319/54/49|701656448|LWLock:WALWrite=3 CPU=1 Client:ClientRead=1 IO:WalSync=1
+15:32:45 busy=89% iowait=0% vm=63% mhz=1466 throttled_ms=0 09:32:46|0/2/8389/54/49|705381840|CPU=2 IO:WalSync=1
+15:32:47 busy=81% iowait=1% vm=71% mhz=1600 throttled_ms=0 09:32:47|0/2/8438/54/49|707940752|Client:ClientRead=1 IO:WalSync=1
+15:32:48 busy=79% iowait=1% vm=66% mhz=1466 throttled_ms=0 09:32:49|0/2/8488/54/49|710669008|Client:ClientRead=2 CPU=1 IO:WalSync=1
+15:32:50 busy=91% iowait=0% vm=68% mhz=1466 throttled_ms=0 09:32:51|0/2/8530/54/49|713391000|LWLock:WALWrite=5 CPU=1 Client:ClientRead=1 IO:WalSync=1
+15:32:52 busy=92% iowait=0% vm=65% mhz=1433 throttled_ms=0 09:32:52|0/2/8585/54/49|716383616|CPU=2 IO:WalSync=1 LWLock:WALWrite=1
+15:32:53 busy=85% iowait=1% vm=68% mhz=1466 throttled_ms=0 09:32:54|0/2/8623/54/49|718837072|CPU=1 Client:ClientRead=1
+15:32:55 busy=90% iowait=0% vm=69% mhz=1599 throttled_ms=0 09:32:56|0/2/8662/54/49|721337360|Client:ClientRead=2 CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:32:57 busy=82% iowait=1% vm=71% mhz=1600 throttled_ms=0 09:32:57|0/2/8695/54/49|723455344|CPU=3 IO:WalSync=1
+15:32:58 busy=83% iowait=1% vm=71% mhz=1600 throttled_ms=0 09:32:59|0/2/8731/54/49|725496944|CPU=1 IO:WalSync=1
+15:33:00 busy=84% iowait=1% vm=66% mhz=1333 throttled_ms=0 09:33:00|0/2/8756/54/49|727470664|LWLock:WALWrite=2 CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:WALInsert=1
+15:33:02 busy=92% iowait=0% vm=68% mhz=1466 throttled_ms=0 09:33:02|0/2/8790/54/49|730071304|IO:WalSync=1
+15:33:03 busy=92% iowait=0% vm=65% mhz=1333 throttled_ms=0 09:33:04|0/2/8822/54/49|732235744|LWLock:WALWrite=5 CPU=2 Client:ClientRead=1 IO:WalSync=1
+15:33:05 busy=91% iowait=0% vm=67% mhz=1333 throttled_ms=0 09:33:05|0/2/8850/54/49|734487728|Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:33:07 busy=90% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:33:07|0/2/8878/54/49|736585208|Client:ClientRead=2 LWLock:WALWrite=2 IO:WalSync=1
+15:33:08 busy=90% iowait=0% vm=69% mhz=1433 throttled_ms=0 09:33:09|0/2/8906/54/49|738739760|IO:WalSync=1
+15:33:10 busy=90% iowait=0% vm=67% mhz=1333 throttled_ms=0 09:33:10|0/2/8939/54/49|741054488|LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:33:12 busy=90% iowait=0% vm=64% mhz=1325 throttled_ms=0 09:33:12|0/2/8991/54/49|744747936|IO:WalSync=1 LWLock:WALWrite=1
+15:33:13 busy=86% iowait=0% vm=64% mhz=1314 throttled_ms=0 09:33:14|0/2/9034/54/49|748015912|LWLock:WALWrite=3 CPU=1 IO:WalSync=1
+15:33:15 busy=86% iowait=0% vm=63% mhz=1418 throttled_ms=0 09:33:16|0/2/9072/54/49|751259024|LWLock:WALWrite=2 CPU=1 IO:WalSync=1
+15:33:17 busy=91% iowait=0% vm=64% mhz=1314 throttled_ms=0 09:33:17|0/2/9103/54/49|754065912|CPU=1 IO:WalSync=1 LWLock:WALWrite=1
+15:33:18 busy=89% iowait=0% vm=64% mhz=1312 throttled_ms=0 09:33:19|0/2/9130/54/49|756766664|CPU=3 Client:ClientRead=3 IO:WalSync=1 LWLock:WALWrite=1
+15:33:20 busy=91% iowait=0% vm=67% mhz=1465 throttled_ms=0 09:33:21|0/2/9158/54/49|759391784|CPU=2 IO:WalSync=1
+15:33:22 busy=95% iowait=0% vm=63% mhz=1333 throttled_ms=0 09:33:22|0/2/9192/54/49|762323200|CPU=3 LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:33:24 busy=92% iowait=0% vm=65% mhz=1466 throttled_ms=0 09:33:24|0/2/9219/54/49|764918592|CPU=3 IO:WalSync=1 LWLock:WALWrite=1
+15:33:25 busy=91% iowait=0% vm=64% mhz=1466 throttled_ms=0 09:33:26|0/2/9247/54/49|767376616|IO:WalSync=1 LWLock:WALWrite=1
+15:33:27 busy=90% iowait=0% vm=69% mhz=1333 throttled_ms=0 09:33:27|0/2/9273/54/49|769802664|CPU=2 Client:ClientRead=1 IO:WalSync=1
+15:33:29 busy=92% iowait=0% vm=71% mhz=1323 throttled_ms=0 09:33:29|0/2/9298/54/49|773386664|LWLock:WALWrite=3 CPU=1 IO:WalSync=1
+15:33:30 busy=92% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:33:31|0/2/9356/54/49|778839720|CPU=2 Client:ClientRead=2 IO:WalSync=1 LWLock:WALWrite=1
+15:33:32 busy=90% iowait=0% vm=65% mhz=1447 throttled_ms=0 09:33:33|0/2/9380/54/49|781287992|
+15:33:34 busy=60% iowait=0% vm=35% mhz=1813 throttled_ms=0 09:33:34|0/2/9383/54/49|781287992|
+15:33:35 busy=44% iowait=0% vm=32% mhz=1905 throttled_ms=0 09:33:35|0/2/9384/54/49|781287992|
+15:33:36 busy=53% iowait=0% vm=42% mhz=1598 throttled_ms=0 09:33:37|0/2/9388/54/49|781393920|CPU=16 Client:ClientRead=1 IO:AioIoCompletion=1 IO:DataFileRead=1
+15:33:38 busy=93% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:33:38|0/2/9413/54/49|786821608|LWLock:WALInsert=8 CPU=4 IO:DataFileRead=1
+15:33:40 busy=94% iowait=0% vm=74% mhz=1333 throttled_ms=0 09:33:40|0/2/9432/54/49|791373528|LWLock:WALWrite=15 Client:ClientRead=4 IO:WalSync=1
+15:33:42 busy=94% iowait=0% vm=72% mhz=1328 throttled_ms=0 09:33:42|0/2/9448/54/49|795692840|LWLock:WALWrite=8 CPU=4
+15:33:44 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:33:44|0/2/9474/54/49|800223944|CPU=7 LWLock:WALWrite=6 Client:ClientRead=1 IO:WalSync=1
+15:33:46 busy=94% iowait=0% vm=74% mhz=1500 throttled_ms=0 09:33:46|0/2/9491/54/49|804652936|LWLock:WALWrite=5 CPU=4 IO:WalSync=1
+15:33:48 busy=93% iowait=0% vm=70% mhz=1330 throttled_ms=0 09:33:48|0/2/9501/54/49|808729072|CPU=5 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:33:49 busy=94% iowait=0% vm=71% mhz=1343 throttled_ms=0 09:33:50|0/2/9530/54/49|812718968|CPU=4 Client:ClientRead=3 LWLock:WALWrite=2 IO:WalSync=1
+15:33:51 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:33:52|0/2/9554/54/49|816625384|CPU=5 Client:ClientRead=3 LWLock:WALWrite=3
+15:33:53 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:33:53|0/2/9577/54/49|820741048|LWLock:WALWrite=6 CPU=3
+15:33:55 busy=93% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:33:55|0/2/9589/54/49|824644600|Client:ClientRead=2 LWLock:WALWrite=2 CPU=1 IO:WalSync=1
+15:33:57 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:33:57|0/2/9626/54/49|829058392|CPU=4 Client:ClientRead=3 IO:WalSync=1
+15:33:58 busy=94% iowait=0% vm=74% mhz=1352 throttled_ms=0 09:33:59|0/2/9662/54/49|833353904|CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:34:00 busy=94% iowait=0% vm=71% mhz=1398 throttled_ms=0 09:34:01|0/2/9662/54/49|838497016|CPU=6 Client:ClientRead=5 LWLock:WALWrite=3 IO:WalSync=1
+15:34:02 busy=93% iowait=0% vm=71% mhz=1429 throttled_ms=0 09:34:02|0/2/9662/54/49|843068160|LWLock:WALWrite=6 Client:ClientRead=2 CPU=1 IO:WalSync=1
+15:34:04 busy=94% iowait=0% vm=72% mhz=1433 throttled_ms=0 09:34:04|0/2/9662/54/49|848366376|Client:ClientRead=3 CPU=1
+15:34:06 busy=94% iowait=0% vm=74% mhz=1331 throttled_ms=0 09:34:06|0/2/9662/54/49|853607360|LWLock:WALWrite=10 CPU=2 Client:ClientRead=2 IO:WalSync=1
+15:34:08 busy=92% iowait=0% vm=72% mhz=1327 throttled_ms=0 09:34:08|0/2/9662/54/49|858830816|LWLock:WALWrite=5 CPU=3 Client:ClientRead=1 IO:WalSync=1
+15:34:09 busy=94% iowait=0% vm=70% mhz=1329 throttled_ms=0 09:34:10|0/2/9662/54/49|863331128|LWLock:WALWrite=8 CPU=4 Client:ClientRead=1 IO:WalSync=1
+15:34:11 busy=94% iowait=0% vm=71% mhz=1320 throttled_ms=0 09:34:12|0/2/9666/54/49|867926920|CPU=6 LWLock:WALWrite=2 IO:WalSync=1
+15:34:13 busy=94% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:34:13|0/2/9666/54/49|872196704|LWLock:WALWrite=6 CPU=5 Client:ClientRead=1 IO:DataFileRead=1 IO:WalSync=1
+15:34:15 busy=93% iowait=0% vm=69% mhz=1429 throttled_ms=0 09:34:15|0/2/9707/54/49|876432792|LWLock:WALWrite=8 CPU=6 Client:ClientRead=4 IO:WalSync=1
+15:34:16 busy=93% iowait=0% vm=73% mhz=1433 throttled_ms=0 09:34:17|0/2/9763/54/49|880862568|LWLock:WALInsert=6 CPU=4 Client:ClientRead=3 Timeout:SpinDelay=1
+15:34:18 busy=93% iowait=0% vm=74% mhz=1314 throttled_ms=0 09:34:19|0/2/9811/54/49|885359840|LWLock:WALWrite=11 CPU=2 Client:ClientRead=2
+15:34:20 busy=93% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:34:20|0/2/9875/54/49|890327824|CPU=5 Client:ClientRead=2 LWLock:WALWrite=2 IO:WalSync=1
+15:34:22 busy=94% iowait=0% vm=71% mhz=1431 throttled_ms=0 09:34:22|0/2/9916/54/49|895163464|
+15:34:24 busy=95% iowait=0% vm=65% mhz=1431 throttled_ms=0 09:34:24|0/2/9980/54/49|899813512|CPU=7 LWLock:WALWrite=4 Client:ClientRead=2 IO:WalSync=1
+15:34:26 busy=94% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:34:26|0/2/10035/54/49|904399560|CPU=5 LWLock:WALWrite=2 IO:WalSync=1
+15:34:28 busy=93% iowait=0% vm=72% mhz=1452 throttled_ms=0 09:34:28|0/2/10083/54/49|909306928|LWLock:WALWrite=3 CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:ProcArray=1
+15:34:29 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:34:30|0/2/10122/54/49|913686912|CPU=4 Client:ClientRead=3 LWLock:WALWrite=2 IO:WalSync=1
+15:34:31 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:34:32|0/2/10175/54/49|918446440|CPU=4 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:34:33 busy=94% iowait=0% vm=71% mhz=1444 throttled_ms=0 09:34:33|0/2/10216/54/49|922643904|LWLock:WALWrite=5 CPU=4 Client:ClientRead=2
+15:34:35 busy=93% iowait=0% vm=70% mhz=1433 throttled_ms=0 09:34:35|0/2/10250/54/49|926780088|CPU=12 IO:WalWrite=1
+15:34:37 busy=93% iowait=0% vm=72% mhz=1452 throttled_ms=0 09:34:37|0/2/10284/54/49|931239584|CPU=5 LWLock:WALWrite=4 Client:ClientRead=3 IO:WalSync=1
+15:34:38 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:34:39|0/2/10285/54/49|935666536|CPU=9 Client:ClientRead=3 IO:WalSync=1 LWLock:WALWrite=1
+15:34:40 busy=93% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:34:41|0/2/10285/54/49|939901448|IO:WalSync=1 LWLock:WALWrite=1
+15:34:42 busy=94% iowait=0% vm=71% mhz=1332 throttled_ms=0 09:34:42|0/2/10285/54/49|943902544|CPU=2 IO:DataFileRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:34:44 busy=94% iowait=0% vm=71% mhz=1433 throttled_ms=0 09:34:44|0/2/10285/54/49|948438176|CPU=1 Client:ClientRead=1 IO:DataFileRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:34:46 busy=94% iowait=0% vm=74% mhz=1443 throttled_ms=0 09:34:46|0/2/10285/54/49|952905616|CPU=3 LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:34:47 busy=93% iowait=0% vm=75% mhz=1410 throttled_ms=0 09:34:48|0/2/10288/54/49|957698304|
+15:34:49 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:34:50|0/2/10289/54/49|962573112|CPU=2 Client:ClientRead=1 IO:WalSync=1
+15:34:51 busy=93% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:34:51|0/2/10355/54/49|966972872|CPU=6 LWLock:WALWrite=4 IO:WalSync=1
+15:34:53 busy=93% iowait=0% vm=72% mhz=1433 throttled_ms=0 09:34:53|0/2/10433/54/49|971025056|LWLock:WALWrite=8 CPU=5 Client:ClientRead=3 IO:WalSync=1
+15:34:55 busy=93% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:34:55|0/2/10507/54/49|975496800|LWLock:WALWrite=5 Client:ClientRead=4 CPU=3 IO:DataFileExtend=1 IO:WalSync=1
+15:34:56 busy=94% iowait=0% vm=71% mhz=1453 throttled_ms=0 09:34:57|0/2/10578/54/49|979914128|LWLock:WALWrite=2 CPU=1 IO:WalSync=1
+15:34:58 busy=65% iowait=0% vm=42% mhz=1698 throttled_ms=0 09:34:58|0/2/10604/54/49|980701824|
+15:34:59 busy=46% iowait=0% vm=27% mhz=2059 throttled_ms=0 09:35:00|0/2/10611/54/49|980701824|
+15:35:00 busy=52% iowait=0% vm=37% mhz=1628 throttled_ms=0 09:35:01|0/2/10618/54/49|980802912|
+15:35:02 busy=90% iowait=0% vm=67% mhz=1333 throttled_ms=0 09:35:03|0/2/10638/54/49|983083008|LWLock:WALWrite=8 CPU=3 IO:DataFileExtend=1 IO:WalSync=1
+15:35:04 busy=95% iowait=0% vm=68% mhz=1333 throttled_ms=0 09:35:05|0/2/10679/54/49|985990080|LWLock:WALInsert=3 LWLock:WALWrite=3 CPU=1 IO:WalSync=1
+15:35:06 busy=94% iowait=0% vm=74% mhz=1433 throttled_ms=0 09:35:07|0/2/10705/54/49|989397512|CPU=3 Client:ClientRead=3 LWLock:WALWrite=3 IO:WalSync=1
+15:35:08 busy=93% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:35:08|0/2/10744/54/49|993064600|LWLock:WALWrite=6 CPU=5 Client:ClientRead=4 IO:WalSync=1
+15:35:10 busy=94% iowait=0% vm=73% mhz=1325 throttled_ms=0 09:35:10|0/2/10790/54/49|997089816|CPU=2 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:35:12 busy=94% iowait=0% vm=71% mhz=1379 throttled_ms=0 09:35:12|0/2/10790/54/49|1000933992|CPU=8 LWLock:WALWrite=6 Client:ClientRead=1 IO:WalSync=1
+15:35:14 busy=94% iowait=0% vm=72% mhz=1462 throttled_ms=0 09:35:14|0/2/10790/54/49|1005148744|LWLock:WALWrite=7 IO:WalSync=1
+15:35:16 busy=93% iowait=0% vm=72% mhz=1321 throttled_ms=0 09:35:16|0/2/10790/54/49|1009493280|CPU=6 LWLock:WALWrite=5 IO:WalSync=1
+15:35:17 busy=94% iowait=0% vm=73% mhz=1329 throttled_ms=0 09:35:18|0/2/10790/54/49|1013426080|CPU=4 LWLock:WALWrite=2 IO:WalSync=1
+15:35:19 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:35:20|0/2/10790/54/49|1017256272|LWLock:WALWrite=5 CPU=4 Client:ClientRead=1 IO:WalSync=1
+15:35:21 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:35:21|0/2/10794/54/49|1021289464|CPU=7 LWLock:WALWrite=3
+15:35:23 busy=94% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:35:23|0/2/10863/54/49|1024957264|LWLock:WALWrite=8 Client:ClientRead=4 CPU=2 IO:WalSync=1
+15:35:25 busy=95% iowait=0% vm=66% mhz=1329 throttled_ms=0 09:35:25|0/2/10895/54/49|1028911216|LWLock:WALWrite=5 CPU=3 IO:DataFileRead=3 Client:ClientRead=1 IO:WalSync=1
+15:35:26 busy=94% iowait=0% vm=70% mhz=1466 throttled_ms=0 09:35:27|0/2/10895/54/49|1033153216|LWLock:WALWrite=8 Client:ClientRead=4 CPU=3 IO:WalSync=1
+15:35:28 busy=94% iowait=0% vm=72% mhz=1330 throttled_ms=0 09:35:29|0/2/10895/54/49|1037638512|LWLock:WALWrite=9 Client:ClientRead=2 CPU=1 IO:DataFileRead=1 IO:WalSync=1
+15:35:30 busy=93% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:35:31|0/2/10895/54/49|1042047768|CPU=4 LWLock:WALWrite=2 Client:ClientRead=1 IO:DataFileRead=1 IO:WalSync=1
+15:35:32 busy=94% iowait=0% vm=73% mhz=1345 throttled_ms=0 09:35:32|0/2/10927/54/49|1046130856|LWLock:WALWrite=6 Client:ClientRead=3 CPU=1 IO:WalSync=1
+15:35:34 busy=94% iowait=0% vm=74% mhz=1428 throttled_ms=0 09:35:34|0/2/11021/54/49|1051021552|CPU=8 Client:ClientRead=2 IO:WalSync=1 LWLock:WALWrite=1
+15:35:36 busy=93% iowait=0% vm=75% mhz=1329 throttled_ms=0 09:35:36|0/2/11098/54/49|1055423248|LWLock:WALWrite=4 CPU=3 Client:ClientRead=1 IO:WalSync=1
+15:35:37 busy=92% iowait=0% vm=71% mhz=1322 throttled_ms=0 09:35:38|0/2/11182/54/49|1059738096|LWLock:WALWrite=7 CPU=1 IO:WalSync=1
+15:35:39 busy=94% iowait=0% vm=72% mhz=1422 throttled_ms=0 09:35:40|0/2/11219/54/49|1064215152|CPU=9 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:35:41 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:35:41|0/2/11219/54/49|1068328192|LWLock:WALWrite=8 CPU=5 Client:ClientRead=5 IO:WalSync=1
+15:35:43 busy=94% iowait=0% vm=71% mhz=1355 throttled_ms=0 09:35:43|0/2/11219/54/49|1072147480|CPU=1 Client:ClientRead=1
+15:35:45 busy=94% iowait=0% vm=69% mhz=1433 throttled_ms=0 09:35:45|0/2/11219/54/49|1076094512|CPU=9
+15:35:46 busy=94% iowait=0% vm=70% mhz=1404 throttled_ms=0 09:35:47|0/2/11222/54/49|1080389904|LWLock:WALWrite=4 CPU=2 IO:DataFileRead=1 IO:WalSync=1
+15:35:48 busy=94% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:35:48|0/2/11224/54/49|1084746456|CPU=5 LWLock:WALWrite=5 Client:ClientRead=1 IO:WalSync=1
+15:35:50 busy=94% iowait=0% vm=67% mhz=1500 throttled_ms=0 09:35:50|0/2/11224/223073/489|1088732784|LWLock:WALWrite=7 CPU=6 IO:WalSync=1
+15:35:52 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:35:52|0/2/11224/223073/489|1093404008|Client:ClientRead=1
+15:35:54 busy=94% iowait=0% vm=70% mhz=1332 throttled_ms=0 09:35:54|0/2/11224/223073/489|1097957840|LWLock:WALWrite=10 CPU=7 IO:WalSync=1
+15:35:56 busy=94% iowait=0% vm=73% mhz=1420 throttled_ms=0 09:35:56|0/2/11224/223073/489|1102529000|LWLock:WALWrite=3 CPU=2 IO:DataFileRead=1 IO:WalSync=1
+15:35:57 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:35:58|0/2/11224/223073/489|1106880088|CPU=7 IO:WalSync=1 LWLock:WALWrite=1
+15:35:59 busy=93% iowait=0% vm=73% mhz=1466 throttled_ms=0 09:35:59|0/2/11224/223073/489|1111433424|LWLock:WALWrite=7 CPU=1 IO:WalSync=1
+15:36:01 busy=94% iowait=0% vm=72% mhz=1349 throttled_ms=0 09:36:01|0/2/11224/223073/489|1115795240|CPU=3 Client:ClientRead=2 LWLock:WALWrite=2 IO:WalSync=1
+15:36:03 busy=94% iowait=0% vm=70% mhz=1427 throttled_ms=0 09:36:03|0/2/11224/223073/489|1119422056|LWLock:WALWrite=7 CPU=2 Client:ClientRead=1 IO:WalSync=1
+15:36:04 busy=94% iowait=0% vm=72% mhz=1485 throttled_ms=0 09:36:05|0/2/11224/223073/489|1123805456|LWLock:WALWrite=3 CPU=2 Client:ClientRead=1 IO:WalSync=1
+15:36:06 busy=94% iowait=0% vm=73% mhz=1433 throttled_ms=0 09:36:07|0/2/11224/223073/489|1128494968|CPU=6 LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:36:08 busy=94% iowait=0% vm=73% mhz=1431 throttled_ms=0 09:36:08|0/2/11224/223073/489|1133051240|LWLock:WALWrite=6 CPU=3 Client:ClientRead=2 IO:WalSync=1
+15:36:10 busy=94% iowait=0% vm=73% mhz=1447 throttled_ms=0 09:36:10|0/2/11224/223073/489|1137383192|LWLock:WALWrite=6 CPU=3 Client:ClientRead=2 IO:WalSync=1
+15:36:12 busy=94% iowait=0% vm=72% mhz=1329 throttled_ms=0 09:36:12|0/3/11595/223073/489|1152242088|LWLock:WALWrite=9 CPU=1 IO:WalSync=1
+15:36:14 busy=95% iowait=0% vm=70% mhz=1480 throttled_ms=0 09:36:14|0/3/12839/223073/489|1187406944|Client:ClientRead=3 LWLock:WALWrite=3 CPU=2 IO:WalSync=1
+15:36:16 busy=94% iowait=0% vm=74% mhz=1331 throttled_ms=0 09:36:16|0/3/13169/223073/489|1197320360|LWLock:WALWrite=8 CPU=6 Client:ClientRead=2 IO:DataFileRead=2 IO:WalSync=1
+15:36:17 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:36:18|0/3/13452/223073/489|1205134400|CPU=3 IO:WalSync=1 LWLock:WALWrite=1
+15:36:19 busy=94% iowait=0% vm=72% mhz=1433 throttled_ms=0 09:36:20|0/3/13699/223073/489|1212657352|LWLock:WALWrite=5 CPU=1 IO:WalSync=1
+15:36:21 busy=94% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:36:21|0/3/13888/223073/489|1218832304|LWLock:WALWrite=5 CPU=4 Client:ClientRead=1 IO:DataFileRead=1
+15:36:23 busy=60% iowait=0% vm=34% mhz=1398 throttled_ms=0 09:36:23|0/3/13912/223073/489|1219040080|
+15:36:24 busy=48% iowait=0% vm=31% mhz=1933 throttled_ms=0 09:36:25|0/3/13922/223073/489|1219040080|
+15:36:26 busy=59% iowait=0% vm=36% mhz=1586 throttled_ms=0 09:36:26|0/3/14186/223073/489|1229542920|CPU=1
+15:36:28 busy=91% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:36:28|0/3/14496/223073/489|1242929024|CPU=3 IO:DataFileRead=2 LWLock:WALWrite=2 IO:WalSync=1
+15:36:30 busy=94% iowait=0% vm=73% mhz=1433 throttled_ms=0 09:36:30|0/3/14735/223073/489|1253369264|LWLock:WALInsert=4 CPU=4 LWLock:WALWrite=3 IO:DataFileRead=3 LWLock:BufferContent=3 IO:WalSync=1 Client:ClientRead=1
+15:36:32 busy=95% iowait=0% vm=72% mhz=1400 throttled_ms=0 09:36:32|0/3/15061/223073/489|1269536672|CPU=10 LWLock:WALWrite=4
+15:36:34 busy=94% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:36:34|0/3/15362/223073/489|1284429480|CPU=3 Client:ClientRead=1 LWLock:WALWrite=1
+15:36:36 busy=95% iowait=0% vm=70% mhz=1428 throttled_ms=0 09:36:36|0/3/15696/223073/489|1302898592|LWLock:WALWrite=8 Client:ClientRead=3 CPU=2 IO:WalSync=1
+15:36:37 busy=94% iowait=0% vm=72% mhz=1433 throttled_ms=0 09:36:38|0/3/15853/223073/489|1311401896|LWLock:WALWrite=6 CPU=3 Client:ClientRead=2 IO:WalSync=1
+15:36:39 busy=93% iowait=0% vm=74% mhz=1333 throttled_ms=0 09:36:40|0/3/15909/223073/489|1316021680|CPU=4 LWLock:WALWrite=4 Client:ClientRead=1 IO:WalSync=1
+15:36:41 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:36:42|0/3/15909/223073/489|1320921232|CPU=4 Client:ClientRead=1 IO:WalSync=1 LWLock:BufferContent=1 LWLock:WALWrite=1
+15:36:43 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:36:43|0/3/15909/223073/489|1325025648|CPU=3 LWLock:WALWrite=1
+15:36:45 busy=94% iowait=0% vm=72% mhz=1453 throttled_ms=0 09:36:45|0/3/15909/223073/489|1329324160|LWLock:WALWrite=4 CPU=3 Client:ClientRead=1 IO:WalSync=1
+15:36:47 busy=93% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:36:47|0/3/15909/223073/489|1333830768|LWLock:WALWrite=10 Client:ClientRead=3 CPU=2 IO:WalSync=1
+15:36:48 busy=94% iowait=0% vm=72% mhz=1466 throttled_ms=0 09:36:49|0/3/15942/223073/489|1338996112|Client:ClientRead=3 IO:WalSync=1 LWLock:WALWrite=1
+15:36:50 busy=94% iowait=0% vm=70% mhz=1461 throttled_ms=0 09:36:51|0/3/15996/223073/489|1344754096|CPU=4 LWLock:WALWrite=4 Client:ClientRead=2 IO:WalSync=1
+15:36:52 busy=94% iowait=0% vm=71% mhz=1333 throttled_ms=0 09:36:53|0/3/16055/223073/489|1350078624|LWLock:WALWrite=5 CPU=4 IO:WalSync=1
+15:36:54 busy=94% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:36:54|0/3/16109/223073/489|1356339296|CPU=4 IO:DataFileRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:36:56 busy=94% iowait=0% vm=72% mhz=1442 throttled_ms=0 09:36:56|0/3/16153/223073/489|1362478976|CPU=5 IO:DataFileRead=5 LWLock:WALWrite=3 IO:WalSync=1
+15:36:58 busy=94% iowait=0% vm=68% mhz=1451 throttled_ms=0 09:36:58|0/3/16197/223073/489|1368401512|LWLock:WALWrite=10 CPU=5 Client:ClientRead=2 IO:WalSync=1
+15:36:59 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:37:00|0/3/16228/223073/489|1373290496|LWLock:WALWrite=6 CPU=2 IO:WalSync=1
+15:37:01 busy=94% iowait=0% vm=70% mhz=1333 throttled_ms=0 09:37:02|0/3/16263/223073/489|1377881176|CPU=2 IO:WalSync=1 LWLock:WALWrite=1
+15:37:03 busy=94% iowait=0% vm=72% mhz=1446 throttled_ms=0 09:37:03|0/3/16287/223073/489|1382332584|CPU=6 LWLock:WALWrite=5 IO:WalSync=1
+15:37:05 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:37:05|0/3/16317/223073/489|1386719256|LWLock:WALWrite=6 CPU=3 Client:ClientRead=1 IO:WalSync=1
+15:37:07 busy=94% iowait=0% vm=74% mhz=1333 throttled_ms=0 09:37:07|0/3/16352/223073/489|1391535416|LWLock:WALWrite=8 CPU=2 Client:ClientRead=1 IO:WalSync=1
+15:37:08 busy=94% iowait=0% vm=73% mhz=1323 throttled_ms=0 09:37:09|0/3/16384/223073/489|1396392160|LWLock:WALWrite=15 Client:ClientRead=2 IO:WalSync=1
+15:37:10 busy=94% iowait=0% vm=72% mhz=1450 throttled_ms=0 09:37:11|0/3/16409/223073/489|1401275336|CPU=1 Client:ClientRead=1 IO:DataFileRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:37:12 busy=95% iowait=0% vm=68% mhz=1333 throttled_ms=0 09:37:12|0/3/16432/223073/489|1405830080|LWLock:WALWrite=7 Client:ClientRead=3 IO:WalSync=1
+15:37:14 busy=94% iowait=0% vm=69% mhz=1330 throttled_ms=0 09:37:14|0/3/16460/223073/489|1411477904|LWLock:WALWrite=11 IO:DataFileRead=1 IO:WalSync=1
+15:37:16 busy=94% iowait=0% vm=71% mhz=1433 throttled_ms=0 09:37:16|0/3/16494/223073/489|1417223368|LWLock:WALWrite=6 CPU=2 IO:DataFileRead=2 Client:ClientRead=1 IO:WalSync=1
+15:37:18 busy=94% iowait=0% vm=70% mhz=1458 throttled_ms=0 09:37:18|0/3/16509/223073/489|1422676408|CPU=5 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:37:20 busy=94% iowait=0% vm=71% mhz=1426 throttled_ms=0 09:37:20|0/3/16530/223073/489|1428147576|LWLock:WALWrite=6 Client:ClientRead=2 CPU=1 IO:DataFileRead=1 IO:WalSync=1
+15:37:22 busy=94% iowait=0% vm=72% mhz=1333 throttled_ms=0 09:37:22|0/3/16550/223073/489|1433216912|CPU=3 Client:ClientRead=3 LWLock:WALWrite=2 IO:WalSync=1
+15:37:23 busy=94% iowait=0% vm=73% mhz=1433 throttled_ms=0 09:37:24|0/3/16563/223073/489|1437922752|LWLock:WALWrite=8 CPU=4 Client:ClientRead=3 IO:DataFileRead=3 IO:WalSync=1
+15:37:25 busy=95% iowait=0% vm=68% mhz=1427 throttled_ms=0 09:37:25|0/3/16564/223073/489|1442485768|CPU=2 LWLock:WALWrite=2 Client:ClientRead=1 IO:WalSync=1
+15:37:27 busy=94% iowait=0% vm=72% mhz=1321 throttled_ms=0 09:37:27|0/3/16564/223073/489|1447268200|CPU=5 LWLock:WALWrite=4 IO:WalSync=1
+15:37:29 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:37:29|0/3/16564/223073/489|1451707680|LWLock:WALWrite=7 CPU=3 Client:ClientRead=1
+15:37:31 busy=95% iowait=0% vm=66% mhz=1466 throttled_ms=0 09:37:31|0/3/16567/223073/489|1455703456|LWLock:WALWrite=17 CPU=2 IO:WalSync=1
+15:37:32 busy=94% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:37:33|0/3/16574/223073/489|1459616296|LWLock:BufferContent=5 LWLock:WALInsert=3 CPU=2 IO:DataFileRead=1
+15:37:34 busy=94% iowait=0% vm=71% mhz=1331 throttled_ms=0 09:37:35|0/3/16604/223073/489|1464790544|LWLock:WALWrite=9 CPU=1 IO:WalSync=1
+15:37:36 busy=94% iowait=0% vm=73% mhz=1349 throttled_ms=0 09:37:37|0/3/16633/223073/489|1469830016|CPU=4 LWLock:WALWrite=4 Client:ClientRead=1 IO:WalSync=1
+15:37:38 busy=95% iowait=0% vm=71% mhz=1319 throttled_ms=0 09:37:38|0/3/16666/223073/489|1475085312|LWLock:WALWrite=5 CPU=4 Client:ClientRead=2 IO:DataFileRead=1
+15:37:40 busy=93% iowait=0% vm=73% mhz=1333 throttled_ms=0 09:37:40|0/3/16683/223073/489|1480365280|CPU=5 LWLock:WALWrite=4 IO:DataFileRead=1 IO:WalSync=1
+15:37:42 busy=94% iowait=0% vm=72% mhz=1332 throttled_ms=0 09:37:42|0/3/16709/223073/489|1485380744|LWLock:WALWrite=9 CPU=4 IO:WalSync=1
+15:37:44 busy=94% iowait=0% vm=71% mhz=1336 throttled_ms=0 09:37:44|0/3/16729/223073/489|1490175328|CPU=1 Client:ClientRead=1 IO:WalSync=1 LWLock:WALWrite=1
+15:37:46 busy=94% iowait=0% vm=72% mhz=1329 throttled_ms=0 09:37:46|0/3/16754/223073/489|1495099016|CPU=8 LWLock:WALWrite=3 Client:ClientRead=2 IO:WalSync=1
+15:37:47 busy=70% iowait=0% vm=47% mhz=1919 throttled_ms=0 09:37:47|0/3/16763/223073/489|1497048208|
+15:37:48 busy=55% iowait=0% vm=33% mhz=1375 throttled_ms=0 
+15:37:49 busy=12% iowait=0% vm=1% mhz=1435 throttled_ms=0 
+15:37:50 busy=11% iowait=0% vm=1% mhz=2551 throttled_ms=0 
+15:37:51 busy=19% iowait=0% vm=8% mhz=2529 throttled_ms=0 
+15:37:52 busy=10% iowait=0% vm=1% mhz=1280 throttled_ms=0 
+15:37:53 busy=13% iowait=0% vm=1% mhz=1607 throttled_ms=0 
+15:37:54 busy=11% iowait=0% vm=1% mhz=1919 throttled_ms=0 
+15:37:56 busy=10% iowait=0% vm=1% mhz=1565 throttled_ms=0 
+15:37:57 busy=10% iowait=0% vm=1% mhz=1182 throttled_ms=0 
+15:37:58 busy=11% iowait=0% vm=2% mhz=1353 throttled_ms=0 
+15:37:59 busy=35% iowait=0% vm=21% mhz=2310 throttled_ms=0 
+15:38:00 busy=10% iowait=0% vm=0% mhz=1435 throttled_ms=0 
+15:38:01 busy=12% iowait=0% vm=1% mhz=2386 throttled_ms=0 
+15:38:02 busy=10% iowait=0% vm=0% mhz=2138 throttled_ms=0 
+15:38:03 busy=10% iowait=0% vm=1% mhz=1669 throttled_ms=0 
+15:38:04 busy=9% iowait=0% vm=0% mhz=1622 throttled_ms=0 
+15:38:05 busy=9% iowait=0% vm=0% mhz=1855 throttled_ms=0 
+15:38:06 busy=9% iowait=0% vm=1% mhz=1135 throttled_ms=0 
+15:38:07 busy=9% iowait=0% vm=0% mhz=1501 throttled_ms=0 
+15:38:08 busy=10% iowait=0% vm=1% mhz=1607 throttled_ms=0 
+15:38:10 busy=11% iowait=0% vm=0% mhz=1907 throttled_ms=0 
+15:38:11 busy=9% iowait=0% vm=1% mhz=1576 throttled_ms=0 
+15:38:12 busy=10% iowait=0% vm=1% mhz=1471 throttled_ms=0 
+15:38:13 busy=10% iowait=0% vm=0% mhz=1619 throttled_ms=0 
+15:38:14 busy=10% iowait=0% vm=1% mhz=1357 throttled_ms=0 
+15:38:15 busy=10% iowait=0% vm=0% mhz=1451 throttled_ms=0 
+15:38:16 busy=10% iowait=0% vm=0% mhz=1076 throttled_ms=0 
+15:38:17 busy=9% iowait=0% vm=1% mhz=1618 throttled_ms=0 
+15:38:18 busy=10% iowait=0% vm=0% mhz=1107 throttled_ms=0 
+15:38:19 busy=9% iowait=0% vm=0% mhz=1187 throttled_ms=0 
+15:38:20 busy=10% iowait=0% vm=0% mhz=2538 throttled_ms=0 
+15:38:21 busy=10% iowait=0% vm=0% mhz=1727 throttled_ms=0 
+15:38:22 busy=10% iowait=0% vm=1% mhz=1376 throttled_ms=0 
+15:38:23 busy=10% iowait=0% vm=0% mhz=2223 throttled_ms=0 
+15:38:25 busy=11% iowait=0% vm=1% mhz=2055 throttled_ms=0 
+15:38:26 busy=10% iowait=0% vm=1% mhz=1355 throttled_ms=0 
+15:38:27 busy=10% iowait=0% vm=1% mhz=1886 throttled_ms=0 
+15:38:28 busy=9% iowait=0% vm=1% mhz=1471 throttled_ms=0 
+15:38:29 busy=9% iowait=0% vm=0% mhz=2098 throttled_ms=0 
+15:38:30 busy=9% iowait=0% vm=0% mhz=2278 throttled_ms=0 
+15:38:31 busy=11% iowait=0% vm=0% mhz=2501 throttled_ms=0 
+15:38:32 busy=11% iowait=0% vm=1% mhz=1553 throttled_ms=0 
+15:38:33 busy=10% iowait=0% vm=1% mhz=2471 throttled_ms=0 
+15:38:34 busy=13% iowait=0% vm=0% mhz=2263 throttled_ms=0 
+15:38:35 busy=13% iowait=0% vm=0% mhz=1635 throttled_ms=0 
+15:38:36 busy=9% iowait=0% vm=0% mhz=2906 throttled_ms=0 
+15:38:37 busy=10% iowait=0% vm=1% mhz=2610 throttled_ms=0 
+15:38:38 busy=10% iowait=0% vm=0% mhz=1901 throttled_ms=0 
+15:38:40 busy=10% iowait=0% vm=0% mhz=2083 throttled_ms=0 
+15:38:41 busy=10% iowait=0% vm=1% mhz=1092 throttled_ms=0 
+15:38:42 busy=12% iowait=0% vm=1% mhz=2033 throttled_ms=0 
+15:38:43 busy=11% iowait=0% vm=1% mhz=1494 throttled_ms=0 
+15:38:44 busy=10% iowait=0% vm=0% mhz=1468 throttled_ms=0 
+15:38:45 busy=10% iowait=0% vm=1% mhz=2635 throttled_ms=0 
+15:38:46 busy=9% iowait=0% vm=1% mhz=2138 throttled_ms=0 
+15:38:47 busy=9% iowait=0% vm=0% mhz=2168 throttled_ms=0 
+15:38:48 busy=9% iowait=0% vm=0% mhz=2251 throttled_ms=0 
+15:38:49 busy=9% iowait=0% vm=0% mhz=2155 throttled_ms=0 
+15:38:50 busy=8% iowait=0% vm=0% mhz=1831 throttled_ms=0 
+15:38:51 busy=9% iowait=0% vm=0% mhz=1765 throttled_ms=0 
+15:38:52 busy=9% iowait=0% vm=1% mhz=1186 throttled_ms=0 
+15:38:53 busy=9% iowait=0% vm=1% mhz=2402 throttled_ms=0 
+15:38:55 busy=10% iowait=0% vm=1% mhz=1839 throttled_ms=0 
+15:38:56 busy=10% iowait=0% vm=1% mhz=1892 throttled_ms=0 
+15:38:57 busy=9% iowait=0% vm=1% mhz=1321 throttled_ms=0 
+15:38:58 busy=10% iowait=0% vm=0% mhz=2840 throttled_ms=0 
+15:38:59 busy=8% iowait=0% vm=0% mhz=1712 throttled_ms=0 
+15:39:00 busy=9% iowait=0% vm=0% mhz=1534 throttled_ms=0 
+15:39:01 busy=11% iowait=0% vm=1% mhz=1392 throttled_ms=0 
+15:39:02 busy=9% iowait=0% vm=0% mhz=1675 throttled_ms=0 
+15:39:03 busy=10% iowait=0% vm=1% mhz=937 throttled_ms=0 
+15:39:04 busy=10% iowait=0% vm=0% mhz=1840 throttled_ms=0 
+15:39:05 busy=10% iowait=0% vm=0% mhz=2931 throttled_ms=0 
+15:39:06 busy=8% iowait=0% vm=0% mhz=1026 throttled_ms=0 
+15:39:07 busy=9% iowait=0% vm=0% mhz=1829 throttled_ms=0 
+15:39:09 busy=9% iowait=0% vm=1% mhz=2635 throttled_ms=0 
+15:39:10 busy=9% iowait=0% vm=1% mhz=1317 throttled_ms=0 
+15:39:11 busy=9% iowait=0% vm=1% mhz=2985 throttled_ms=0 
+15:39:12 busy=12% iowait=0% vm=0% mhz=2643 throttled_ms=0 
+15:39:13 busy=10% iowait=0% vm=1% mhz=1479 throttled_ms=0 
+15:39:14 busy=9% iowait=0% vm=0% mhz=1429 throttled_ms=0 
+15:39:15 busy=9% iowait=0% vm=1% mhz=2214 throttled_ms=0 
+15:39:16 busy=10% iowait=0% vm=1% mhz=2876 throttled_ms=0 
+15:39:17 busy=10% iowait=0% vm=1% mhz=1732 throttled_ms=0 
+15:39:18 busy=10% iowait=0% vm=0% mhz=1698 throttled_ms=0 
+15:39:19 busy=9% iowait=0% vm=1% mhz=1075 throttled_ms=0 
+15:39:20 busy=9% iowait=0% vm=1% mhz=2378 throttled_ms=0 
+15:39:21 busy=8% iowait=0% vm=1% mhz=1142 throttled_ms=0 
+15:39:22 busy=9% iowait=0% vm=0% mhz=1715 throttled_ms=0 
+15:39:24 busy=10% iowait=0% vm=0% mhz=2076 throttled_ms=0 
+15:39:25 busy=9% iowait=0% vm=0% mhz=1568 throttled_ms=0 
+15:39:26 busy=10% iowait=0% vm=0% mhz=2338 throttled_ms=0 
+15:39:27 busy=10% iowait=0% vm=1% mhz=1547 throttled_ms=0 
+15:39:28 busy=10% iowait=0% vm=1% mhz=1151 throttled_ms=0 
+15:39:29 busy=10% iowait=0% vm=0% mhz=2800 throttled_ms=0 
+15:39:30 busy=9% iowait=0% vm=1% mhz=1210 throttled_ms=0 
+15:39:31 busy=10% iowait=0% vm=0% mhz=2180 throttled_ms=0 
+15:39:32 busy=11% iowait=0% vm=0% mhz=1985 throttled_ms=0 
+15:39:33 busy=16% iowait=0% vm=0% mhz=1703 throttled_ms=0 
+15:39:34 busy=10% iowait=0% vm=1% mhz=1600 throttled_ms=0 
+15:39:35 busy=10% iowait=0% vm=0% mhz=2933 throttled_ms=0 
+15:39:36 busy=10% iowait=0% vm=1% mhz=1519 throttled_ms=0 
+15:39:37 busy=11% iowait=0% vm=1% mhz=2032 throttled_ms=0 
+15:39:39 busy=10% iowait=0% vm=1% mhz=3050 throttled_ms=0 
+15:39:40 busy=10% iowait=0% vm=0% mhz=1262 throttled_ms=0 
+15:39:41 busy=9% iowait=0% vm=0% mhz=1386 throttled_ms=0 
+15:39:42 busy=10% iowait=0% vm=1% mhz=1185 throttled_ms=0 
+15:39:43 busy=10% iowait=0% vm=1% mhz=2270 throttled_ms=0 
+15:39:44 busy=10% iowait=0% vm=1% mhz=1617 throttled_ms=0 
+15:39:45 busy=10% iowait=0% vm=1% mhz=1838 throttled_ms=0 

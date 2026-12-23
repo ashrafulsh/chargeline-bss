@@ -11,6 +11,11 @@
   <artifactId>charging</artifactId>
   <name>Chargeline charging</name>
 
+  <properties>
+    <spike.excluded>measured</spike.excluded>
+    <spike.rounds>50</spike.rounds>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>dev.chargeline</groupId>
@@ -29,6 +34,16 @@
       <artifactId>platform-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-batch-jdbc</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -37,6 +52,26 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <excludedGroups>${spike.excluded}</excludedGroups>
+          <systemPropertyVariables>
+            <spike.rounds>${spike.rounds}</spike.rounds>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <profile>
+      <id>spikes</id>
+      <properties>
+        <spike.excluded/>
+        <spike.rounds>1000</spike.rounds>
+      </properties>
+    </profile>
+  </profiles>
 </project>

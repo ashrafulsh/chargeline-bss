@@ -1,0 +1,18 @@
+{
+  "answered_with_warm_up": 6311,
+  "calls": 3947,
+  "failures": "{PSQLException 55P03=13}",
+  "failures_in_warm_up": "{PSQLException 55P03=63}",
+  "finished_per_second": 131,
+  "in_flight_each_second": [23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23],
+  "measured_seconds": 30.184,
+  "p100.0_ms": 295.08,
+  "p50.0_ms": 186.71,
+  "p90.0_ms": 206.62,
+  "p95.0_ms": 217.84,
+  "p99.0_ms": 266.8,
+  "p99.9_ms": 286.95,
+  "rate": 0,
+  "round_trip_ms": 0.065134,
+  "seconds": 30
+}
