@@ -18,7 +18,7 @@ const STAFF = [
   { username: 'ops.admin', name: 'Petra Stein', withCode: true },
 ]
 
-const FIRST_PAGE: Record<string, string> = { 'admin.larkfield': 'Staff logins', 'ops.admin': 'Dead letters' }
+const FIRST_PAGE: Record<string, string> = { 'admin.larkfield': 'Staff logins', 'ines.auditor': 'Audit trail', 'ops.admin': 'Dead letters' }
 
 for (const { username, name, withCode } of STAFF) {
   test(`${username} signs in ${withCode ? 'with a one-time code' : 'with a password'}`, async ({ page }) => {

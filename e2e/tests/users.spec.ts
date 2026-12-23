@@ -59,6 +59,7 @@ test('an administrator adds a login, the person starts to work, and a lock ends 
   const username = `ida.${randomUUID().slice(0, 8)}`
   await signInWithCode(page, 'admin.larkfield', '/console/users')
   await expect(page.getByRole('heading', { level: 1, name: 'Staff logins' })).toBeVisible()
+  await expect(page.getByRole('row').nth(1)).toBeVisible()
   await turnTo(page, 'nadia.agent', () => page.reload())
   await expect(page.getByRole('row', { name: /nadia\.agent/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /sam\.agent/ })).toHaveCount(0)
