@@ -196,6 +196,13 @@ test('an empty later page leads back to the first one', async () => {
   expect(screen.getByText('No bills yet')).toBeTruthy()
 })
 
+test('an empty first page with more behind it still leads on', async () => {
+  const { address } = show(table({ data: [] }, { next: 'INV-2' }))
+  expect(screen.queryByText('No bills yet')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(address()).toBe('?after=INV-2')
+})
+
 test('hidden columns are remembered for the user and the table', async () => {
   show(table())
   await userEvent.click(screen.getByRole('button', { name: 'Columns' }))

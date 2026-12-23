@@ -5,6 +5,7 @@ import {
   Amount,
   AppFrame,
   Button,
+  ChoiceList,
   ConfirmAction,
   DataTable,
   FilterBar,
@@ -223,6 +224,16 @@ function Forms() {
       <Case title="Saved">
         <AddressForm onSave={() => Promise.resolve()} />
       </Case>
+      <Case title="Choices with an explanation">
+        <ChoiceList
+          label="Roles"
+          value={['agent']}
+          choices={[
+            { value: 'agent', label: 'Agent', text: 'Serves customers.' },
+            { value: 'supervisor', label: 'Supervisor of the evening shift for business customers', text: 'Approves balance changes up to EUR 99,999.99 and sees protected customer data of every branch.' },
+          ]}
+        />
+      </Case>
     </>
   )
 }
@@ -307,6 +318,7 @@ export function Gallery() {
     <UiProvider locale="en-GB" zone="Europe/Berlin" user="gallery">
       <AppFrame
         tasks={Object.entries(PAGES).map(([name, { label }]) => ({ to: `/dev/ui/${name}`, label }))}
+        operator="Nordwind Mobile Networks"
         search={<Input type="search" aria-label="Find a customer" placeholder="Name, phone number or bill number" />}
         account={<Account name="Maria Lindqvist" onSignOut={() => Promise.resolve()} />}
       >

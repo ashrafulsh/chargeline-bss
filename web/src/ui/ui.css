@@ -63,6 +63,11 @@ body {
 .cl-mark-3 {
   opacity: 0.3;
 }
+.cl-operator {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cl-head-search {
   flex: 1;
   max-width: 480px;
@@ -70,6 +75,7 @@ body {
 }
 .cl-account {
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: var(--cl-space-2);
   min-width: 0;
@@ -137,7 +143,7 @@ body {
   font-size: var(--cl-text-lead);
   font-weight: 600;
 }
-.cl-sheet section + section {
+section + section {
   margin-top: var(--cl-space-6);
 }
 .cl-figures {
@@ -223,6 +229,38 @@ body {
 .cl-column-choice.cl-column-choice {
   flex-direction: column;
 }
+.cl-choices.cl-choices {
+  flex-direction: column;
+  gap: var(--cl-space-3);
+}
+.cl-choices.cl-choices .ant-checkbox {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.cl-choice-text {
+  display: block;
+  color: var(--cl-muted);
+  font-size: var(--cl-text-small);
+}
+.cl-hand-over {
+  max-width: 640px;
+  outline: none;
+}
+.cl-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--cl-space-2) var(--cl-space-4);
+  align-items: center;
+  margin: 0 0 var(--cl-space-5);
+}
+.cl-facts dt {
+  color: var(--cl-muted);
+}
+.cl-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .cl-pages {
   display: flex;
   justify-content: flex-end;
@@ -258,8 +296,8 @@ body {
 .cl-form:not(:last-child) {
   margin-bottom: var(--cl-space-5);
 }
-.cl-form .ant-form-item {
-  scroll-margin-block: 80px;
+.cl-form .ant-form-item :is(input, textarea) {
+  scroll-margin-block: 88px;
 }
 .cl-form-end {
   display: flex;
@@ -277,6 +315,7 @@ body {
 .cl-form-failure p {
   margin: 0 0 var(--cl-space-2);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .cl-state-title {
   font-size: var(--cl-text-lead);
@@ -325,6 +364,9 @@ body {
   }
 }
 @media (min-width: 1024px) {
+  .cl-frame:not(.cl-frame-public) .cl-brand {
+    width: 192px;
+  }
   .cl-filters {
     padding-right: 140px;
   }
@@ -339,6 +381,7 @@ body {
     padding-inline: var(--cl-space-2);
   }
   .cl-brand-word,
+  .cl-operator,
   .cl-account-name {
     display: none;
   }

@@ -31,6 +31,23 @@ export async function givePassword(page: Page, username: string) {
   await page.getByRole('button', { name: 'Sign In' }).click()
 }
 
+export async function giveCode(page: Page, username: string) {
+  await expect(async () => {
+    if (await codeField(page).isVisible()) {
+      await codeField(page).fill(oneTimeCode(username))
+      await page.getByRole('button', { name: 'Sign In' }).click()
+    }
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 3000 })
+  }).toPass({ intervals: [10_000], timeout: 80_000 })
+}
+
+export async function changeWhatTheServerKnows(page: Page, changed: (person: Record<string, unknown>) => Record<string, unknown>) {
+  await page.route('**/auth/me', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill(response.ok() ? { response, json: changed((await response.json()) as Record<string, unknown>) } : { response })
+  })
+}
+
 export function codeField(page: Page) {
   return page.getByRole('textbox', { name: 'One-time code' })
 }

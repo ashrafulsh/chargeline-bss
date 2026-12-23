@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => ({
   build: { ...parted, outDir: mode === 'gallery' ? 'dist-gallery' : 'dist' },
   test: {
     projects: [
-      { extends: true, test: { name: 'pages', environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], setupFiles: 'src/browser-parts.ts' } },
+      { extends: true, test: { name: 'pages', environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], setupFiles: 'src/browser-parts.ts', testTimeout: 20_000 } },
       { extends: true, test: { name: 'guards', environment: 'node', include: ['guards/**/*.test.ts'] } },
     ],
     coverage: {

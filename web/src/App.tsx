@@ -1,56 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { Navigate, Outlet, RouterProvider, useLoaderData, useRouteError, type createBrowserRouter, type LoaderFunctionArgs, type RouteObject } from 'react-router'
-import { request } from './api/request'
-import { ME } from './session/address'
-import { Account, AppFrame, PageHeader, StateView, UiProvider } from './ui'
+import { useState } from 'react'
+import { Navigate, RouterProvider, useRouteError, type createBrowserRouter, type RouteObject } from 'react-router'
+import { RequestFailed } from './api/request'
+import { SIGNED_IN } from './session/person'
+import { CareShell, Needs, OutsideTheShell, SignedIn, StaffShell, whoIsSignedIn } from './session/Shells'
+import { PageHeader, StateView, UiProvider } from './ui'
 
 const FRESH_FOR = 30_000
-
-const TASKS = [
-  { to: '/console', label: 'Service notices' },
-  { to: '/care', label: 'Self-care' },
-]
+const TRIES_AGAIN = 3
+const SERVER_FAULT = 500
 
 const gallery: RouteObject[] =
   import.meta.env.MODE === 'production' ? [] : [{ path: '/dev/ui/:part?', lazy: async () => ({ Component: (await import('./gallery/Gallery')).Gallery }) }]
-
-interface Person {
-  id: string
-  name: string
-}
-
-function whoIsSignedIn({ request: { signal } }: LoaderFunctionArgs) {
-  return request<Person>(ME, { signal })
-}
-
-async function signOut() {
-  await request('/auth/logout', { method: 'POST' })
-  location.replace('/login?reason=signed-out')
-}
-
-function Frame() {
-  const { id, name } = useLoaderData<typeof whoIsSignedIn>()
-  useEffect(() => {
-    const comeBack = () => {
-      request<Person>(ME, {}).then(
-        (person) => {
-          if (person.id !== id) location.reload()
-        },
-        () => undefined,
-      )
-    }
-    addEventListener('focus', comeBack)
-    return () => {
-      removeEventListener('focus', comeBack)
-    }
-  }, [id])
-  return (
-    <AppFrame tasks={TASKS} account={<Account name={name} onSignOut={signOut} />}>
-      <Outlet />
-    </AppFrame>
-  )
-}
 
 function PageFault() {
   const thrown = useRouteError()
@@ -79,27 +40,60 @@ export const routes: RouteObject[] = [
   ...gallery,
   { path: '/login', lazy: async () => ({ Component: (await import('./session/LoginPage')).LoginPage }) },
   {
-    element: <Frame />,
+    id: SIGNED_IN,
+    element: <SignedIn />,
     loader: whoIsSignedIn,
     shouldRevalidate: () => false,
-    ErrorBoundary: PageFault,
+    ErrorBoundary: () => (
+      <OutsideTheShell>
+        <PageFault />
+      </OutsideTheShell>
+    ),
     HydrateFallback: () => <StateView kind="loading" label="Loading the page" />,
     children: [
       {
-        ErrorBoundary: PageFault,
+        element: <StaffShell />,
         children: [
-          { path: '/', element: <Navigate to="/console" replace /> },
-          { path: '/console', lazy: async () => ({ Component: (await import('./notices/NoticesPage')).NoticesPage }) },
-          { path: '/care', element: <PlainPage title="Self-care" text="Subscribers will see their line, balance and invoices here." /> },
-          { path: '*', element: <PlainPage title="Page not found" text="Check the address, or pick a page from the menu." /> },
+          {
+            ErrorBoundary: PageFault,
+            children: [
+              { path: '/', element: <Navigate to="/console" replace /> },
+              {
+                element: <Needs permission="dashboard.use" />,
+                children: [{ path: '/console', lazy: async () => ({ Component: (await import('./notices/NoticesPage')).NoticesPage }) }],
+              },
+              {
+                element: <Needs permission="user.manage" />,
+                children: [
+                  { path: '/console/users', lazy: async () => ({ Component: (await import('./users/UsersPage')).UsersPage }) },
+                  { path: '/console/users/new', lazy: async () => ({ Component: (await import('./users/NewUserPage')).NewUserPage }) },
+                ],
+              },
+              { path: '*', element: <PlainPage title="Page not found" text="Check the address, or pick a page from the menu." /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <CareShell />,
+        children: [
+          {
+            ErrorBoundary: PageFault,
+            children: [{ path: '/care', element: <PlainPage title="Self-care" text="Subscribers will see their line, balance and invoices here." /> }],
+          },
         ],
       },
     ],
   },
 ]
 
+function isWorthAnotherTry(failures: number, thrown: Error) {
+  const refused = thrown instanceof RequestFailed && (thrown.status ?? SERVER_FAULT) < SERVER_FAULT
+  return !refused && failures < TRIES_AGAIN
+}
+
 export function App({ router }: { router: ReturnType<typeof createBrowserRouter> }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: FRESH_FOR } } }))
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: FRESH_FOR, retry: isWorthAnotherTry } } }))
   return (
     <QueryClientProvider client={client}>
       <UiProvider>

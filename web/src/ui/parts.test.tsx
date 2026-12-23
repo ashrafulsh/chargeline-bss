@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { Amount, AppFrame, ConfirmAction, IdText, StateView, StatusTag, When } from './index'
+import { Amount, AppFrame, ChoiceList, ConfirmAction, FormField, FormPage, IdText, LinkButton, StateView, StatusTag, When } from './index'
 import { show } from './testing'
 
 afterEach(() => {
@@ -113,4 +113,50 @@ test('the menu marks the task in the address', () => {
   show(<AppFrame tasks={[{ to: '/bills', label: 'Bills' }, { to: '/orders', label: 'Orders' }]}>Text</AppFrame>, '/bills/INV-1')
   expect(screen.getByRole('link', { name: 'Bills' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('link', { name: 'Orders' }).getAttribute('aria-current')).toBeNull()
+})
+
+test('a page below another task marks only its own task', () => {
+  show(<AppFrame tasks={[{ to: '/console', label: 'Overview', end: true }, { to: '/console/users', label: 'Staff' }]}>Text</AppFrame>, '/console/users/new')
+  expect(screen.getByRole('link', { name: 'Staff' }).getAttribute('aria-current')).toBe('page')
+  expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull()
+})
+
+test.each([
+  ['2027-10-30T22:00:00Z', '31 Oct 2027, 00:00 CEST'],
+  ['2027-10-31T00:30:00Z', '31 Oct 2027, 02:30 CEST'],
+  ['2027-10-31T01:30:00Z', '31 Oct 2027, 02:30 CET'],
+  ['2027-10-31T23:00:00Z', '1 Nov 2027, 00:00 CET'],
+])('the day of 25 hours in Berlin: %s is %s', (at, shown) => {
+  expect(textOf(<When at={at} />)).toBe(shown)
+})
+
+test('a link that looks like a button opens the page without loading the app again', async () => {
+  const view = show(<LinkButton to="/?q=new">Add</LinkButton>)
+  const link = screen.getByRole('link', { name: 'Add' })
+  expect(link.getAttribute('href')).toBe('/?q=new')
+  await userEvent.click(link)
+  expect(view.address()).toBe('?q=new')
+})
+
+test('a list of choices has a name, explains each choice and gives back what is ticked', async () => {
+  const save = vi.fn<(values: object) => Promise<void>>().mockResolvedValue()
+  show(
+    <FormPage submit="Save" saved="Saved." initial={{ roles: ['agent'] }} onSave={save}>
+      <FormField name="roles" label="Roles">
+        <ChoiceList
+          label="Roles"
+          choices={[
+            { value: 'agent', label: 'Agent', text: 'Serves customers.' },
+            { value: 'auditor', label: 'Auditor', text: 'Reads everything.' },
+          ]}
+        />
+      </FormField>
+    </FormPage>,
+  )
+  const roles = within(screen.getByRole('group', { name: 'Roles' }))
+  expect(roles.getByRole<HTMLInputElement>('checkbox', { name: /^Agent/ }).checked).toBe(true)
+  await userEvent.click(roles.getByRole('checkbox', { name: 'Auditor Reads everything.' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByText('Saved.')
+  expect(save.mock.calls).toEqual([[{ roles: ['agent', 'auditor'] }]])
 })

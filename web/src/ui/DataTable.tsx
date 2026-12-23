@@ -156,7 +156,7 @@ function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly 
   const [hidden, setHidden] = useHiddenColumns(name)
   const sort = params.get('sort') ?? ''
 
-  if (rows.length === 0 && params.has('after')) {
+  if (rows.length === 0 && (next || params.has('after'))) {
     return (
       <>
         <StateView kind="empty" title="There is nothing on this page any more" />
@@ -263,6 +263,7 @@ function Detail<Row>({ detail, rows, rowId }: { detail: RowDetail<Row>; rows: re
     <Drawer
       title={shown ? detail.title(shown) : ''}
       size={480}
+      destroyOnHidden
       open={wanted !== null}
       onClose={() => {
         change({ open: undefined }, { keepPlace: true, replace: true })

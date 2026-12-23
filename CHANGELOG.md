@@ -18,9 +18,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Sign-in with Keycloak through the gateway. The browser holds a session cookie and never a token; roles that handle money or access need a one-time code. See `docs/security/authorization.md`.
 - Several operators in one installation. The database refuses rows of another operator, also when a query forgets to filter. See `docs/security/tenancy.md`.
 - `scripts/tenant.sh` adds an operator to all services with its first administrator, and makes the demo operators and staff.
+- One list of permissions for services, tests and pages. Every endpoint names the one it needs, and the build fails when it does not. The menu shows only what the person may open, and a refused page names what is missing.
+- Staff logins: an administrator adds people of the own operator, gives them roles, locks and unlocks them. The first password is shown once.
+- Limits at the gateway for calls, logins, body and header size.
 
 ### Changed
 
+- Times are shown in the zone of the operator, no longer in the zone of the browser.
+- Self-care has its own frame without the staff menu.
 - Every call to a service needs a signed-in person. The API of service notices was open before.
 - Waiting service notices are sent to Kafka together, with one wait for the broker instead of one per notice.
 - The page of service notices uses the shared parts; a notice opens beside the list.

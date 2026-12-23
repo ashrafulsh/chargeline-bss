@@ -33,6 +33,13 @@ const REASONS = new Map<string | null, Reason>([
       text: 'Chargeline cannot read who is signed in. Work that was saved is not lost. Try again in a minute.',
     },
   ],
+  [
+    'limited',
+    {
+      title: 'Too many people are signing in',
+      text: 'Your network started more sign-ins within a minute than Chargeline allows. Wait a minute, then sign in.',
+    },
+  ],
 ])
 
 export function LoginPage() {
