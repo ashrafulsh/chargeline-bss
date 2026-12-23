@@ -20,7 +20,7 @@ Can one Spring Boot 4.2 process serve an internal HTTP port and a second port fo
 
 The test starts one Tomcat with two connectors. The second one speaks TLS 1.2 and 1.3 with HTTP/2 and requires a client certificate. A filter compares the port of each request with its path and answers 404 when they do not belong together. The paths are also tried with `..`, `;`, `//` and `%2e`.
 
-k6 sends 700 requests a second for 60 seconds after a warm-up of 10 seconds, three times. The certificates are made for the test by `keytool` and are never part of the repository.
+k6, installed at `/usr/bin/k6`, sends 700 requests a second for 60 seconds after a warm-up of 10 seconds, three times. The certificates are made for the test by `keytool` and are never part of the repository.
 
 ## Controls
 

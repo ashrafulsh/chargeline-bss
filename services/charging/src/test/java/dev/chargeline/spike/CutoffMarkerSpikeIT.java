@@ -207,7 +207,9 @@ class CutoffMarkerSpikeIT {
         new KafkaConsumer<>(KAFKA, new StringDeserializer(), new StringDeserializer())) {
       consumer.assign(partitions);
       consumer.seekToBeginning(partitions);
-      long end = consumer.endOffsets(partitions).values().stream().mapToLong(Long::longValue).sum();
+      int end =
+          Math.toIntExact(
+              consumer.endOffsets(partitions).values().stream().mapToLong(Long::longValue).sum());
       List<Event> events = new ArrayList<>();
       long deadline = System.nanoTime() + Duration.ofMinutes(1).toNanos();
       while (events.size() < end) {

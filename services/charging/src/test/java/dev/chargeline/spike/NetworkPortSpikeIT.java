@@ -173,7 +173,7 @@ class NetworkPortSpikeIT {
     Files.write(script, new ClassPathResource("spike/network-port.js").getContentAsByteArray());
     ProcessBuilder k6 =
         new ProcessBuilder(
-                "k6",
+                "/usr/bin/k6",
                 "run",
                 "--quiet",
                 "--summary-export",
