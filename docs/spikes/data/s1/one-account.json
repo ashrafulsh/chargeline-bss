@@ -1,0 +1,18 @@
+{
+  "answered_with_warm_up": 12953,
+  "calls": 7953,
+  "failures": "{}",
+  "failures_in_warm_up": "{}",
+  "finished_per_second": 264,
+  "in_flight_each_second": [23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23],
+  "measured_seconds": 30.092,
+  "p100.0_ms": 1381.9,
+  "p50.0_ms": 93.0,
+  "p90.0_ms": 108.01,
+  "p95.0_ms": 163.41,
+  "p99.0_ms": 366.03,
+  "p99.9_ms": 588.98,
+  "rate": 0,
+  "round_trip_ms": 0.078111,
+  "seconds": 30
+}

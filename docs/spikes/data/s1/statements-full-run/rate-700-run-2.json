@@ -1,0 +1,18 @@
+{
+  "answered_with_warm_up": 54875,
+  "calls": 42000,
+  "failures": "{SQLTransientConnectionException null=593}",
+  "failures_in_warm_up": "{SQLTransientConnectionException null=532}",
+  "finished_per_second": 695,
+  "in_flight_each_second": [8, 8, 12, 11, 9, 9, 9, 9, 10, 9, 9, 8, 19, 10, 8, 20, 12, 12, 11, 7, 10, 9, 8, 10, 8, 10, 10, 8, 8, 12, 10, 11, 77, 282, 295, 307, 300, 312, 360, 347, 330, 310, 286, 352, 347, 359, 317, 259, 238, 204, 149, 105, 71, 206, 159, 167, 184, 225, 327, 257],
+  "measured_seconds": 60.394,
+  "p100.0_ms": 663.13,
+  "p50.0_ms": 33.71,
+  "p90.0_ms": 488.02,
+  "p95.0_ms": 506.8,
+  "p99.0_ms": 536.51,
+  "p99.9_ms": 574.06,
+  "rate": 700,
+  "round_trip_ms": 0.059511,
+  "seconds": 60
+}
