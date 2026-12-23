@@ -2,6 +2,7 @@ package dev.chargeline.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.sun.net.httpserver.Headers;
 import dev.chargeline.platform.test.TestBrowser;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -48,6 +49,26 @@ class RoutingIT extends GatewayTest {
         .isCreated()
         .expectBody(String.class)
         .isEqualTo("POST /api/commerce/v1/users?from=console {\"body\":\"hello\"}");
+  }
+
+  @Test
+  void aServiceIsToldTheAddressOfTheBrowserAndNothingTheBrowserClaims() {
+    client
+        .post()
+        .uri("/api/commerce/v1/users")
+        .header("X-Forwarded-For", "203.0.113.7")
+        .header("X-Forwarded-Host", "elsewhere.example")
+        .header("X-Forwarded-Proto", "https")
+        .header("Forwarded", "for=203.0.113.7")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body("{}")
+        .exchange()
+        .expectStatus()
+        .isCreated();
+
+    Headers told = StubCommerce.lastRequest();
+    assertThat(told.get("X-Forwarded-For")).containsExactly("127.0.0.1");
+    assertThat(told).doesNotContainKeys("X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded");
   }
 
   @ParameterizedTest

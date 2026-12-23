@@ -23,7 +23,6 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
 
   private static final String OUR_CODE = "dev.chargeline.";
-  private static final String PLATFORM_ROLE = "platform-admin";
 
   private final TenantDirectory tenants;
   private final ObjectProvider<SignedLinks> links;
@@ -136,6 +135,7 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
         || !Permissions.rolesOf(token).contains(role)) {
       throw forbidden("service.not-allowed", "This call is not open to the caller.");
     }
+    Caller.actsAs(role);
     return active(pathPart(request, "tenantId"));
   }
 
@@ -156,7 +156,7 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
 
   private void requirePlatformAdmin() {
     Jwt token = Permissions.token();
-    if (token.hasClaim("tenant_id") || !Permissions.rolesOf(token).contains(PLATFORM_ROLE)) {
+    if (token.hasClaim("tenant_id") || !Permissions.rolesOf(token).contains(Caller.PLATFORM_ROLE)) {
       throw forbidden("platform.not-allowed", "This call is open to platform administrators only.");
     }
   }

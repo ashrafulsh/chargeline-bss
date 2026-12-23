@@ -51,6 +51,7 @@ class DeadLettersIT extends MessagingTest {
 
     refused(replay(letter), 404, "dead-letter.unknown");
     assertThat(effects.numbers("recorder", key)).containsExactly(7);
+    assertRecordedOnce(letter);
   }
 
   @Test
@@ -99,6 +100,7 @@ class DeadLettersIT extends MessagingTest {
 
     await().atMost(PATIENCE).until(() -> effects.numbers(WORK.name(), key).equals(List.of(3)));
     refused(replay(letter), 404, "dead-letter.unknown");
+    assertRecordedOnce(letter);
     assertThat(letter("rabbit", other)).isNotNull();
     assertThat(effects.numbers(WORK.name(), other)).isEmpty();
   }
@@ -195,6 +197,28 @@ class DeadLettersIT extends MessagingTest {
 
     assertThat(Duration.between(start, Instant.now())).isLessThan(Duration.ofSeconds(14));
     joinAgainAfterALongPause();
+  }
+
+  private void assertRecordedOnce(JsonNode letter) {
+    List<Map<String, Object>> entries =
+        effects.inTenant(
+            () ->
+                database
+                    .sql(
+                        "select actor_id, actor_kind, role, action, reason,"
+                            + " host(source_ip) as address from audit_entry where subject_id = ?")
+                    .param(letter.get("id").asString())
+                    .query()
+                    .listOfRows());
+    assertThat(entries)
+        .containsExactly(
+            Map.of(
+                "actor_id", "test.person",
+                "actor_kind", "USER",
+                "role", "platform-admin",
+                "action", "dead-letter.replay",
+                "reason", "the cause is repaired",
+                "address", "127.0.0.1"));
   }
 
   private JsonNode awaitLetter(String source, String key) {

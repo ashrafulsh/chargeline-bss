@@ -13,7 +13,10 @@ import {
   type UserWithRoles,
 } from '../generated/commerce'
 import { asFailure, Button, ConfirmAction, DataTable, Flex, FormPage, LinkButton, PageHeader, StateView, StatusTag, useAddress, type Column, type StateMap } from '../ui'
+import { NameFields } from './names'
 import { RolesField } from './roles'
+
+type Name = Pick<User, 'firstName' | 'lastName'>
 
 const STATES: StateMap = {
   open: { word: 'can sign in', tone: 'good' },
@@ -28,6 +31,10 @@ const COLUMNS: Column<User>[] = [
 
 function nameOf({ firstName, lastName }: User) {
   return `${firstName} ${lastName}`
+}
+
+function nameFields({ firstName, lastName }: User): Name {
+  return { firstName, lastName }
 }
 
 function stateOf({ enabled }: User) {
@@ -79,10 +86,7 @@ function Login({ id }: { id: string }) {
   }
   const { user, roles, version } = data
   const change = async (wanted: UserChange) => takeOver(await changeUser(id, wanted, ifStill(version)))
-  const loadNewer = async () => {
-    const { data: newer } = await refetch({ throwOnError: true })
-    return { roles: newer?.roles ?? [] }
-  }
+  const readAgain = async () => (await refetch({ throwOnError: true })).data ?? data
   const lock = async () => {
     try {
       await change({ enabled: false })
@@ -97,8 +101,25 @@ function Login({ id }: { id: string }) {
         <span className="cl-long-text">{user.username}</span>
         <StatusTag state={stateOf(user)} states={STATES} />
       </Flex>
+      <section aria-label="Name">
+        <FormPage<Name>
+          submit="Save name"
+          saved="Name saved."
+          initial={nameFields(user)}
+          onSave={change}
+          onLoadNewer={async () => nameFields((await readAgain()).user)}
+        >
+          <NameFields />
+        </FormPage>
+      </section>
       <section aria-label="Roles">
-        <FormPage<Pick<UserWithRoles, 'roles'>> submit="Save roles" saved="Roles saved." initial={{ roles }} onSave={change} onLoadNewer={loadNewer}>
+        <FormPage<Pick<UserWithRoles, 'roles'>>
+          submit="Save roles"
+          saved="Roles saved."
+          initial={{ roles }}
+          onSave={change}
+          onLoadNewer={async () => ({ roles: (await readAgain()).roles })}
+        >
           <RolesField />
           <p className="cl-muted">Saving signs the person out everywhere. The new roles count from the next sign-in.</p>
         </FormPage>

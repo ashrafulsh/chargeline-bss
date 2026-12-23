@@ -9,7 +9,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Build with ten modules, architecture rules, coverage floor and format check.
 - Container stack with the profiles `core` and `full`, and scripts that start it, make local secrets and refuse to start on a machine that is too small.
 - Health endpoints of the six services and the sandbox.
-- Service notices: a page to post a short message, stored by commerce, sent over Kafka and shown as delivered. It waits while the broker is away. The event backbone will replace it.
 - Gateway routes to commerce, serves the web pages and answers with a problem document when a service is silent.
 - API contract of commerce; the server interface and the web client are generated from it, and each build checks the running service against it.
 - Continuous integration with unit, integration, image and security jobs.
@@ -21,12 +20,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - One list of permissions for services, tests and pages. Every endpoint names the one it needs, and the build fails when it does not. The menu shows only what the person may open, and a refused page names what is missing.
 - Staff logins: an administrator adds people of the own operator, gives them roles, locks and unlocks them. The first password is shown once.
 - Limits at the gateway for calls, logins, body and header size.
+- Events and jobs leave through an outbox in the database, so nothing is lost while Kafka or RabbitMQ is away. The platform administrator sees messages that could not be handled and sends them again. See `docs/events.md`.
+- The same rules for keys, versions and pages at every endpoint. See `docs/api-rules.md`.
+- An audit trail: every change leaves an entry with the person, the role, the reason and the values before and after, in the transaction of the change. The entries of an operator are chained by their hashes, and the build fails for an endpoint that writes without one. See `docs/security/audit.md`.
+- Tables that grow by month get their parts by themselves.
+- An administrator can correct the name of a staff login.
 
 ### Changed
 
 - Times are shown in the zone of the operator, no longer in the zone of the browser.
 - Self-care has its own frame without the staff menu.
-- Every call to a service needs a signed-in person. The API of service notices was open before.
-- Waiting service notices are sent to Kafka together, with one wait for the broker instead of one per notice.
-- The page of service notices uses the shared parts; a notice opens beside the list.
+- Every call to a service needs a signed-in person.
 - An unknown address typed in a browser shows the page "Page not found" with status 404. Programs still get a problem document.

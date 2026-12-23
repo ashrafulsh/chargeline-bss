@@ -1,5 +1,6 @@
 server:
   max-http-request-header-size: 24KB
+  forward-headers-strategy: native
 spring:
   config:
     import: optional:configtree:/run/secrets/
@@ -40,6 +41,7 @@ spring:
       enabled: false
 chargeline:
   cursor-key: ${cursor_key}
+  audit-key: ${audit_key}
   identity:
     issuer: ${IDENTITY_ISSUER:http://localhost:21016/realms/chargeline}
     keys: ${IDENTITY_KEYS:http://127.0.0.1:21016/realms/chargeline/protocol/openid-connect/certs}

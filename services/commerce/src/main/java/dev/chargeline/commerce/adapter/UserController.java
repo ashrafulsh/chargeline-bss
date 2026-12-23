@@ -86,8 +86,11 @@ class UserController implements UsersApi {
             caller(),
             id,
             read -> EntityTags.require(ifMatch, tag(read)),
-            change.getEnabled(),
-            names(change.getRoles())));
+            new StaffMember.Change(
+                change.getFirstName(),
+                change.getLastName(),
+                change.getEnabled(),
+                names(change.getRoles()))));
   }
 
   private static UUID caller() {
@@ -119,7 +122,12 @@ class UserController implements UsersApi {
   }
 
   private static String version(StaffMember member) {
-    String state = member.enabled() + " " + new TreeSet<>(member.roles());
+    String state =
+        String.join(
+            "\n",
+            member.login().firstName(),
+            member.login().lastName(),
+            member.enabled() + " " + new TreeSet<>(member.roles()));
     return UUID.nameUUIDFromBytes(state.getBytes(StandardCharsets.UTF_8)).toString();
   }
 

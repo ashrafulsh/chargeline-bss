@@ -3,6 +3,7 @@ package dev.chargeline.platform.web;
 import dev.chargeline.platform.core.Permission;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,7 +20,10 @@ public final class Permissions {
   }
 
   public void require(Permission permission) {
-    if (permission.isHeldBy(rolesOf(token()))) {
+    Optional<String> role =
+        rolesOf(token()).stream().filter(held -> permission.isHeldBy(List.of(held))).findFirst();
+    if (role.isPresent()) {
+      Caller.actsAs(role.get());
       return;
     }
     metrics.counter("cl.authz.denied", "permission", permission.code()).increment();

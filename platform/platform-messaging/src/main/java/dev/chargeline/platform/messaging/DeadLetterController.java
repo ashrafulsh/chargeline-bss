@@ -63,7 +63,7 @@ class DeadLetterController {
       throw Problems.refusal(
           HttpStatus.BAD_REQUEST, "reason-missing", "Give a reason with 3 to 500 letters.");
     }
-    return switch (letters.replay(id)) {
+    return switch (letters.replay(id, replay.reason())) {
       case DONE -> {
         LOG.info("{} replayed dead letter {}: {}", caller.getName(), id, replay.reason());
         yield ResponseEntity.noContent().build();

@@ -9,13 +9,39 @@ public record StaffMember(Login login, boolean enabled, Set<String> roles) {
 
   public record Login(UUID id, String username, String firstName, String lastName) {}
 
+  public record Change(String firstName, String lastName, Boolean enabled, Set<String> roles) {
+
+    public Change {
+      if (firstName == null && lastName == null && enabled == null && roles == null) {
+        throw invalid("Give a name, the roles or whether the login is open.");
+      }
+      if (firstName != null) {
+        name(firstName);
+      }
+      if (lastName != null) {
+        name(lastName);
+      }
+      if (roles != null) {
+        someOf(roles);
+      }
+    }
+
+    public static Change ofAccess(Boolean enabled, Set<String> roles) {
+      return new Change(null, null, enabled, roles);
+    }
+
+    public boolean touchesAccess() {
+      return enabled != null || roles != null;
+    }
+  }
+
   private static final String ADMINISTRATOR = "tenant-admin";
   private static final int SHORTEST_USERNAME = 3;
   private static final int LONGEST_USERNAME = 40;
   private static final int LONGEST_NAME = 60;
   private static final Pattern USERNAME = Pattern.compile("[a-z0-9]+([.-][a-z0-9]+)*");
   private static final String NOT_IN_A_NAME =
-      "\\x{0000}-\\x{001F}\\x{007F}-\\x{009F}\\x{2028}-\\x{202E}\\x{2066}-\\x{2069}<>&\"$%!#?§;:,*~/\\\\|\\^=_+`\\[\\]{}()@0-9";
+      "\\x{0000}-\\x{001F}\\x{007F}-\\x{009F}\\x{2028}-\\x{202E}\\x{2066}-\\x{2069}\\x{D800}-\\x{DFFF}<>&\"$%!#?§;:,*~/\\\\|\\^=_+`\\[\\]{}()@0-9";
   private static final Pattern NAME =
       Pattern.compile("[^ " + NOT_IN_A_NAME + "-][^" + NOT_IN_A_NAME + "]*");
 
@@ -32,12 +58,23 @@ public record StaffMember(Login login, boolean enabled, Set<String> roles) {
         new Login(null, username, name(firstName), name(lastName)), true, someOf(roles));
   }
 
-  public StaffMember changed(Boolean toEnabled, Set<String> toRoles) {
-    if (toEnabled == null && toRoles == null) {
-      throw invalid("Name the roles or say whether the login is open.");
-    }
+  public StaffMember changed(Change to) {
     return new StaffMember(
-        login, toEnabled == null ? enabled : toEnabled, toRoles == null ? roles : someOf(toRoles));
+        new Login(
+            login.id(),
+            login.username(),
+            to.firstName() == null ? login.firstName() : to.firstName(),
+            to.lastName() == null ? login.lastName() : to.lastName()),
+        to.enabled() == null ? enabled : to.enabled(),
+        to.roles() == null ? roles : to.roles());
+  }
+
+  public Change undoing(Change change) {
+    return new Change(
+        change.firstName() == null ? null : login.firstName(),
+        change.lastName() == null ? null : login.lastName(),
+        change.enabled() == null ? null : enabled,
+        change.roles() == null ? null : roles);
   }
 
   public boolean administrates() {

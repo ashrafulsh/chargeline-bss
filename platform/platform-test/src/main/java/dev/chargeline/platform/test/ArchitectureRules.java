@@ -140,6 +140,13 @@ public final class ArchitectureRules {
         .allowEmptyShould(true);
   }
 
+  public static ArchRule everyWriteIsAudited(Set<String> exceptions) {
+    return methods()
+        .that(ARE_ENDPOINTS)
+        .should(new LeavesAnEntry(exceptions))
+        .allowEmptyShould(true);
+  }
+
   public static ArchRule domainHasNoFloatingPoint() {
     ArchRule fields =
         noFields()

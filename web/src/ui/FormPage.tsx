@@ -1,6 +1,6 @@
 import { WarningOutlined } from '@ant-design/icons'
 import { Button, Form } from 'antd'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { asFailure, type Failure } from './failure'
 
 type Values = Record<string, unknown>
@@ -46,14 +46,19 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
   const busy = useRef(false)
   const [phase, setPhase] = useState<'open' | 'saving' | 'saved'>('open')
   const [failure, setFailure] = useState<Failure>()
+  const known = JSON.stringify(initial)
+
+  useEffect(() => {
+    if (known) form.setFieldsValue(JSON.parse(known) as Values)
+  }, [form, known])
 
   function showFaults(refused: Failure) {
     const faults = (refused.faults ?? []).map(({ pointer, detail }) => ({ name: pathOf(pointer), errors: [detail] }))
-    const known = faults.filter(({ name }) => form.getFieldInstance(name) !== undefined)
-    form.setFields(known)
-    const [first] = known
+    const shown = faults.filter(({ name }) => form.getFieldInstance(name) !== undefined)
+    form.setFields(shown)
+    const [first] = shown
     if (first) form.scrollToField(first.name, NEAREST)
-    const unknown = faults.filter((fault) => !known.includes(fault)).flatMap(({ errors }) => errors)
+    const unknown = faults.filter((fault) => !shown.includes(fault)).flatMap(({ errors }) => errors)
     setFailure({ ...refused, message: [refused.message, ...unknown].join(' ') })
   }
 

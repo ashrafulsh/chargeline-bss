@@ -16,12 +16,14 @@ import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.context.request.RequestContextHolder;
 
 public final class RoundTrips implements BeanPostProcessor, ClientHttpRequestInterceptor {
 
   private static final String TENANT_SETTING = "set_config('app.tenant_id'";
 
   private final List<String> seen = new CopyOnWriteArrayList<>();
+  private volatile Thread measured;
 
   public interface Work<E extends Exception> {
     void run() throws E;
@@ -29,6 +31,7 @@ public final class RoundTrips implements BeanPostProcessor, ClientHttpRequestInt
 
   public <E extends Exception> int during(Work<E> work) throws E {
     seen.clear();
+    measured = Thread.currentThread();
     work.run();
     return seen.size();
   }
@@ -53,8 +56,14 @@ public final class RoundTrips implements BeanPostProcessor, ClientHttpRequestInt
   @Override
   public ClientHttpResponse intercept(
       HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
-    seen.add(request.getMethod() + " " + request.getURI());
+    count(request.getMethod() + " " + request.getURI());
     return execution.execute(request, body);
+  }
+
+  private void count(String trip) {
+    if (Thread.currentThread() == measured || RequestContextHolder.getRequestAttributes() != null) {
+      seen.add(trip);
+    }
   }
 
   private Object watching(Object target, Class<?> type, String sql) {
@@ -67,7 +76,7 @@ public final class RoundTrips implements BeanPostProcessor, ClientHttpRequestInt
           if (target instanceof Statement
               && method.getName().startsWith("execute")
               && !text.contains(TENANT_SETTING)) {
-            seen.add(text);
+            count(text);
           }
           Object result = answer(target, method, arguments);
           Class<?> kind = method.getReturnType();

@@ -82,12 +82,19 @@ final class EventWork {
     }
   }
 
-  private void requireKnown(UUID tenant) {
+  boolean knows(UUID tenant) {
     if (!known.contains(tenant)) {
       if (!tenants.exists(tenant)) {
-        throw new TenantUnknown(tenant);
+        return false;
       }
       known.add(tenant);
+    }
+    return true;
+  }
+
+  private void requireKnown(UUID tenant) {
+    if (!knows(tenant)) {
+      throw new TenantUnknown(tenant);
     }
   }
 }

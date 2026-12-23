@@ -3,6 +3,7 @@ package dev.chargeline.platform.test;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 public abstract class LayerRules {
@@ -12,6 +13,13 @@ public abstract class LayerRules {
           .withImportOption(new ImportOption.DoNotIncludeTests())
           .withImportOption(location -> !location.contains("platform-test"))
           .importPackages("dev.chargeline");
+
+  private static final Map<String, String> WITHOUT_AN_ENTRY =
+      Map.of(
+          "dev.chargeline.gateway.adapter.BackChannel.end",
+          "Keycloak keeps its own record of every logout",
+          "dev.chargeline.platform.web.ErrorPage.problem",
+          "shows the problem of a request that has already ended");
 
   @Test
   void domainStaysFrameworkFree() {
@@ -36,6 +44,11 @@ public abstract class LayerRules {
   @Test
   void everyEntryHasTenantSource() {
     ArchitectureRules.everyEntryHasTenantSource().check(PRODUCT_CLASSES);
+  }
+
+  @Test
+  void everyWriteIsAudited() {
+    ArchitectureRules.everyWriteIsAudited(WITHOUT_AN_ENTRY.keySet()).check(PRODUCT_CLASSES);
   }
 
   @Test

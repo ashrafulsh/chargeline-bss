@@ -1,5 +1,6 @@
 package dev.chargeline.platform.messaging;
 
+import dev.chargeline.platform.core.TenantContext;
 import dev.chargeline.platform.messaging.DeadLetterTopics.Open;
 import java.time.Instant;
 import java.util.Collection;
@@ -32,6 +33,7 @@ final class DeadLetters {
   private final DeadLetterTopics topics;
   private final DeadLetterQueues queues;
   private final EventWork work;
+  private final Audit audit;
   private final Map<String, Origin> origins = new LinkedHashMap<>();
   private final Map<String, JobQueue> jobs;
 
@@ -39,11 +41,13 @@ final class DeadLetters {
       DeadLetterTopics topics,
       DeadLetterQueues queues,
       EventWork work,
+      Audit audit,
       List<EventConsumer> consumers,
       List<JobQueue> jobs) {
     this.topics = topics;
     this.queues = queues;
     this.work = work;
+    this.audit = audit;
     this.jobs = jobs.stream().collect(Collectors.toMap(JobQueue::name, queue -> queue));
     for (EventConsumer consumer : consumers) {
       if (!consumer.strict()) {
@@ -80,27 +84,33 @@ final class DeadLetters {
     return new Page(letters.stream().limit(size).toList(), letters.size() > size);
   }
 
-  Outcome replay(String id) {
+  Outcome replay(String id, String reason) {
+    Change change = Change.of("dead-letter.replay", "message", id).because(reason);
     String[] parts = id.split(":", 3);
     if (parts.length == 3 && "kafka".equals(parts[0]) && origins.containsKey(parts[1])) {
-      return replayEvent(parts[1], parts[2]);
+      return replayEvent(parts[1], parts[2], change);
     }
     if (parts.length == 3 && "rabbit".equals(parts[0]) && jobs.containsKey(parts[1])) {
-      return queues.replay(jobs.get(parts[1]), parts[2]) ? Outcome.DONE : Outcome.UNKNOWN;
+      return queues.replay(jobs.get(parts[1]), parts[2], job -> readAndRecord(job, change))
+          ? Outcome.DONE
+          : Outcome.UNKNOWN;
     }
     return Outcome.UNKNOWN;
   }
 
-  private Outcome replayEvent(String topic, String key) {
+  private Outcome replayEvent(String topic, String key, Change change) {
     List<Open> waiting =
         topics.open(List.of(topic)).stream().filter(letter -> letter.key().equals(key)).toList();
     Optional<ConsumerRecord<String, String>> letter = topics.read(waiting).stream().findFirst();
     if (letter.isEmpty()) {
       return Outcome.UNKNOWN;
     }
+    Optional<Envelope> event = readAndRecord(letter.get().value(), change);
+    if (event.isEmpty()) {
+      return Outcome.STILL_FAILS;
+    }
     try {
-      Envelope event = Envelope.read(letter.get().value());
-      work.process(origins.get(topic).consumer(), event.tenantId(), List.of(event));
+      work.process(origins.get(topic).consumer(), event.get().tenantId(), List.of(event.get()));
     } catch (RuntimeException failure) {
       if (work.isOutage(failure)) {
         throw failure;
@@ -112,6 +122,24 @@ final class DeadLetters {
       throw new KafkaException("the event was handled, but its dead letter cannot be removed now");
     }
     return Outcome.DONE;
+  }
+
+  private Optional<Envelope> readAndRecord(String text, Change change) {
+    Envelope message;
+    try {
+      message = Envelope.read(text);
+    } catch (MessageRefused unreadable) {
+      return Optional.empty();
+    }
+    if (work.knows(message.tenantId())) {
+      TenantContext.call(
+          message.tenantId(),
+          () -> {
+            audit.recordAlone(change);
+            return null;
+          });
+    }
+    return Optional.of(message);
   }
 
   private DeadLetter shown(ConsumerRecord<String, String> letter) {

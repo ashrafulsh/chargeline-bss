@@ -10,8 +10,10 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -190,15 +192,22 @@ class KeycloakLogins implements StaffLogins {
   }
 
   @Override
-  public void apply(UUID id, Boolean enabled, Set<String> roles) {
-    if (roles != null) {
-      giveExactly(id, roles);
+  public void apply(UUID id, StaffMember.Change change) {
+    if (change.roles() != null) {
+      giveExactly(id, change.roles());
       askForTheCodeWhereARoleNeedsIt(id);
     }
-    if (enabled != null) {
-      write(id, Map.of("enabled", enabled));
+    Map<String, Object> fields = new HashMap<>();
+    fields.put("firstName", change.firstName());
+    fields.put("lastName", change.lastName());
+    fields.put("enabled", change.enabled());
+    fields.values().removeIf(Objects::isNull);
+    if (!fields.isEmpty()) {
+      write(id, fields);
     }
-    keycloak.post().uri("/users/{id}/logout", id).retrieve().toBodilessEntity();
+    if (change.touchesAccess()) {
+      keycloak.post().uri("/users/{id}/logout", id).retrieve().toBodilessEntity();
+    }
   }
 
   @Override

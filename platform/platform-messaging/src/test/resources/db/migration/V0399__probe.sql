@@ -20,3 +20,15 @@ select enable_tenant_rls('probe_view');
 
 grant select, insert on probe_effect to commerce_app;
 grant select, insert, update on probe_view to commerce_app;
+
+create table probe_month (
+  tenant_id uuid not null,
+  id uuid not null,
+  happened_at timestamptz not null,
+  note text not null default 'nothing',
+  primary key (tenant_id, id, happened_at)
+) partition by range (happened_at);
+
+select enable_tenant_rls('probe_month');
+
+grant select, insert on probe_month to commerce_app;

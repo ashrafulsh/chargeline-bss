@@ -4,13 +4,16 @@ import dev.chargeline.commerce.domain.StaffMember;
 import dev.chargeline.commerce.domain.UserRefused;
 import dev.chargeline.commerce.domain.UserRefused.Reason;
 import dev.chargeline.platform.core.TenantContext;
+import dev.chargeline.platform.messaging.Audit;
+import dev.chargeline.platform.messaging.Change;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,6 +21,7 @@ public class StaffList {
 
   public record Hired(UUID id, String password) {}
 
+  private static final String SUBJECT = "user";
   private static final int LARGEST_PAGE = 100;
   private static final int FARTHEST = 1_000_000;
   private static final Duration LONGEST_CREATION = Duration.ofMinutes(1);
@@ -26,11 +30,13 @@ public class StaffList {
       "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
   private final StaffLogins logins;
+  private final Audit audit;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
 
-  StaffList(StaffLogins logins, Clock clock) {
+  StaffList(StaffLogins logins, Audit audit, Clock clock) {
     this.logins = logins;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -50,37 +56,78 @@ public class StaffList {
   public Hired hire(UUID caller, StaffMember member) {
     requireOpenAdministrator(caller);
     String password = password();
-    UUID id = create(member, password);
-    try {
-      logins.apply(id, null, member.roles());
-    } catch (RuntimeException failed) {
-      takeBack(id, failed);
-      throw failed;
-    }
+    UUID id =
+        recorded(
+            Change.of("user.create", SUBJECT, member.login().username()).to(values(member)),
+            () -> createWithRoles(member, password));
     return new Hired(id, password);
   }
 
   public StaffMember change(
-      UUID caller, UUID id, Consumer<StaffMember> expected, Boolean enabled, Set<String> roles) {
+      UUID caller, UUID id, Consumer<StaffMember> expected, StaffMember.Change change) {
     requireOpenAdministrator(caller);
     StaffMember before = read(id);
     expected.accept(before);
-    StaffMember after = before.changed(enabled, roles);
+    StaffMember after = before.changed(change);
     boolean administratorLeaves = before.administrates() && !after.administrates();
     if (administratorLeaves) {
       requireAnotherAdministrator(id);
     }
-    logins.apply(id, enabled, roles);
-    if (administratorLeaves) {
-      try {
-        requireAnotherAdministrator(id);
-      } catch (UserRefused bothLeftAtOnce) {
-        logins.apply(
-            id, enabled == null ? null : before.enabled(), roles == null ? null : before.roles());
-        throw bothLeftAtOnce;
-      }
+    return recorded(
+        Change.of("user.change", SUBJECT, before.login().username())
+            .from(values(before))
+            .to(values(after)),
+        () -> {
+          logins.apply(id, change);
+          if (administratorLeaves) {
+            keepOneAdministrator(before, change);
+          }
+          return after;
+        });
+  }
+
+  private void keepOneAdministrator(StaffMember before, StaffMember.Change change) {
+    UUID id = before.login().id();
+    try {
+      requireAnotherAdministrator(id);
+    } catch (UserRefused bothLeftAtOnce) {
+      logins.apply(id, before.undoing(change));
+      throw bothLeftAtOnce;
     }
-    return after;
+  }
+
+  private <T> T recorded(Change change, Supplier<T> work) {
+    audit.recordAlone(change);
+    try {
+      return work.get();
+    } catch (RuntimeException failed) {
+      try {
+        audit.recordAlone(
+            Change.of(change.action() + ".failed", change.subjectType(), change.subjectId()));
+      } catch (RuntimeException alsoFailed) {
+        failed.addSuppressed(alsoFailed);
+      }
+      throw failed;
+    }
+  }
+
+  private static Map<String, Object> values(StaffMember member) {
+    return Map.of(
+        "firstName", member.login().firstName(),
+        "lastName", member.login().lastName(),
+        "enabled", member.enabled(),
+        "roles", member.roles().stream().sorted().toList());
+  }
+
+  private UUID createWithRoles(StaffMember member, String password) {
+    UUID id = create(member, password);
+    try {
+      logins.apply(id, StaffMember.Change.ofAccess(null, member.roles()));
+    } catch (RuntimeException failed) {
+      takeBack(id, failed);
+      throw failed;
+    }
+    return id;
   }
 
   private UUID create(StaffMember member, String password) {

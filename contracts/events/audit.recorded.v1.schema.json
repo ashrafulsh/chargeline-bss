@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One entry of the audit trail of a service, with the hashes that chain it to the entry before",
+  "type": "object",
+  "required": [
+    "service", "tenantId", "seq", "id", "actorId", "actorKind", "action", "subjectType", "subjectId", "at", "prevHash", "hash"
+  ],
+  "properties": {
+    "service": { "type": "string" },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "seq": { "type": "integer", "minimum": 1, "description": "Counts from 1 for each service and operator, without a gap" },
+    "id": { "type": "string", "format": "uuid" },
+    "actorId": { "type": "string", "x-sensitive": true },
+    "actorKind": { "enum": ["USER", "SERVICE", "NETWORK"] },
+    "role": { "type": "string", "description": "The role that allowed the change" },
+    "action": { "type": "string" },
+    "subjectType": { "type": "string" },
+    "subjectId": { "type": "string", "x-sensitive": true },
+    "reason": { "type": "string", "x-sensitive": true },
+    "sourceIp": { "type": "string", "x-sensitive": true },
+    "traceId": { "type": "string" },
+    "before": { "type": "object", "x-sensitive": true, "description": "Only the fields that changed" },
+    "after": { "type": "object", "x-sensitive": true, "description": "Only the fields that changed" },
+    "at": { "type": "string", "format": "date-time", "description": "Time of the database, with six places after the second" },
+    "prevHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

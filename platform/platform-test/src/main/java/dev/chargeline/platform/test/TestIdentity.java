@@ -117,6 +117,7 @@ public final class TestIdentity {
     Map<String, Object> claims = new HashMap<>();
     claims.put("iss", issuer());
     claims.put("aud", "chargeline-api");
+    claims.put("preferred_username", "test.person");
     claims.put("sub", UUID.randomUUID().toString());
     claims.put("iat", now.getEpochSecond());
     claims.put("exp", now.plus(Duration.ofHours(1)).getEpochSecond());

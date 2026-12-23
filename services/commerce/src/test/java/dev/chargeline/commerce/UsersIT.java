@@ -5,6 +5,7 @@ import static dev.chargeline.platform.test.TestIdentity.QUILLON;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.chargeline.commerce.application.StaffLogins;
+import dev.chargeline.platform.core.TenantContext;
 import dev.chargeline.platform.test.KeycloakAdmin;
 import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalServices;
@@ -30,8 +31,10 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -46,6 +49,8 @@ class UsersIT {
   @Autowired private RestTestClient client;
   @Autowired private StaffLogins logins;
   @Autowired private RoundTrips roundTrips;
+  @Autowired private JdbcClient database;
+  @Autowired private TransactionTemplate transaction;
   private final Map<UUID, Administrator> administrators = new HashMap<>();
   private KeycloakAdmin keycloak;
 
@@ -341,6 +346,8 @@ class UsersIT {
         .isEqualTo(Map.of("tenant_id", List.of(LARKFIELD.toString())));
     assertThat(keycloak.signedOutTimes(id(name).substring(1))).isEqualTo(before + 1);
     problem(HttpMethod.PATCH, id(name), LARKFIELD, "{}", 400);
+    change(USERS + id(name), "\"an-older-one\"", "{}").expectStatus().isBadRequest();
+    change(USERS + id(name), "\"an-older-one\"", "{\"roles\":[]}").expectStatus().isBadRequest();
   }
 
   @Test
@@ -421,6 +428,47 @@ class UsersIT {
                 "{\"roles\":[" + ten + "]}",
                 400))
         .isEqualTo("user.invalid");
+  }
+
+  @Test
+  void aNewNameIsKeptWithTheOldOneBesideItAndSignsNobodyOut() {
+    String name = create(LARKFIELD, "agent");
+    String path = USERS + id(name);
+    String read = tag(path, LARKFIELD);
+    long before = keycloak.signedOutTimes(id(name).substring(1));
+
+    ask(HttpMethod.PATCH, path, LARKFIELD, "{\"lastName\":\"O'Hara\"}", 200);
+
+    assertThat(keycloak.user(name).get("lastName")).isEqualTo("O'Hara");
+    assertThat(keycloak.user(name).get("firstName")).isEqualTo("Test");
+    assertThat(keycloak.user(name).get("enabled")).isEqualTo(true);
+    assertThat(keycloak.roles(name)).contains("agent");
+    assertThat(keycloak.signedOutTimes(id(name).substring(1))).isEqualTo(before);
+    assertThat(tag(path, LARKFIELD)).isNotEqualTo(read);
+    assertThat(problem(HttpMethod.PATCH, id(name), LARKFIELD, "{\"lastName\":\"<b>\"}", 400))
+        .isEqualTo("user.invalid");
+    assertThat(entriesAbout(name))
+        .containsExactly(
+            "test.person USER tenant-admin user.create null -> {\"roles\": [\"agent\"],"
+                + " \"enabled\": true, \"lastName\": \"Person\", \"firstName\": \"Test\"}",
+            "test.person USER tenant-admin user.change {\"lastName\": \"Person\"} ->"
+                + " {\"lastName\": \"O'Hara\"}");
+  }
+
+  private List<String> entriesAbout(String username) {
+    return TenantContext.call(
+        LARKFIELD,
+        () ->
+            transaction.execute(
+                status ->
+                    database
+                        .sql(
+                            "select concat_ws(' ', actor_id, actor_kind, role, action,"
+                                + " coalesce(before::text, 'null'), '->', after) from audit_entry"
+                                + " where subject_type = 'user' and subject_id = ? order by seq")
+                        .param(username)
+                        .query(String.class)
+                        .list()));
   }
 
   private void refusedAsUnknown(String name) {
