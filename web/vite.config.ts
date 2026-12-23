@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => ({
     host: '127.0.0.1',
     port: 21040,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:21000' },
+    proxy: { '/api': 'http://127.0.0.1:21000', '/auth': 'http://127.0.0.1:21000' },
   },
   preview: { host: '127.0.0.1', port: 21040, strictPort: true, headers: { 'Content-Security-Policy': SAFE_PAGE } },
   build: { ...parted, outDir: mode === 'gallery' ? 'dist-gallery' : 'dist' },

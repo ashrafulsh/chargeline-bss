@@ -41,6 +41,28 @@ function Mark() {
   )
 }
 
+function Brand() {
+  return (
+    <span className="cl-brand">
+      <Mark />
+      <span className="cl-brand-word">Chargeline</span>
+    </span>
+  )
+}
+
+export function PublicFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="cl-frame cl-frame-public">
+      <header className="cl-head">
+        <Brand />
+      </header>
+      <main className="cl-sheet">
+        <div>{children}</div>
+      </main>
+    </div>
+  )
+}
+
 export function AppFrame({ tasks, search, account, children }: AppFrameProps) {
   const [open, setOpen] = useState(false)
   const close = () => {
@@ -61,10 +83,7 @@ export function AppFrame({ tasks, search, account, children }: AppFrameProps) {
             setOpen(true)
           }}
         />
-        <span className="cl-brand">
-          <Mark />
-          <span className="cl-brand-word">Chargeline</span>
-        </span>
+        <Brand />
         <div className="cl-head-search">{search}</div>
         {account}
       </header>

@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Navigate, Outlet, RouterProvider, useRouteError, type createBrowserRouter, type RouteObject } from 'react-router'
-import { AppFrame, PageHeader, StateView, UiProvider } from './ui'
+import { useEffect, useState } from 'react'
+import { Navigate, Outlet, RouterProvider, useLoaderData, useRouteError, type createBrowserRouter, type LoaderFunctionArgs, type RouteObject } from 'react-router'
+import { request } from './api/request'
+import { ME } from './session/address'
+import { Account, AppFrame, PageHeader, StateView, UiProvider } from './ui'
 
 const FRESH_FOR = 30_000
 
@@ -13,9 +15,38 @@ const TASKS = [
 const gallery: RouteObject[] =
   import.meta.env.MODE === 'production' ? [] : [{ path: '/dev/ui/:part?', lazy: async () => ({ Component: (await import('./gallery/Gallery')).Gallery }) }]
 
+interface Person {
+  id: string
+  name: string
+}
+
+function whoIsSignedIn({ request: { signal } }: LoaderFunctionArgs) {
+  return request<Person>(ME, { signal })
+}
+
+async function signOut() {
+  await request('/auth/logout', { method: 'POST' })
+  location.replace('/login?reason=signed-out')
+}
+
 function Frame() {
+  const { id, name } = useLoaderData<typeof whoIsSignedIn>()
+  useEffect(() => {
+    const comeBack = () => {
+      request<Person>(ME, {}).then(
+        (person) => {
+          if (person.id !== id) location.reload()
+        },
+        () => undefined,
+      )
+    }
+    addEventListener('focus', comeBack)
+    return () => {
+      removeEventListener('focus', comeBack)
+    }
+  }, [id])
   return (
-    <AppFrame tasks={TASKS}>
+    <AppFrame tasks={TASKS} account={<Account name={name} onSignOut={signOut} />}>
       <Outlet />
     </AppFrame>
   )
@@ -46,8 +77,12 @@ function PlainPage({ title, text }: { title: string; text: string }) {
 
 export const routes: RouteObject[] = [
   ...gallery,
+  { path: '/login', lazy: async () => ({ Component: (await import('./session/LoginPage')).LoginPage }) },
   {
     element: <Frame />,
+    loader: whoIsSignedIn,
+    shouldRevalidate: () => false,
+    ErrorBoundary: PageFault,
     HydrateFallback: () => <StateView kind="loading" label="Loading the page" />,
     children: [
       {
