@@ -11,6 +11,8 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
+import dev.chargeline.platform.test.KeycloakAdmin;
+import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalLogin;
 import dev.chargeline.platform.test.TestBrowser;
 import dev.chargeline.platform.test.TestIdentity;
@@ -200,13 +202,13 @@ class LoginIT extends GatewayTest {
   @Test
   void signingOutWhileKeycloakIsAwayStillAsksTheNextPersonForThePassword() {
     signIn();
-    LocalLogin.pauseKeycloak();
+    LocalKeycloak.pause();
     assertThat(Staff.post(browser, "/auth/logout").statusCode()).isEqualTo(303);
     LocalLogin.resumeAll();
 
     HttpResponse<String> next = browser.follow(browser.get(GATEWAY + "/auth/login"));
 
-    assertThat(next.uri().toString()).startsWith(LocalLogin.keycloakAddress());
+    assertThat(next.uri().toString()).startsWith(LocalKeycloak.address());
     assertThat(next.body()).contains("name=\"password\"");
     Staff.givePassword(browser, next, "nadia.agent");
     assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
@@ -276,7 +278,7 @@ class LoginIT extends GatewayTest {
     String login = redis.keys("cl:sid:*").iterator().next().substring("cl:sid:".length());
     JWTClaimsSet claims =
         new JWTClaimsSet.Builder()
-            .issuer(LocalLogin.issuer())
+            .issuer(LocalKeycloak.issuer())
             .audience("chargeline-gateway")
             .issueTime(new Date())
             .expirationTime(Date.from(Instant.now().plusSeconds(60)))
@@ -349,7 +351,7 @@ class LoginIT extends GatewayTest {
   @Test
   void signedInPersonGoesOnWhileKeycloakIsAway() {
     signIn();
-    LocalLogin.pauseKeycloak();
+    LocalKeycloak.pause();
 
     assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
     try (TestBrowser other = new TestBrowser()) {
@@ -366,7 +368,7 @@ class LoginIT extends GatewayTest {
     admin.tokensLast(6);
     try {
       signIn();
-      LocalLogin.pauseKeycloak();
+      LocalKeycloak.pause();
       assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
       await()
           .atMost(Duration.ofSeconds(30))

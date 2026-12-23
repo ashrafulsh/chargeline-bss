@@ -2,7 +2,8 @@ package dev.chargeline.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.chargeline.platform.test.LocalLogin;
+import dev.chargeline.platform.test.KeycloakAdmin;
+import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalPostgres;
 import dev.chargeline.platform.test.PinnedImages;
 import java.io.IOException;
@@ -107,8 +108,8 @@ class TenantScriptIT {
     return ScriptRun.of(
         Map.of(
             "CHARGELINE_POSTGRES_CONTAINER", postgres.containerId(),
-            "CHARGELINE_SECRETS_DIR", LocalLogin.secretsFolder().toString(),
-            "CHARGELINE_KEYCLOAK", LocalLogin.keycloakAddress()),
+            "CHARGELINE_SECRETS_DIR", LocalKeycloak.secretsFolder().toString(),
+            "CHARGELINE_KEYCLOAK", LocalKeycloak.address()),
         command);
   }
 

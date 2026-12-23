@@ -5,6 +5,20 @@ spring:
     name: commerce
   config:
     import: classpath:platform.yaml
+  jackson:
+    default-property-inclusion: non_null
+  security:
+    oauth2:
+      client:
+        registration:
+          users:
+            provider: keycloak
+            client-id: chargeline-users
+            client-secret: ${keycloak_users_client}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${chargeline.commerce.keycloak}/realms/chargeline/protocol/openid-connect/token
   kafka:
     bootstrap-servers: ${KAFKA_ADDRESS:127.0.0.1:21011}
     properties:
@@ -23,6 +37,9 @@ spring:
       auto-offset-reset: earliest
       properties:
         session.timeout.ms: 10000
+chargeline:
+  commerce:
+    keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}
 logging:
   level:
     org.apache.kafka.clients.ClientUtils: error

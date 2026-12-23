@@ -53,6 +53,8 @@
             <exclude>dev/chargeline/platform/test/ContainerJvm*</exclude>
             <exclude>dev/chargeline/platform/test/HealthContract*</exclude>
             <exclude>dev/chargeline/platform/test/LayerRules*</exclude>
+            <exclude>dev/chargeline/platform/test/KeycloakAdmin*</exclude>
+            <exclude>dev/chargeline/platform/test/LocalKeycloak*</exclude>
             <exclude>dev/chargeline/platform/test/LocalLogin*</exclude>
             <exclude>dev/chargeline/platform/test/LocalPostgres*</exclude>
             <exclude>dev/chargeline/platform/test/LocalServices*</exclude>

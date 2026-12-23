@@ -52,8 +52,9 @@ services:
     environment:
       POSTGRES_ADDRESS: postgres:5432
       KAFKA_ADDRESS: kafka:9092
+      KEYCLOAK_ADDRESS: http://keycloak:8080
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_commerce_owner, postgres_commerce_app]
+    secrets: [postgres_commerce_owner, postgres_commerce_app, keycloak_users_client]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -261,7 +262,7 @@ services:
     networks: [inside]
     entrypoint: ["/bin/bash", "-c"]
     command:
-      - KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)" GATEWAY_CLIENT_SECRET="$$(cat /run/secrets/keycloak_gateway_client)" exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+      - KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)" GATEWAY_CLIENT_SECRET="$$(cat /run/secrets/keycloak_gateway_client)" USERS_CLIENT_SECRET="$$(cat /run/secrets/keycloak_users_client)" exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_HEALTH_ENABLED: "true"
@@ -270,7 +271,7 @@ services:
       GATEWAY_ADDRESS: http://localhost:21000
       GATEWAY_INSIDE_ADDRESS: http://gateway:21000
       JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=55
-    secrets: [keycloak_admin, keycloak_gateway_client]
+    secrets: [keycloak_admin, keycloak_gateway_client, keycloak_users_client]
     tmpfs: ["/tmp:size=64m,mode=1777"]
     volumes:
       - ./keycloak/HealthProbe.java:/probe/HealthProbe.java:ro
@@ -362,5 +363,6 @@ secrets:
   redis_password: { file: ../../.local/secrets/redis_password }
   keycloak_admin: { file: ../../.local/secrets/keycloak_admin }
   keycloak_gateway_client: { file: ../../.local/secrets/keycloak_gateway_client }
+  keycloak_users_client: { file: ../../.local/secrets/keycloak_users_client }
   elasticsearch_password: { file: ../../.local/secrets/elasticsearch_password }
   grafana_admin: { file: ../../.local/secrets/grafana_admin }

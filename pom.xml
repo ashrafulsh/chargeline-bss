@@ -148,6 +148,7 @@
                 <generateModelTests>false</generateModelTests>
                 <configOptions>
                   <annotationLibrary>none</annotationLibrary>
+                  <containerDefaultToNull>true</containerDefaultToNull>
                   <documentationProvider>none</documentationProvider>
                   <hideGenerationTimestamp>true</hideGenerationTimestamp>
                   <interfaceOnly>true</interfaceOnly>

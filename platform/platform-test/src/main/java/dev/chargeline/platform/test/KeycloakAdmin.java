@@ -1,6 +1,5 @@
-package dev.chargeline.gateway;
+package dev.chargeline.platform.test;
 
-import dev.chargeline.platform.test.LocalLogin;
 import java.util.List;
 import java.util.Map;
 import org.springframework.core.ParameterizedTypeReference;
@@ -9,7 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
-final class KeycloakAdmin {
+public final class KeycloakAdmin {
 
   private static final ParameterizedTypeReference<Map<String, Object>> OBJECT =
       new ParameterizedTypeReference<>() {};
@@ -18,9 +17,9 @@ final class KeycloakAdmin {
 
   private final RestClient http;
 
-  KeycloakAdmin() {
+  public KeycloakAdmin() {
     Map<String, Object> login =
-        RestClient.create(LocalLogin.keycloakAddress())
+        RestClient.create(LocalKeycloak.address())
             .post()
             .uri("/realms/master/protocol/openid-connect/token")
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -30,17 +29,17 @@ final class KeycloakAdmin {
                         "grant_type", "password",
                         "client_id", "admin-cli",
                         "username", "admin",
-                        "password", LocalLogin.adminPassword())))
+                        "password", LocalKeycloak.adminPassword())))
             .retrieve()
             .body(OBJECT);
     http =
         RestClient.builder()
-            .baseUrl(LocalLogin.keycloakAddress() + "/admin/realms/chargeline")
+            .baseUrl(LocalKeycloak.address() + "/admin/realms/chargeline")
             .defaultHeaders(headers -> headers.setBearerAuth((String) login.get("access_token")))
             .build();
   }
 
-  Map<String, Object> user(String username) {
+  public Map<String, Object> user(String username) {
     return http.get()
         .uri("/users?exact=true&username={username}", username)
         .retrieve()
@@ -48,7 +47,7 @@ final class KeycloakAdmin {
         .getFirst();
   }
 
-  void enable(String username, boolean enabled) {
+  public void enable(String username, boolean enabled) {
     http.put()
         .uri("/users/{id}", user(username).get("id"))
         .body(changed(user(username), "enabled", enabled))
@@ -56,11 +55,11 @@ final class KeycloakAdmin {
         .toBodilessEntity();
   }
 
-  void signOutEverywhere(String username) {
+  public void signOutEverywhere(String username) {
     http.post().uri("/users/{id}/logout", user(username).get("id")).retrieve().toBodilessEntity();
   }
 
-  List<String> roles(String username) {
+  public List<String> roles(String username) {
     return http
         .get()
         .uri("/users/{id}/role-mappings/realm", user(username).get("id"))
@@ -71,7 +70,7 @@ final class KeycloakAdmin {
         .toList();
   }
 
-  void takeRole(String username, String name) {
+  public void takeRole(String username, String name) {
     Map<String, Object> role = http.get().uri("/roles/{name}", name).retrieve().body(OBJECT);
     http.method(HttpMethod.DELETE)
         .uri("/users/{id}/role-mappings/realm", user(username).get("id"))
@@ -80,7 +79,7 @@ final class KeycloakAdmin {
         .toBodilessEntity();
   }
 
-  void tokensLast(int seconds) {
+  public void tokensLast(int seconds) {
     http.put()
         .contentType(MediaType.APPLICATION_JSON)
         .body(Map.of("accessTokenLifespan", seconds))
@@ -88,8 +87,55 @@ final class KeycloakAdmin {
         .toBodilessEntity();
   }
 
-  void createClient(Map<String, Object> client) {
+  public void createClient(Map<String, Object> client) {
     http.post().uri("/clients").body(client).retrieve().toBodilessEntity();
+  }
+
+  public String create(String username, Map<String, List<String>> attributes) {
+    http.post()
+        .uri("/users")
+        .body(
+            Map.of(
+                "username",
+                username,
+                "firstName",
+                "Test",
+                "lastName",
+                "Person",
+                "enabled",
+                true,
+                "attributes",
+                attributes))
+        .retrieve()
+        .toBodilessEntity();
+    return (String) user(username).get("id");
+  }
+
+  public boolean knows(String username) {
+    return !http.get()
+        .uri("/users?exact=true&username={username}", username)
+        .retrieve()
+        .body(LIST)
+        .isEmpty();
+  }
+
+  public List<String> credentials(String username) {
+    return http
+        .get()
+        .uri("/users/{id}/credentials", user(username).get("id"))
+        .retrieve()
+        .body(LIST)
+        .stream()
+        .map(credential -> credential.get("type") + " " + credential.get("temporary"))
+        .toList();
+  }
+
+  public long signedOutTimes(String id) {
+    return http.get()
+        .uri("/admin-events?resourcePath={path}&max=100", "users/" + id + "/logout")
+        .retrieve()
+        .body(LIST)
+        .size();
   }
 
   private static Map<String, Object> changed(Map<String, Object> from, String field, Object to) {

@@ -50,6 +50,7 @@ The browser holds two cookies and no token. After a sign-out a third one, `__Hos
 | Reason | What happens |
 |---|---|
 | The person signs out | The session is deleted from Redis and the login at Keycloak ends. The next sign-in in this browser asks for the password, also when Keycloak did not answer during the sign-out |
+| A `tenant-admin` changes roles or locks the login | Every login of the person ends |
 | An administrator ends the login in Keycloak | Keycloak sends a signed logout message to `/auth/backchannel-logout`; every session of that login is deleted |
 | A role is given with `scripts/identity.py` | Every login of the person ends, so a role that needs a one-time code cannot be used without one |
 | Keycloak refuses to renew | The session is deleted, the next call gets 401 and the page leads to the login |
@@ -74,6 +75,20 @@ What a role may do is written once, in `contracts/permissions.yaml`. `scripts/pe
 
 `cl_authz_denied_total` counts the refusals per permission.
 
+## The staff list
+
+A `tenant-admin` keeps the logins of the own operator under `/api/commerce/v1/users`. Keycloak stores them; commerce asks it with the client `chargeline-users`.
+
+- A new login always gets the operator of the caller. A value in the request that names another one is not read.
+- A login of another operator, of a customer or of nobody answers 404, the same as an unknown id.
+- Only the nine staff roles can be given. `platform-admin`, `customer` and `partner-api` cannot.
+- The last open `tenant-admin` can neither lose the role nor be locked. When two of them leave at the same moment, both changes are taken back.
+- The first password is shown once and must be changed at the first sign-in. A role that needs a one-time code asks for its setup then as well.
+- Every change ends all sessions of the person, so new roles count from the next sign-in.
+- A username is unique over all operators, because they share one realm. "Taken" can therefore mean another operator.
+
+Keycloak cannot limit `chargeline-users` to one operator. The client may change every login of the realm (`manage-users`) and read its settings (`view-realm`, needed to find who holds a role). Commerce makes the difference between operators, and its secret must be kept like an administrator's password.
+
 ## Limits
 
 | What | Limit | Beyond it |
@@ -93,9 +108,11 @@ The counters live in Redis under `cl:rl:`. The address is the one of the connect
 | 401 | `login.required` | nobody is signed in, or the session has ended |
 | 403 | `request.foreign` | a write without the proof header |
 | 403 | `access.denied` | signed in, but not allowed |
+| 404 | `user.unknown` | the own operator has no such staff login |
+| 409 | `user.name-taken`, `user.last-admin` | the username exists, or nobody would be left who can manage users |
 | 403 | `tenant.not-active` | the operator of the person is closed |
 | 429 | `limit.requests` | too many calls, wait as long as `Retry-After` says |
-| 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, or a service has no signing keys yet |
+| 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, a service has no signing keys yet, or the staff list was asked for |
 | 503 | `sessions.unavailable` | the session store does not answer |
 
 Every refusal is a problem document whose `type` starts with `urn:chargeline:problem:`.

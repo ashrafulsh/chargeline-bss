@@ -25,6 +25,10 @@
       <artifactId>spring-boot-starter-kafka</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+    </dependency>
+    <dependency>
       <groupId>dev.chargeline</groupId>
       <artifactId>platform-test</artifactId>
       <scope>test</scope>

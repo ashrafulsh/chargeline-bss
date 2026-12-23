@@ -2,6 +2,7 @@ package dev.chargeline.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalLogin;
 import dev.chargeline.platform.test.TestBrowser;
 import java.util.stream.Collectors;
@@ -27,7 +28,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @AutoConfigureRestTestClient
 abstract class GatewayTest {
 
-  static final String GATEWAY = LocalLogin.gatewayAddress();
+  static final String GATEWAY = LocalKeycloak.gatewayAddress();
 
   @DynamicPropertySource
   static void pointAtTheStub(DynamicPropertyRegistry settings) {

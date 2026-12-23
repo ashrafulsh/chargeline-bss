@@ -2,6 +2,7 @@ package dev.chargeline.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalLogin;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
@@ -32,7 +33,7 @@ class LoginLimitIT {
   @Test
   void oneAddressMayStartTwentyLoginsInAMinute() {
     for (int login = 1; login <= 20; login++) {
-      assertThat(start("203.0.113." + login).toString()).startsWith(LocalLogin.issuer());
+      assertThat(start("203.0.113." + login).toString()).startsWith(LocalKeycloak.issuer());
     }
 
     assertThat(start("203.0.113.21"))
