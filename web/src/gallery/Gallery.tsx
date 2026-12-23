@@ -5,6 +5,7 @@ import {
   Amount,
   AppFrame,
   Button,
+  Changes,
   ChoiceList,
   ConfirmAction,
   DataTable,
@@ -102,7 +103,13 @@ function Worklist() {
                 <span>
                   Sent <When at={bill.sent} />
                 </span>
-                <ConfirmAction action="Void bill" object={bill.number} effect="The customer gets a credit note. This cannot be undone." askReason onConfirm={() => Promise.resolve()} />
+                <ConfirmAction
+                  action="Void bill"
+                  object={bill.number}
+                  effect="The customer gets a credit note. This cannot be undone."
+                  askReason
+                  onConfirm={() => Promise.resolve()}
+                />
               </Flex>
             ),
           },
@@ -230,7 +237,11 @@ function Forms() {
           value={['agent']}
           choices={[
             { value: 'agent', label: 'Agent', text: 'Serves customers.' },
-            { value: 'supervisor', label: 'Supervisor of the evening shift for business customers', text: 'Approves balance changes up to EUR 99,999.99 and sees protected customer data of every branch.' },
+            {
+              value: 'supervisor',
+              label: 'Supervisor of the evening shift for business customers',
+              text: 'Approves balance changes up to EUR 99,999.99 and sees protected customer data of every branch.',
+            },
           ]}
         />
       </Case>
@@ -269,6 +280,26 @@ function Values() {
             <StatusTag key={state} state={state} states={BILL_STATES} />
           ))}
         </Flex>
+      </Case>
+      <Case title="Before and after">
+        <Changes
+          before={{ lastName: 'Lindqvist', roles: ['agent'], reason: undefined }}
+          after={{
+            lastName: 'Lindqvist-Oyelaran of Hohenzollernbruecke',
+            roles: ['agent', 'billing-manager'],
+            reason: 'Married',
+            phone: '*** 1f0c5b7a9e21d4c3',
+          }}
+        />
+      </Case>
+      <Case title="Find by whole names and days">
+        <FilterBar
+          filters={[
+            { type: 'search', name: 'person', label: 'Person', whole: 'Full username' },
+            { type: 'date', name: 'from', label: 'From' },
+            { type: 'date', name: 'to', label: 'To' },
+          ]}
+        />
       </Case>
     </>
   )

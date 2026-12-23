@@ -147,6 +147,8 @@ services:
       RABBITMQ_ADDRESS: rabbitmq:5672
       KAFKA_ADDRESS: kafka:9092
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
+      AUDIT_ANCHORS: /anchors
+    volumes: ["../../.local/audit-anchors:/anchors"]
     secrets: [postgres_insight_owner, postgres_insight_app, cursor_key, audit_key, rabbitmq_password]
     depends_on:
       postgres: { condition: service_healthy }

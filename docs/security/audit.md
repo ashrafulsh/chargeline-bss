@@ -30,6 +30,52 @@ The first `prev_hash` is 32 zero bytes. Canonical JSON is UTF-8 with sorted keys
 
 The role of the service may add entries. It may not change or delete one.
 
+## The archive
+
+Each entry goes through the outbox to `insight`, which keeps a second copy and walks the chain as the entries arrive. A missing number, a number that comes twice or a hash that does not fit is a finding: it stays in `audit_finding`, counts in the metric `cl_audit_findings_total` and is written to the log. The entry is kept all the same. An entry that arrives twice is kept once. While `insight` or Kafka is away the entries wait in the outbox, and the changes themselves go on.
+
+Once an hour `insight` appends the last hash of every chain to `<day>.txt` in its folder for anchors, `.local/audit-anchors` on this machine:
+
+```
+2026-12-24T08:00:00Z <operator> <service> <number> <hash>
+```
+
+In production this folder must be storage that can be written once. Whoever owns the databases could otherwise work out a whole chain again, in the service and in the archive, and only the anchors would show it.
+
+## Looking into it
+
+`/console/audit` is for the roles with `audit.read`. It finds by the whole username, the whole name of the thing that was changed, the action, and days in the zone of the operator. The list shows no values; opening an entry shows them. The export holds the newest 10,000 entries that fit the filters. A cell that begins with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it; the same after a `;`, which some spreadsheets read as the next cell. A download that breaks off is an error in the browser, never a shorter file.
+
+Looking is recorded too:
+
+| Entry | When |
+|---|---|
+| `audit.search` | the first page of a search, with the filters |
+| `audit.read` | an entry was opened, with its id |
+| `audit.export` | a file was made, with the filters |
+| `audit.verify` | a check was started |
+
+## Checking it
+
+"Check the trail" walks all chains of the own operator in the archive and says for each service whether it is whole, or the number of the first fault. It also names entries that belong to no chain, and repeats what was found when the entries arrived. It does not read the anchors: an end that was cut off in the archive together with its noted number is found by the script, or when the next entry arrives.
+
+`scripts/verify-audit.sh <service> <slug of the operator>` does more: it walks the chain in the service and the one in the archive, compares both and compares them with the anchors. It works out the hashes with its own code, not with the code that wrote them.
+
+```
+$ scripts/verify-audit.sh commerce larkfield
+OK 1..1284
+compared with the anchors up to 1280, 2026-12-24T08:00:00Z
+```
+
+It takes one state of each database and can run while people work. If there is no anchor to compare with, it says so. If it does not say `OK`, follow [the runbook](../runbooks/audit-chain-broken.md).
+
+## What it cannot show
+
+- A change made around Chargeline, directly in a table of the service, leaves no entry.
+- Entries of the last hour have no anchor yet. Whoever writes them again in the service and in the archive in that time is not found.
+- An entry that was cut off at the end before it reached the archive is found only if the service still knows the higher number.
+- The trail proves that nothing was altered later. It does not prove that the person behind a username was the one at the keyboard.
+
 ## Changes outside the database
 
 Staff logins live in Keycloak, which cannot take part in a transaction. There the entry is committed first and Keycloak is called after it. If Keycloak refuses or does not answer, a second entry with `.failed` follows. `user.change` without `.failed` means it was done; with `.failed` the login has to be looked at, because Keycloak may have done a part before it stopped answering.

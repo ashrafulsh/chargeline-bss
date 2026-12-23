@@ -1,6 +1,7 @@
 package dev.chargeline.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.Headers;
 import dev.chargeline.platform.test.TestBrowser;
@@ -99,6 +100,21 @@ class RoutingIT extends GatewayTest {
         .expectBody()
         .jsonPath("$.type")
         .isEqualTo("urn:chargeline:problem:service-unavailable");
+  }
+
+  @Test
+  void anAnswerThatBreaksOffIsNotPassedOnAsAWholeOne() {
+    assertThatThrownBy(
+            () ->
+                client
+                    .get()
+                    .uri("/api/commerce/breaks-off")
+                    .exchange()
+                    .expectStatus()
+                    .isOk()
+                    .expectBody(String.class)
+                    .returnResult())
+        .hasMessageContaining("IOException");
   }
 
   @ParameterizedTest

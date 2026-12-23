@@ -45,12 +45,13 @@ Start the gallery with `npm --prefix web run gallery` and open <http://127.0.0.1
 | `Account` | who is signed in, and the way out. It says so when signing out failed |
 | `PageHeader` | title and the one main action of a page |
 | `DataTable` | a list with typed columns; sort, page and open row live in the address |
-| `FilterBar` | filters in the address; waits 300 ms after the last key |
+| `FilterBar` | filters in the address; waits 300 ms after the last key, or for Enter where only a whole name finds something |
 | `StateView` | loading, empty, failed, not allowed, old data |
 | `FormPage`, `FormField` | a form that shows the server's faults at their fields |
 | `ConfirmAction` | only for what cannot be undone or interrupts another person |
 | `LinkButton` | a button that leads to a page, and opens in a new tab like every link |
 | `ChoiceList` | several choices, each with one line that explains it |
+| `Changes` | the fields of a change with the value before and after |
 | `StatusTag`, `Amount`, `When`, `IdText` | one value, shown the same everywhere |
 | `PartBoundary` | a part that fails does not take the page with it |
 

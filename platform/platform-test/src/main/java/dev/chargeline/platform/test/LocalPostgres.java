@@ -1,7 +1,6 @@
 package dev.chargeline.platform.test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Path;
@@ -9,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.testcontainers.containers.Network;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -77,6 +77,10 @@ public final class LocalPostgres implements AutoCloseable {
     return passwords.get("postgres_" + role);
   }
 
+  public String superuserPassword() {
+    return container.getPassword();
+  }
+
   public String containerId() {
     return container.getContainerId();
   }
@@ -114,11 +118,15 @@ public final class LocalPostgres implements AutoCloseable {
   }
 
   static int freePort() {
-    try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-      return socket.getLocalPort();
-    } catch (IOException refused) {
-      throw new UncheckedIOException(refused);
+    for (int attempt = 0; attempt < 100; attempt++) {
+      int port = ThreadLocalRandom.current().nextInt(22_000, 32_000);
+      try (ServerSocket socket = new ServerSocket(port, 1, InetAddress.getLoopbackAddress())) {
+        return socket.getLocalPort();
+      } catch (IOException taken) {
+        continue;
+      }
     }
+    throw new IllegalStateException("no free port between 22000 and 32000");
   }
 
   private static Map<String, String> passwords() {

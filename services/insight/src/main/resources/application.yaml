@@ -5,3 +5,8 @@ spring:
     name: insight
   config:
     import: [classpath:platform.yaml, classpath:messaging.yaml]
+  jackson:
+    default-property-inclusion: non_null
+chargeline:
+  insight:
+    anchors: ${AUDIT_ANCHORS:.local/audit-anchors}

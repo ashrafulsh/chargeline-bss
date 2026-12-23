@@ -20,7 +20,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
       "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration",
       "org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration"
     })
-@Import({ErrorPage.class, Problems.class})
+@Import({BrokenAnswers.class, ErrorPage.class, Problems.class})
 class TenancyAutoConfiguration {
 
   @Bean

@@ -95,6 +95,8 @@ build_images() {
 up() {
   check_ground "$1"
   "$root/scripts/secrets.sh" init
+  mkdir -p "$root/.local/audit-anchors"
+  chmod 1777 "$root/.local/audit-anchors"
   [ "$2" = --no-build ] || { build_pages; build_jars; build_images; }
   compose --profile "$1" up --detach --wait --wait-timeout 300
   "$root/scripts/tenant.sh" demo
