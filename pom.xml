@@ -47,7 +47,7 @@
     <cyclonedx.version>2.9.3</cyclonedx.version>
     <openapi-generator.version>7.28.0</openapi-generator.version>
     <license-maven-plugin.version>2.10.1</license-maven-plugin.version>
-    <lz4.version>1.11.4</lz4.version>
+    <lz4.version>1.16.0</lz4.version>
     <snappy.version>1.1.10.9</snappy.version>
     <argLine>-Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1</argLine>
     <coverage.minimum>0.80</coverage.minimum>
