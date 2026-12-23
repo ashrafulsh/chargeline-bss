@@ -1,11 +1,16 @@
 package dev.chargeline.gateway;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import dev.chargeline.platform.test.LocalLogin;
 import dev.chargeline.platform.test.TestBrowser;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeAll;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -27,6 +32,11 @@ abstract class GatewayTest {
   @DynamicPropertySource
   static void pointAtTheStub(DynamicPropertyRegistry settings) {
     settings.add("COMMERCE_ADDRESS", StubCommerce::address);
+  }
+
+  @BeforeAll
+  static void theGatewayRuns(@Autowired ApplicationContext started) {
+    assertThat(started).isNotNull();
   }
 
   static void signedIn(TestBrowser browser, HttpHeaders headers) {
