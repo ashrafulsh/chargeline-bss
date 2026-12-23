@@ -1,0 +1,14 @@
+server:
+  port: 21002
+spring:
+  application:
+    name: charging
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

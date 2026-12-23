@@ -1,0 +1,14 @@
+server:
+  port: 21006
+spring:
+  application:
+    name: insight
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

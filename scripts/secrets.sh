@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+secrets_dir=${CHARGELINE_SECRETS_DIR:-$root/.local/secrets}
+
+password_names=(
+  postgres_superuser
+  postgres_{commerce,charging,mediation,billing,insight}_{owner,app}
+  rabbitmq_password redis_password keycloak_admin elasticsearch_password grafana_admin
+)
+
+write_once() {
+  local name=$1 content=$2
+  [ -s "$secrets_dir/$name" ] || printf '%s' "$content" >"$secrets_dir/$name"
+}
+
+write_derived() {
+  printf '%s' "$2" >"$secrets_dir/$1"
+}
+
+create_authority() {
+  [ -s "$secrets_dir/ca.key" ] && [ -s "$secrets_dir/ca.pem" ] && return
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 825 \
+    -subj "/CN=Chargeline local authority" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -keyout "$secrets_dir/ca.key" -out "$secrets_dir/ca.pem" 2>/dev/null
+  chmod 600 "$secrets_dir/ca.key"
+}
+
+init() {
+  umask 022
+  mkdir -p "$secrets_dir"
+  chmod 700 "$secrets_dir"
+  local name password
+  for name in "${password_names[@]}"; do
+    password=$(openssl rand -hex 16)
+    write_once "$name" "$password"
+  done
+  write_derived rabbitmq_conf "default_user = chargeline
+default_pass = $(<"$secrets_dir/rabbitmq_password")
+"
+  write_derived redis_conf "requirepass $(<"$secrets_dir/redis_password")
+save \"\"
+appendonly no
+maxmemory 96mb
+maxmemory-policy volatile-ttl
+"
+  create_authority
+  echo "secrets are ready in $secrets_dir"
+}
+
+show() {
+  [ -d "$secrets_dir" ] || { echo "no secrets yet: run scripts/secrets.sh init" >&2; exit 1; }
+  printf '%-26s %-12s %s\n' "Keycloak administration" admin "$(<"$secrets_dir/keycloak_admin")"
+  printf '%-26s %-12s %s\n' "RabbitMQ management" chargeline "$(<"$secrets_dir/rabbitmq_password")"
+  printf '%-26s %-12s %s\n' "Grafana" admin "$(<"$secrets_dir/grafana_admin")"
+}
+
+case "${1:-}" in
+  init) init ;;
+  show) show ;;
+  *) echo "usage: scripts/secrets.sh init|show" >&2; exit 64 ;;
+esac

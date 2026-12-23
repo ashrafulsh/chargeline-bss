@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+secrets="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/secrets.sh"
+CHARGELINE_SECRETS_DIR=$(mktemp -d)/secrets
+export CHARGELINE_SECRETS_DIR
+
+fingerprint() {
+  (cd "$CHARGELINE_SECRETS_DIR" && sha256sum -- *)
+}
+
+mkdir "$CHARGELINE_SECRETS_DIR"
+touch "$CHARGELINE_SECRETS_DIR/redis_password" "$CHARGELINE_SECRETS_DIR/ca.key"
+"$secrets" init >/dev/null
+first=$(fingerprint)
+"$secrets" init >/dev/null
+[ "$first" = "$(fingerprint)" ] || { echo "FAIL a second init changed a secret"; exit 1; }
+echo "PASS a second init changes nothing"
+
+for name in postgres_superuser postgres_billing_app keycloak_admin redis_password; do
+  length=$(wc -c <"$CHARGELINE_SECRETS_DIR/$name")
+  [ "$length" -eq 32 ] || { echo "FAIL $name has $length characters, expected 32"; exit 1; }
+done
+echo "PASS passwords have 32 characters"
+
+[ "$(stat -c %a "$CHARGELINE_SECRETS_DIR")" = 700 ] || { echo "FAIL the folder is open to others"; exit 1; }
+[ "$(stat -c %a "$CHARGELINE_SECRETS_DIR/ca.key")" = 600 ] || { echo "FAIL the authority key is open to others"; exit 1; }
+grep -q CA:TRUE < <(openssl x509 -in "$CHARGELINE_SECRETS_DIR/ca.pem" -noout -ext basicConstraints) ||
+  { echo "FAIL the authority cannot sign"; exit 1; }
+echo "PASS the folder is private and the authority can sign"
+
+grep -q "Keycloak administration" < <("$secrets" show) || { echo "FAIL show prints no login"; exit 1; }
+echo "PASS show prints the demo logins"

@@ -1,0 +1,14 @@
+server:
+  port: 21005
+spring:
+  application:
+    name: billing
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
