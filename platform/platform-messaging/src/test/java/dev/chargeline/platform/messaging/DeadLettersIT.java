@@ -151,7 +151,17 @@ class DeadLettersIT extends MessagingTest {
             "rabbit:commerce.work:" + UUID.randomUUID())) {
       refused(replay(id, "because"), 404, "dead-letter.unknown");
     }
-    for (String reason : new String[] {"", "  ", "ab", "     ", "line\\nbreak", "x".repeat(501)}) {
+    for (String reason :
+        new String[] {
+          "",
+          "  ",
+          "ab",
+          "     ",
+          "line\\nbreak",
+          "line\\u2028break",
+          "\\u202eturned",
+          "x".repeat(501)
+        }) {
       refused(replay("x", reason), 400, "reason-missing");
     }
     refused(

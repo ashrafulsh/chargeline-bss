@@ -109,7 +109,7 @@ components:
       additionalProperties: false
       required: [reason]
       properties:
-        reason: { type: string, minLength: 3, maxLength: 500, pattern: "^[^\\x00-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0][^\\x00-\\x1f\\x7f-\\x9f]*$" }
+        reason: { type: string, minLength: 3, maxLength: 500, pattern: "^[^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*[^\\x00-\\x20\\x7f-\\xa0\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }
     Problem:
       type: object
       required: [status]

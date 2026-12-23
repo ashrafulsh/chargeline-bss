@@ -2,6 +2,7 @@ package dev.chargeline.platform.web;
 
 import dev.chargeline.platform.core.TenantContext;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -44,11 +45,14 @@ class RulesRows {
         .single();
   }
 
-  int rename(UUID id, long version, String label) {
+  Optional<Long> rename(UUID id, long version, String label) {
     return database
-        .sql("update rules set label = ?, version = version + 1 where id = ? and version = ?")
+        .sql(
+            "update rules set label = ?, version = version + 1 where id = ? and version = ?"
+                + " returning version")
         .params(label, id, version)
-        .update();
+        .query(Long.class)
+        .optional();
   }
 
   List<RulesController.Item> after(String prefix, List<String> position, int size) {

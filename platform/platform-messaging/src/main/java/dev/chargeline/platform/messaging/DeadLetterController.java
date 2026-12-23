@@ -32,7 +32,8 @@ class DeadLetterController {
 
   private static final Logger LOG = LoggerFactory.getLogger(DeadLetterController.class);
   private static final Pattern REASON =
-      Pattern.compile("(?=.*[^\\s\\u00a0])[^\\p{Cntrl}\\u0080-\\u009f]{3,500}");
+      Pattern.compile(
+          "(?=.*[^\\s\\u00a0])[^\\p{Cntrl}\\u0080-\\u009f\\u2028-\\u202e\\u2066-\\u2069]{3,500}");
 
   private final DeadLetters letters;
 

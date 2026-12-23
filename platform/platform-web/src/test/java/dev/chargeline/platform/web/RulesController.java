@@ -88,12 +88,9 @@ class RulesController {
       @PathVariable UUID id,
       @RequestHeader(name = "If-Match", required = false) String match,
       @RequestBody Map<String, String> body) {
-    long version = EntityTags.version(match);
-    if (rows.rename(id, version, body.get("label")) == 0) {
-      throw EntityTags.stale();
-    }
-    return ResponseEntity.ok()
-        .eTag(EntityTags.of(version + 1))
-        .body(new Item(id, body.get("label")));
+    long version =
+        rows.rename(id, EntityTags.version(match), body.get("label"))
+            .orElseThrow(EntityTags::stale);
+    return ResponseEntity.ok().eTag(EntityTags.of(version)).body(new Item(id, body.get("label")));
   }
 }

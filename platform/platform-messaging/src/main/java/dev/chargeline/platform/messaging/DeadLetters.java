@@ -105,7 +105,7 @@ final class DeadLetters {
       if (work.isOutage(failure)) {
         throw failure;
       }
-      DeadLetterTopics.LOG.warn("dead letter {} fails again", key, failure);
+      DeadLetterTopics.LOG.warn("dead letter {} fails again", letter.get().key(), failure);
       return Outcome.STILL_FAILS;
     }
     if (!topics.settle(topic, key)) {
