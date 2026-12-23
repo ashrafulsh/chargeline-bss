@@ -5,12 +5,15 @@ import dev.chargeline.commerce.adapter.generated.Notice;
 import dev.chargeline.commerce.adapter.generated.NoticeId;
 import dev.chargeline.commerce.adapter.generated.NoticesApi;
 import dev.chargeline.commerce.application.NoticeBoard;
+import dev.chargeline.platform.core.TenantSource;
+import dev.chargeline.platform.core.TenantSource.Kind;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@TenantSource(Kind.TOKEN)
 class NoticeController implements NoticesApi {
 
   private final NoticeBoard board;

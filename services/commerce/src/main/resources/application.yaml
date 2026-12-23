@@ -4,22 +4,7 @@ spring:
   application:
     name: commerce
   config:
-    import: optional:configtree:/run/secrets/
-  datasource:
-    url: jdbc:postgresql://${POSTGRES_ADDRESS:127.0.0.1:21010}/commerce
-    username: commerce_app
-    password: ${postgres_commerce_app}
-    hikari:
-      maximum-pool-size: 10
-      connection-timeout: 2000
-      validation-timeout: 1000
-      data-source-properties:
-        connectTimeout: 2
-        socketTimeout: 5
-  flyway:
-    url: ${spring.datasource.url}?connectTimeout=2&socketTimeout=60
-    user: commerce_owner
-    password: ${postgres_commerce_owner}
+    import: classpath:platform.yaml
   kafka:
     bootstrap-servers: ${KAFKA_ADDRESS:127.0.0.1:21011}
     properties:
@@ -38,29 +23,6 @@ spring:
       auto-offset-reset: earliest
       properties:
         session.timeout.ms: 10000
-  mvc:
-    problemdetails:
-      enabled: true
-  jackson:
-    factory:
-      constraints:
-        read:
-          max-document-length: 16384
-  servlet:
-    multipart:
-      enabled: false
 logging:
   level:
     org.apache.kafka.clients.ClientUtils: error
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      group:
-        readiness:
-          include: readinessState,db

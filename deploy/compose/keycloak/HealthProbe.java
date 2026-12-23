@@ -4,9 +4,13 @@ import java.net.URI;
 public final class HealthProbe {
 
   public static void main(String[] args) throws Exception {
-    var connection = (HttpURLConnection) URI.create(args[0]).toURL().openConnection();
-    connection.setConnectTimeout(2000);
-    connection.setReadTimeout(2000);
-    System.exit(connection.getResponseCode() == 200 ? 0 : 1);
+    for (String address : args) {
+      var connection = (HttpURLConnection) URI.create(address).toURL().openConnection();
+      connection.setConnectTimeout(2000);
+      connection.setReadTimeout(2000);
+      if (connection.getResponseCode() != 200) {
+        System.exit(1);
+      }
+    }
   }
 }

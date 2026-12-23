@@ -97,6 +97,7 @@ up() {
   "$root/scripts/secrets.sh" init
   [ "$2" = --no-build ] || { build_pages; build_jars; build_images; }
   compose --profile "$1" up --detach --wait --wait-timeout 300
+  "$root/scripts/tenant.sh" demo
 }
 
 usage() {

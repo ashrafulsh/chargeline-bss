@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -8,13 +8,36 @@ function Broken(): never {
   throw new Error('bug')
 }
 
+const server = vi.fn<typeof fetch>()
+const leave = vi.fn<(address: string) => void>()
+
+function answer(status: number, content: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(content), { status, headers: { 'content-type': 'application/json' } }))
+}
+
+function standAt(address: string) {
+  const { pathname, search, hash } = new URL(address, 'http://localhost')
+  vi.stubGlobal('location', { pathname, search, hash, replace: leave, reload: vi.fn() })
+}
+
+function open(address: string) {
+  standAt(address)
+  const router = createMemoryRouter(routes, { initialEntries: [address] })
+  render(<App router={router} />)
+  return router
+}
+
 beforeEach(() => {
-  vi.stubGlobal('fetch', () => Promise.resolve(new Response('[]', { headers: { 'content-type': 'application/json' } })))
+  server.mockImplementation((url) => answer(200, url === '/auth/me' ? { id: 'nadia', name: 'Nadia Brandt' } : []))
+  vi.stubGlobal('fetch', server)
 })
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  server.mockReset()
+  leave.mockReset()
 })
 
 test.each([
@@ -41,4 +64,114 @@ test.each([
   expect(await screen.findByText('This page could not be shown')).toBeTruthy()
   await userEvent.click(screen.getByRole('link', { name: 'Self-care' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Self-care' })).toBeTruthy()
+})
+
+test('a person who is not signed in goes straight to the login and comes back to the same page', async () => {
+  server.mockImplementation(() => answer(401, { status: 401, type: 'urn:chargeline:problem:login.required' }))
+  open('/console?after=9&q=a%26b')
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith(`/auth/login?return=${encodeURIComponent('/console?after=9&q=a%26b')}`)
+  })
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('a session that ends while the page is open says so and keeps the page', async () => {
+  server.mockImplementation((url) => (url === '/auth/me' ? answer(200, { id: 'nadia', name: 'Nadia Brandt' }) : answer(401, { status: 401 })))
+  open('/console')
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/login?reason=expired&return=%2Fconsole')
+  })
+})
+
+test('without the session store the login page says why', async () => {
+  server.mockImplementation(() => answer(503, { status: 503, type: 'urn:chargeline:problem:sessions.unavailable', detail: 'x' }))
+  open('/care')
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/login?reason=sessions&return=%2Fcare')
+  })
+})
+
+test('a server that does not answer at the start is explained', async () => {
+  server.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+  open('/console')
+  expect(await screen.findByText('The server cannot be reached. Try again in a moment.')).toBeTruthy()
+  expect(leave).not.toHaveBeenCalled()
+})
+
+test('who is signed in is asked once, not again for each filter', async () => {
+  const router = open('/console')
+  expect(await screen.findByText('Nadia Brandt')).toBeTruthy()
+  await act(() => router.navigate('/console?q=x'))
+  await act(() => router.navigate('/care'))
+  expect(server.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(1)
+})
+
+test('a page of a person who signed out in another tab loads again for the new person', async () => {
+  let person = { id: 'nadia', name: 'Nadia Brandt' }
+  server.mockImplementation((url) => answer(200, url === '/auth/me' ? person : []))
+  open('/care')
+  await screen.findByText('Nadia Brandt')
+  fireEvent.focus(window)
+  await waitFor(() => {
+    expect(server.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(2)
+  })
+  expect(location.reload).not.toHaveBeenCalled()
+  person = { id: 'sam', name: 'Sam Quill' }
+  fireEvent.focus(window)
+  await waitFor(() => {
+    expect(location.reload).toHaveBeenCalled()
+  })
+})
+
+test('a server that does not answer when the person comes back leaves the page alone', async () => {
+  open('/care')
+  await screen.findByText('Nadia Brandt')
+  server.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+  fireEvent.focus(window)
+  await waitFor(() => {
+    expect(server.mock.calls).toHaveLength(2)
+  })
+  expect(screen.getByText('Nadia Brandt')).toBeTruthy()
+  expect(location.reload).not.toHaveBeenCalled()
+})
+
+test('signing out sends the proof that the page is ours and leaves', async () => {
+  vi.spyOn(document, 'cookie', 'get').mockReturnValue('other=1; __Host-cl-csrf=proof-1')
+  open('/care')
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/login?reason=signed-out')
+  })
+  const [, options] = server.mock.calls.find(([url]) => url === '/auth/logout') ?? []
+  expect(options?.method).toBe('POST')
+  expect(new Headers(options?.headers).get('X-XSRF-TOKEN')).toBe('proof-1')
+})
+
+test('a sign-out that fails is not shown as done', async () => {
+  server.mockImplementation((url) => (url === '/auth/me' ? answer(200, { id: 'nadia', name: 'Nadia Brandt' }) : answer(503, { status: 503, detail: 'Sessions cannot be read right now.' })))
+  open('/care')
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+  expect(await screen.findByText('You are still signed in. Sessions cannot be read right now.')).toBeTruthy()
+  expect(leave).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['', 'Sign in to Chargeline'],
+  ['?reason=expired', 'Your session has ended'],
+  ['?reason=signed-out', 'You are signed out'],
+  ['?reason=failed', 'The sign-in did not finish'],
+  ['?reason=unavailable', 'Nobody can sign in right now'],
+  ['?reason=sessions', 'Everybody has been signed out'],
+  ['?reason=constructor', 'Sign in to Chargeline'],
+])('/login%s says "%s" and asks nobody who is signed in', async (reason, heading) => {
+  open(`/login${reason}`)
+  expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login')
+  expect(server).not.toHaveBeenCalled()
+})
+
+test('the sign-in link keeps the page the person had open', async () => {
+  open('/login?reason=expired&return=%2Fconsole%3Fq%3Da%2526b')
+  const link = await screen.findByRole('link', { name: 'Sign in' })
+  expect(link.getAttribute('href')).toBe(`/auth/login?return=${encodeURIComponent('/console?q=a%26b')}`)
 })

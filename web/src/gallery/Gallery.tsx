@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useParams } from 'react-router'
 import {
+  Account,
   Amount,
   AppFrame,
   Button,
@@ -307,7 +308,7 @@ export function Gallery() {
       <AppFrame
         tasks={Object.entries(PAGES).map(([name, { label }]) => ({ to: `/dev/ui/${name}`, label }))}
         search={<Input type="search" aria-label="Find a customer" placeholder="Name, phone number or bill number" />}
-        account={<span>Maria Lindqvist</span>}
+        account={<Account name="Maria Lindqvist" onSignOut={() => Promise.resolve()} />}
       >
         <Page key={part} />
       </AppFrame>

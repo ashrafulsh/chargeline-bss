@@ -131,3 +131,18 @@ test('explains a server that does not answer', async () => {
   show()
   expect(await screen.findByText('The server cannot be reached. Try again in a moment.')).toBeTruthy()
 })
+
+test('a write carries the proof that the page is ours', async () => {
+  vi.spyOn(document, 'cookie', 'get').mockReturnValue('__Host-cl-csrf=proof-1')
+  server.mockImplementation((_url, options) => (options?.method === 'POST' ? answer(201, { id: planned.id }) : answer(200, [])))
+  show()
+  await userEvent.type(screen.getByLabelText('Notice'), 'x')
+  await userEvent.click(screen.getByRole('button', { name: 'Post notice' }))
+  await waitFor(() => {
+    expect(sentBodies()).toHaveLength(1)
+  })
+  const proofs = server.mock.calls.map(([, options]) => [options?.method, new Headers(options?.headers).get('X-XSRF-TOKEN')])
+  expect(proofs).toContainEqual(['POST', 'proof-1'])
+  expect(proofs).toContainEqual(['GET', null])
+  vi.restoreAllMocks()
+})

@@ -2,6 +2,8 @@ package dev.chargeline.commerce.adapter;
 
 import dev.chargeline.commerce.application.NoticeBoard;
 import dev.chargeline.commerce.domain.Notice;
+import dev.chargeline.platform.core.TenantSource;
+import dev.chargeline.platform.core.TenantSource.Kind;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -17,6 +19,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
+@TenantSource(Kind.NONE)
 class NoticeTopic {
 
   static final String NAME = "commerce.notice.v0";

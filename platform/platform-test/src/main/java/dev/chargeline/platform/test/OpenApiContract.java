@@ -48,6 +48,8 @@ public abstract class OpenApiContract {
             "run",
             CONTRACT,
             "--url=http://" + HOST + ":" + port,
+            "--header=Authorization: Bearer "
+                + LocalServices.identity().staff(TestIdentity.LARKFIELD, "tenant-admin"),
             "--checks=all",
             "--max-examples=100",
             "--seed=1",

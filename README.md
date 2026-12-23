@@ -14,7 +14,9 @@ cd chargeline-bss
 scripts/stack.sh up core
 ```
 
-Then open <http://localhost:21000/console>. `scripts/secrets.sh show` prints the logins of the tools beside it.
+Then open <http://localhost:21000/console> in Chrome or Firefox and sign in as `nadia.agent`. `scripts/secrets.sh show` prints the passwords of the demo staff, their authenticator keys and the logins of the tools beside it. Safari does not keep the session cookie on an address without HTTPS.
+
+There are two demo operators, Larkfield and Quillon. Roles that handle money or other people's access need a one-time code from an authenticator app.
 
 `stack.sh` checks memory and ports first, makes random passwords in `.local/secrets`, builds the web pages and the images, and returns when every container is healthy. If something is missing it says what it measured and what to do, and starts nothing. All ports are on `127.0.0.1`, between 21000 and 21040.
 
@@ -33,6 +35,13 @@ Then open <http://localhost:21000/console>. `scripts/secrets.sh show` prints the
 | sandbox | 21007 | plays the network, the payment provider and the message provider |
 
 Why there are six and not one: [ADR-001](docs/adr/ADR-001.md).
+
+## Security
+
+- [Sign-in and access](docs/security/authorization.md)
+- [How the rows of the operators are kept apart](docs/security/tenancy.md)
+- [Excused findings of the code scans](docs/security/scan-exceptions.md)
+- Runbook: [nobody can sign in](docs/runbooks/login-down.md)
 
 ## Checks
 

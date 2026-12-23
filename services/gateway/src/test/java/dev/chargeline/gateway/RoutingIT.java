@@ -1,45 +1,39 @@
 package dev.chargeline.gateway;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.util.concurrent.Executors;
+import dev.chargeline.platform.test.TestBrowser;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-@SpringBootTest(
-    webEnvironment = WebEnvironment.RANDOM_PORT,
-    properties = "spring.http.clients.read-timeout=1s")
-@AutoConfigureRestTestClient
-class RoutingIT {
+class RoutingIT extends GatewayTest {
 
-  private static final HttpServer COMMERCE = commerce();
+  private static TestBrowser browser;
 
-  @Autowired private RestTestClient client;
+  @Autowired private RestTestClient anonymous;
 
-  @DynamicPropertySource
-  static void pointAtTheStub(DynamicPropertyRegistry settings) {
-    settings.add("COMMERCE_ADDRESS", () -> "127.0.0.1:" + COMMERCE.getAddress().getPort());
+  private RestTestClient client;
+
+  @BeforeAll
+  static void signIn() {
+    browser = Staff.signedIn("nadia.agent");
   }
 
   @AfterAll
-  static void stopTheStub() {
-    COMMERCE.stop(0);
+  static void closeTheBrowser() {
+    browser.close();
+  }
+
+  @BeforeEach
+  void useTheSession() {
+    client = anonymous.mutate().defaultHeaders(headers -> signedIn(browser, headers)).build();
   }
 
   @Test
@@ -132,31 +126,5 @@ class RoutingIT {
         .isNotFound()
         .expectHeader()
         .contentType(MediaType.APPLICATION_PROBLEM_JSON);
-  }
-
-  private static HttpServer commerce() {
-    try {
-      HttpServer server =
-          HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-      server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-      server.createContext("/", RoutingIT::echo);
-      server.createContext("/api/commerce/hangs-up", HttpExchange::close);
-      server.createContext("/api/commerce/never-answers", exchange -> {});
-      server.start();
-      return server;
-    } catch (IOException noPort) {
-      throw new IllegalStateException(noPort);
-    }
-  }
-
-  private static void echo(HttpExchange exchange) throws IOException {
-    String request = new String(exchange.getRequestBody().readAllBytes(), UTF_8);
-    byte[] answer =
-        (exchange.getRequestMethod() + " " + exchange.getRequestURI() + " " + request)
-            .getBytes(UTF_8);
-    exchange.getResponseHeaders().add("Content-Type", "text/plain");
-    exchange.sendResponseHeaders(201, answer.length);
-    exchange.getResponseBody().write(answer);
-    exchange.close();
   }
 }

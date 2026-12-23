@@ -7,7 +7,7 @@ secrets_dir=${CHARGELINE_SECRETS_DIR:-$root/.local/secrets}
 password_names=(
   postgres_superuser
   postgres_{commerce,charging,mediation,billing,insight}_{owner,app}
-  rabbitmq_password redis_password keycloak_admin elasticsearch_password grafana_admin
+  rabbitmq_password redis_password keycloak_admin keycloak_gateway_client elasticsearch_password grafana_admin
 )
 
 write_once() {
@@ -55,6 +55,7 @@ show() {
   printf '%-26s %-12s %s\n' "Keycloak administration" admin "$(<"$secrets_dir/keycloak_admin")"
   printf '%-26s %-12s %s\n' "RabbitMQ management" chargeline "$(<"$secrets_dir/rabbitmq_password")"
   printf '%-26s %-12s %s\n' "Grafana" admin "$(<"$secrets_dir/grafana_admin")"
+  CHARGELINE_SECRETS_DIR=$secrets_dir "$root/scripts/identity.py" show
 }
 
 case "${1:-}" in

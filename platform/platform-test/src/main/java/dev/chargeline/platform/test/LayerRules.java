@@ -27,4 +27,9 @@ public abstract class LayerRules {
   void domainHasNoFloatingPoint() {
     ArchitectureRules.domainHasNoFloatingPoint().check(PRODUCT_CLASSES);
   }
+
+  @Test
+  void everyEntryHasTenantSource() {
+    ArchitectureRules.everyEntryHasTenantSource().check(PRODUCT_CLASSES);
+  }
 }

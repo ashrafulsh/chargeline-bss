@@ -1,4 +1,5 @@
 import type { Problem } from '../generated/commerce'
+import { wayToLogin } from '../session/address'
 import type { Failure, FieldFault } from '../ui'
 
 interface ProblemWithDetails extends Problem {
@@ -7,6 +8,7 @@ interface ProblemWithDetails extends Problem {
 }
 
 const TIME_LIMIT = 10_000
+const PROOF = '__Host-cl-csrf='
 
 export class RequestFailed extends Error implements Failure {
   readonly status: number | undefined
@@ -21,10 +23,17 @@ export class RequestFailed extends Error implements Failure {
   }
 }
 
+function withProof({ method = 'GET', headers }: RequestInit) {
+  const sent = new Headers(headers)
+  const proof = document.cookie.split('; ').find((cookie) => cookie.startsWith(PROOF))
+  if (proof && method !== 'GET') sent.set('X-XSRF-TOKEN', proof.slice(PROOF.length))
+  return sent
+}
+
 export async function request<T>(url: string, options: RequestInit): Promise<T> {
   const timeLimit = AbortSignal.timeout(TIME_LIMIT)
   const signal = options.signal ? AbortSignal.any([options.signal, timeLimit]) : timeLimit
-  const response = await fetch(url, { ...options, signal }).catch((failure: unknown) => {
+  const response = await fetch(url, { ...options, headers: withProof(options), signal }).catch((failure: unknown) => {
     if (options.signal?.aborted) throw failure
     throw new RequestFailed('The server cannot be reached. Try again in a moment.')
   })
@@ -32,6 +41,11 @@ export async function request<T>(url: string, options: RequestInit): Promise<T> 
   const content: unknown = isJson ? await response.json() : undefined
   if (!response.ok) {
     const problem = content as ProblemWithDetails | undefined
+    const login = wayToLogin(url, { status: response.status, type: problem?.type })
+    if (login) {
+      location.replace(login)
+      return new Promise<never>(() => undefined)
+    }
     throw new RequestFailed(problem?.detail ?? `The server answered ${String(response.status)}.`, { ...problem, status: response.status })
   }
   return content as T

@@ -31,6 +31,12 @@ services:
     networks: [inside, outside]
     environment:
       COMMERCE_ADDRESS: commerce:21001
+      KEYCLOAK_ADDRESS: http://keycloak:8080
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    secrets: [keycloak_gateway_client, redis_password]
+    depends_on:
+      redis: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21000/actuator/health/readiness"]
@@ -45,6 +51,7 @@ services:
     environment:
       POSTGRES_ADDRESS: postgres:5432
       KAFKA_ADDRESS: kafka:9092
+      IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
     secrets: [postgres_commerce_owner, postgres_commerce_app]
     depends_on:
       postgres: { condition: service_healthy }
@@ -60,6 +67,12 @@ services:
     mem_limit: 640m
     ports: ["127.0.0.1:21002:21002"]
     networks: [inside, outside]
+    environment:
+      POSTGRES_ADDRESS: postgres:5432
+      IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
+    secrets: [postgres_charging_owner, postgres_charging_app]
+    depends_on:
+      postgres: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21002/actuator/health/readiness"]
@@ -70,6 +83,12 @@ services:
     profiles: [core, full]
     mem_limit: 448m
     ports: ["127.0.0.1:21004:21004"]
+    environment:
+      POSTGRES_ADDRESS: postgres:5432
+      IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
+    secrets: [postgres_mediation_owner, postgres_mediation_app]
+    depends_on:
+      postgres: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21004/actuator/health/readiness"]
@@ -81,6 +100,12 @@ services:
     mem_limit: 640m
     ports: ["127.0.0.1:21005:21005"]
     networks: [inside, outside]
+    environment:
+      POSTGRES_ADDRESS: postgres:5432
+      IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
+    secrets: [postgres_billing_owner, postgres_billing_app]
+    depends_on:
+      postgres: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21005/actuator/health/readiness"]
@@ -92,6 +117,12 @@ services:
     mem_limit: 448m
     ports: ["127.0.0.1:21006:21006"]
     networks: [inside, outside]
+    environment:
+      POSTGRES_ADDRESS: postgres:5432
+      IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
+    secrets: [postgres_insight_owner, postgres_insight_app]
+    depends_on:
+      postgres: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21006/actuator/health/readiness"]
@@ -229,21 +260,24 @@ services:
     networks: [inside]
     entrypoint: ["/bin/bash", "-c"]
     command:
-      - KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)" exec /opt/keycloak/bin/kc.sh start-dev
+      - KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)" GATEWAY_CLIENT_SECRET="$$(cat /run/secrets/keycloak_gateway_client)" exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_HEALTH_ENABLED: "true"
       KC_HOSTNAME: http://localhost:21016
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      GATEWAY_ADDRESS: http://localhost:21000
+      GATEWAY_INSIDE_ADDRESS: http://gateway:21000
       JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=55
-    secrets: [keycloak_admin]
+    secrets: [keycloak_admin, keycloak_gateway_client]
     tmpfs: ["/tmp:size=64m,mode=1777"]
     volumes:
       - ./keycloak/HealthProbe.java:/probe/HealthProbe.java:ro
+      - ./keycloak/realm.json:/opt/keycloak/data/import/chargeline-realm.json:ro
       - keycloak-data:/opt/keycloak/data
       - keycloak-build:/opt/keycloak/lib/quarkus
     healthcheck:
-      test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready"]
+      test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready", "http://127.0.0.1:8080/realms/chargeline/.well-known/openid-configuration"]
       start_period: 120s
       start_interval: 5s
       interval: 30s
@@ -326,5 +360,6 @@ secrets:
   redis_conf: { file: ../../.local/secrets/redis_conf }
   redis_password: { file: ../../.local/secrets/redis_password }
   keycloak_admin: { file: ../../.local/secrets/keycloak_admin }
+  keycloak_gateway_client: { file: ../../.local/secrets/keycloak_gateway_client }
   elasticsearch_password: { file: ../../.local/secrets/elasticsearch_password }
   grafana_admin: { file: ../../.local/secrets/grafana_admin }

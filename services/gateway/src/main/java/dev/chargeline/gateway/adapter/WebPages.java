@@ -17,6 +17,7 @@ class WebPages implements WebMvcConfigurer {
     views.addRedirectViewController("/", "/console");
     views.addViewController("/console/**").setViewName(PAGE);
     views.addViewController("/care/**").setViewName(PAGE);
+    views.addViewController("/login").setViewName(PAGE);
   }
 
   @Override

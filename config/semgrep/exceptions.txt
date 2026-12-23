@@ -1,0 +1,2 @@
+# rule | file | since | reason
+java.lang.security.audit.tainted-session-from-http-request.tainted-session-from-http-request | services/gateway/src/main/java/dev/chargeline/gateway/adapter/LoginStart.java | 2026-12-23 | ReturnPath accepts only pages below /console and /care, LoginIT tests hostile values

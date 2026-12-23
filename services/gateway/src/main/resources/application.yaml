@@ -1,17 +1,41 @@
 server:
   port: 21000
+  servlet:
+    session:
+      cookie:
+        name: __Host-cl-session
+        path: /
+        http-only: true
+        secure: true
+        same-site: lax
 spring:
   application:
     name: gateway
+  config:
+    import: optional:configtree:/run/secrets/
   cloud:
     gateway:
       server:
         webmvc:
+          form-filter:
+            enabled: false
           routes:
             - id: commerce
               uri: http://${COMMERCE_ADDRESS:127.0.0.1:21001}
               predicates:
                 - Path=/api/commerce/**
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:21014}
+      password: ${redis_password}
+      connect-timeout: 1s
+      timeout: 1s
+  session:
+    timeout: 30m
+    data:
+      redis:
+        namespace: cl:sess
   http:
     clients:
       connect-timeout: 2s
@@ -24,6 +48,13 @@ spring:
       cache:
         cachecontrol:
           no-cache: true
+chargeline:
+  gateway:
+    address: http://localhost:21000
+    issuer: http://localhost:21016/realms/chargeline
+    keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}
+    client-secret: ${keycloak_gateway_client}
+    hosts: [localhost, 127.0.0.1, gateway]
 management:
   endpoints:
     web:

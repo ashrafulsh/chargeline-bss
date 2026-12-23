@@ -1,0 +1,48 @@
+package dev.chargeline.platform.web;
+
+import dev.chargeline.platform.core.SignedLinks;
+import java.time.Clock;
+import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcRegistrations;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
+
+@AutoConfiguration(
+    afterName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+    beforeName =
+        "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration")
+@Import(Problems.class)
+class TenancyAutoConfiguration {
+
+  @Bean
+  @ConditionalOnMissingBean
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Bean
+  TenantTransactionManager transactionManager(DataSource dataSource) {
+    return new TenantTransactionManager(dataSource);
+  }
+
+  @Bean
+  TenantDirectory tenantDirectory(JdbcClient database) {
+    return new TenantDirectory(database);
+  }
+
+  @Bean
+  WebMvcRegistrations tenantScope(
+      TenantDirectory tenants, ObjectProvider<SignedLinks> links, Clock clock) {
+    return new WebMvcRegistrations() {
+      @Override
+      public RequestMappingHandlerAdapter getRequestMappingHandlerAdapter() {
+        return new TenantScopedHandlerAdapter(tenants, links, clock);
+      }
+    };
+  }
+}
