@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
+import dev.chargeline.fixture.adapter.ControllerWithoutSource;
+import dev.chargeline.fixture.adapter.EntriesWithSource;
+import dev.chargeline.fixture.adapter.ListenersWithoutSource;
 import dev.chargeline.fixture.adapter.SomeAdapter;
 import dev.chargeline.fixture.application.ApplicationUsingAdapter;
 import dev.chargeline.fixture.domain.CleanDomain;
@@ -43,6 +46,18 @@ class LayerRulesSelfTest {
       })
   void findsFloatingPointInDomain(Class<?> offender) {
     assertViolated(ArchitectureRules.domainHasNoFloatingPoint(), offender);
+  }
+
+  @ParameterizedTest
+  @ValueSource(classes = {ControllerWithoutSource.class, ListenersWithoutSource.class})
+  void findsEntryWithoutTenantSource(Class<?> offender) {
+    assertViolated(ArchitectureRules.everyEntryHasTenantSource(), offender);
+  }
+
+  @Test
+  void acceptsEntriesWithTenantSource() {
+    assertThat(violated(ArchitectureRules.everyEntryHasTenantSource(), EntriesWithSource.class))
+        .isFalse();
   }
 
   @Test

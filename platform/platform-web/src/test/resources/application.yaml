@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: commerce
+  config:
+    import: classpath:platform.yaml
+---
+chargeline:
+  open-paths: ["/probe/pay/**", "/probe/care/**", "/probe/open"]

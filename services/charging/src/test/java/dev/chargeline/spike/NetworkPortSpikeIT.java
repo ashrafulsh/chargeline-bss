@@ -57,6 +57,7 @@ class NetworkPortSpikeIT {
     application =
         new SpringApplicationBuilder(NetworkPortApp.class)
             .run(
+                "--spring.config.name=network-port",
                 "--server.port=0",
                 "--server.address=127.0.0.1",
                 "--spring.threads.virtual.enabled=true",

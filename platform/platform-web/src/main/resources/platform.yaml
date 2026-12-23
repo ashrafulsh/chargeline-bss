@@ -1,0 +1,43 @@
+spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_ADDRESS:127.0.0.1:21010}/${spring.application.name}
+    username: ${spring.application.name}_app
+    password: ${postgres_${spring.application.name}_app}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 2000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 2
+        socketTimeout: 5
+  flyway:
+    url: ${spring.datasource.url}?connectTimeout=2&socketTimeout=60
+    user: ${spring.application.name}_owner
+    password: ${postgres_${spring.application.name}_owner}
+    locations: [classpath:db/migration, classpath:db/platform]
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-document-length: 16384
+  servlet:
+    multipart:
+      enabled: false
+chargeline:
+  identity:
+    issuer: ${IDENTITY_ISSUER:http://localhost:21016/realms/chargeline}
+    keys: ${IDENTITY_KEYS:http://127.0.0.1:21016/realms/chargeline/protocol/openid-connect/certs}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db

@@ -3,6 +3,7 @@ package dev.chargeline.platform.test;
 import static com.tngtech.archunit.base.DescribedPredicate.anyElementThat;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
@@ -11,8 +12,12 @@ import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
+import dev.chargeline.platform.core.TenantSource;
+import java.util.List;
 import java.util.Set;
 
 public final class ArchitectureRules {
@@ -37,6 +42,29 @@ public final class ArchitectureRules {
                   && (FLOATING_POINT_TYPE.test(target.getRawReturnType())
                       || target.getRawParameterTypes().stream().anyMatch(FLOATING_POINT_TYPE)));
 
+  private static final List<String> LISTENS =
+      List.of(
+          "org.springframework.kafka.annotation.KafkaListener",
+          "org.springframework.kafka.annotation.KafkaListeners",
+          "org.springframework.amqp.rabbit.annotation.RabbitListener",
+          "org.springframework.amqp.rabbit.annotation.RabbitListeners",
+          "org.springframework.scheduling.annotation.Scheduled",
+          "org.springframework.scheduling.annotation.Schedules");
+  private static final DescribedPredicate<JavaMethod> ARE_ENTRIES =
+      DescribedPredicate.describe(
+          "are handlers of requests, messages or schedules",
+          method ->
+              LISTENS.stream().anyMatch(method::isMetaAnnotatedWith)
+                  || LISTENS.stream().anyMatch(method::isAnnotatedWith)
+                  || (method
+                          .getOwner()
+                          .isMetaAnnotatedWith("org.springframework.stereotype.Controller")
+                      && method.getModifiers().contains(JavaModifier.PUBLIC)
+                      && !method.getModifiers().contains(JavaModifier.SYNTHETIC))
+                  || method.isMetaAnnotatedWith(
+                          "org.springframework.web.bind.annotation.RequestMapping")
+                      && !method.getOwner().isInterface());
+
   private ArchitectureRules() {}
 
   public static ArchRule domainStaysFrameworkFree() {
@@ -55,6 +83,17 @@ public final class ArchitectureRules {
         .should()
         .dependOnClassesThat()
         .resideInAPackage(ADAPTER)
+        .allowEmptyShould(true);
+  }
+
+  public static ArchRule everyEntryHasTenantSource() {
+    return methods()
+        .that(ARE_ENTRIES)
+        .should()
+        .beAnnotatedWith(TenantSource.class)
+        .orShould()
+        .beDeclaredInClassesThat()
+        .areAnnotatedWith(TenantSource.class)
         .allowEmptyShould(true);
   }
 

@@ -3,6 +3,7 @@ package dev.chargeline.platform.test;
 import java.util.List;
 import java.util.stream.Stream;
 import org.apache.kafka.clients.admin.Admin;
+import org.springframework.boot.resttestclient.autoconfigure.RestTestClientBuilderCustomizer;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -20,6 +21,8 @@ public final class LocalServices
           .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
           .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m");
 
+  private static final TestIdentity IDENTITY = TestIdentity.start();
+
   static {
     KAFKA.setPortBindings(List.of("127.0.0.1::9092"));
     Startables.deepStart(POSTGRES.container(), KAFKA).join();
@@ -30,7 +33,21 @@ public final class LocalServices
     TestPropertyValues.of(POSTGRES.passwordsByName())
         .and("POSTGRES_ADDRESS=" + POSTGRES.address())
         .and("KAFKA_ADDRESS=" + KAFKA.getBootstrapServers())
+        .and("IDENTITY_ISSUER=" + IDENTITY.issuer())
+        .and("IDENTITY_KEYS=" + IDENTITY.keysAddress())
         .applyTo(context);
+    context.getBeanFactory().registerSingleton("signedInClient", signedIn());
+  }
+
+  public static TestIdentity identity() {
+    return IDENTITY;
+  }
+
+  private static RestTestClientBuilderCustomizer signedIn() {
+    return client ->
+        client.defaultHeaders(
+            headers ->
+                headers.setBearerAuth(IDENTITY.staff(TestIdentity.LARKFIELD, "tenant-admin")));
   }
 
   public static LocalPostgres postgres() {

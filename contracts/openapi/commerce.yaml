@@ -8,6 +8,8 @@ info:
     url: https://www.apache.org/licenses/LICENSE-2.0
 servers:
   - url: /
+security:
+  - accessToken: []
 tags:
   - name: Notices
     description: Short messages from operations to the staff
@@ -26,6 +28,8 @@ paths:
                 type: array
                 maxItems: 100
                 items: { $ref: "#/components/schemas/Notice" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
         "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [Notices]
@@ -52,9 +56,23 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
         "503": { $ref: "#/components/responses/Unavailable" }
 components:
+  securitySchemes:
+    accessToken: { type: http, scheme: bearer, bearerFormat: JWT }
   responses:
+    SignInFirst:
+      description: There is no access token, or it is not valid any more
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotOpen:
+      description: The caller may not do this, or the operator is not active
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
     Unavailable:
       description: The database did not answer in time. A posted notice may still have been stored; read the list before posting again.
       content:
