@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Events and jobs leave through an outbox in the database, so nothing is lost while Kafka or RabbitMQ is away. The platform administrator sees messages that could not be handled and sends them again. See `docs/events.md`.
 - The same rules for keys, versions and pages at every endpoint. See `docs/api-rules.md`.
 - An audit trail: every change leaves an entry with the person, the role, the reason and the values before and after, in the transaction of the change. The entries of an operator are chained by their hashes, and the build fails for an endpoint that writes without one. See `docs/security/audit.md`.
+- The page "Audit trail": find an entry by person, thing, action or day, see the values before and after, export a CSV file and check that nothing was altered. Looking is recorded too.
+- A second copy of the audit trail in `insight`, hourly anchors of every chain, and `scripts/verify-audit.sh`, which compares all three.
 - Tables that grow by month get their parts by themselves.
 - An administrator can correct the name of a staff login.
 
@@ -32,3 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Self-care has its own frame without the staff menu.
 - Every call to a service needs a signed-in person.
 - An unknown address typed in a browser shows the page "Page not found" with status 404. Programs still get a problem document.
+
+### Fixed
+
+- An answer that breaks off halfway behind the gateway reaches the browser as an error, no longer as a shorter one that looks whole.
