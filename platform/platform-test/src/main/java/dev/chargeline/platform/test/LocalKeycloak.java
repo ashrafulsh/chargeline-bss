@@ -28,9 +28,13 @@ public final class LocalKeycloak
 
   @Override
   public void initialize(ConfigurableApplicationContext context) {
-    CONTAINER.start();
+    start();
     TestPropertyValues.of("KEYCLOAK_ADDRESS=" + address(), "keycloak_users_client=" + USERS_SECRET)
         .applyTo(context);
+  }
+
+  public static void start() {
+    CONTAINER.start();
   }
 
   public static String gatewayAddress() {
