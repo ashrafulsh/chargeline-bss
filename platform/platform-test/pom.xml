@@ -20,6 +20,18 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
     </dependency>
+    <dependency>
+      <groupId>org.springframework.kafka</groupId>
+      <artifactId>spring-kafka</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-kafka</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+    </dependency>
   </dependencies>
 
   <build>
@@ -31,6 +43,9 @@
           <excludes>
             <exclude>dev/chargeline/platform/test/HealthContract*</exclude>
             <exclude>dev/chargeline/platform/test/LayerRules*</exclude>
+            <exclude>dev/chargeline/platform/test/LocalServices*</exclude>
+            <exclude>dev/chargeline/platform/test/OpenApiContract*</exclude>
+            <exclude>dev/chargeline/platform/test/PinnedImages*</exclude>
           </excludes>
         </configuration>
       </plugin>
