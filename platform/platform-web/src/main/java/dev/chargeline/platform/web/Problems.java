@@ -1,9 +1,13 @@
 package dev.chargeline.platform.web;
 
 import java.net.URI;
+import java.sql.SQLException;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -16,6 +20,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class Problems extends ResponseEntityExceptionHandler {
 
   private static final Logger LOG = LoggerFactory.getLogger(Problems.class);
+  private static final Set<String> CANNOT_BE_STORED_AS_TEXT = Set.of("22021", "22P05");
 
   @ExceptionHandler({
     DataAccessResourceFailureException.class,
@@ -29,13 +34,32 @@ public class Problems extends ResponseEntityExceptionHandler {
         "The database cannot be reached. Try again in a moment.");
   }
 
+  @ExceptionHandler(PessimisticLockingFailureException.class)
+  ProblemDetail rowBusy(PessimisticLockingFailureException waitedTooLong) {
+    LOG.warn("a lock was not free in time", waitedTooLong);
+    return of(
+        HttpStatus.CONFLICT,
+        "changing-now",
+        "Somebody else is changing the same data. Try again in a moment.");
+  }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  ProblemDetail textInvalid(DataIntegrityViolationException refused) {
+    if (refused.getRootCause() instanceof SQLException cause
+        && CANNOT_BE_STORED_AS_TEXT.contains(cause.getSQLState())) {
+      return of(
+          HttpStatus.BAD_REQUEST, "text-invalid", "A text has a character that cannot be stored.");
+    }
+    throw refused;
+  }
+
   public static ProblemDetail of(HttpStatus status, String code, String detail) {
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
     problem.setType(URI.create("urn:chargeline:problem:" + code));
     return problem;
   }
 
-  static ErrorResponseException refusal(HttpStatus status, String code, String detail) {
+  public static ErrorResponseException refusal(HttpStatus status, String code, String detail) {
     return new ErrorResponseException(status, of(status, code, detail), null);
   }
 }

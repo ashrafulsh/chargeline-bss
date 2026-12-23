@@ -29,16 +29,19 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   private final ObjectProvider<SignedLinks> links;
   private final Clock clock;
   private final Permissions permissions;
+  private final IdempotentCalls calls;
 
   TenantScopedHandlerAdapter(
       TenantDirectory tenants,
       ObjectProvider<SignedLinks> links,
       Clock clock,
-      Permissions permissions) {
+      Permissions permissions,
+      IdempotentCalls calls) {
     this.tenants = tenants;
     this.links = links;
     this.clock = clock;
     this.permissions = permissions;
+    this.calls = calls;
   }
 
   @Override
@@ -50,11 +53,11 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
     }
     TenantSource source = sourceOf(handler);
     return switch (source.value()) {
-      case NONE -> super.handleInternal(request, response, handler);
+      case NONE -> withoutTenant(request, response, handler);
       case PLATFORM -> {
         requirePlatformAdmin();
         requirePermission(handler);
-        yield super.handleInternal(request, response, handler);
+        yield withoutTenant(request, response, handler);
       }
       default -> {
         UUID tenant = tenantOf(source, request);
@@ -62,9 +65,27 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
           requirePermission(handler);
         }
         yield TenantContext.<ModelAndView, Exception>call(
-            tenant, () -> super.handleInternal(request, response, handler));
+            tenant, () -> inTenant(request, response, handler));
       }
     };
+  }
+
+  private ModelAndView withoutTenant(
+      HttpServletRequest request, HttpServletResponse response, HandlerMethod handler)
+      throws Exception {
+    if (handler.hasMethodAnnotation(Idempotent.class)) {
+      throw new IllegalStateException(handler + " has no operator to keep its answers for");
+    }
+    return super.handleInternal(request, response, handler);
+  }
+
+  private ModelAndView inTenant(
+      HttpServletRequest request, HttpServletResponse response, HandlerMethod handler)
+      throws Exception {
+    return handler.hasMethodAnnotation(Idempotent.class)
+        ? calls.handle(
+            request, response, (again, answer) -> super.handleInternal(again, answer, handler))
+        : super.handleInternal(request, response, handler);
   }
 
   private void requirePermission(HandlerMethod handler) {

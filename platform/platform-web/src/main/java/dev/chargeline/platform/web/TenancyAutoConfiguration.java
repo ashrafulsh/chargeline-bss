@@ -5,6 +5,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcRegistrations;
@@ -44,7 +45,14 @@ class TenancyAutoConfiguration {
   }
 
   @Bean
+  Cursors cursors(@Value("${chargeline.cursor-key}") String key) {
+    return new Cursors(key);
+  }
+
+  @Bean
   WebMvcRegistrations tenantScope(
+      JdbcClient database,
+      TenantTransactionManager transactions,
       TenantDirectory tenants,
       ObjectProvider<SignedLinks> links,
       Clock clock,
@@ -52,7 +60,8 @@ class TenancyAutoConfiguration {
     return new WebMvcRegistrations() {
       @Override
       public RequestMappingHandlerAdapter getRequestMappingHandlerAdapter() {
-        return new TenantScopedHandlerAdapter(tenants, links, clock, permissions);
+        return new TenantScopedHandlerAdapter(
+            tenants, links, clock, permissions, new IdempotentCalls(database, transactions, clock));
       }
     };
   }

@@ -29,6 +29,11 @@ public abstract class LayerRules {
   }
 
   @Test
+  void onlyTheMessagingLibraryTalksToBrokers() {
+    ArchitectureRules.onlyTheMessagingLibraryTalksToBrokers().check(PRODUCT_CLASSES);
+  }
+
+  @Test
   void everyEntryHasTenantSource() {
     ArchitectureRules.everyEntryHasTenantSource().check(PRODUCT_CLASSES);
   }

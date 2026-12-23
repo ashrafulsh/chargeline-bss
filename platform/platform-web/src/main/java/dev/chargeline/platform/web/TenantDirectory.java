@@ -20,6 +20,22 @@ public final class TenantDirectory {
         .single();
   }
 
+  public boolean exists(UUID tenant) {
+    return database
+        .sql("select exists (select 1 from tenant where id = ?)")
+        .param(tenant)
+        .query(Boolean.class)
+        .single();
+  }
+
+  public Optional<UUID> after(UUID tenant) {
+    return database
+        .sql("select id from tenant where id > ? order by id limit 1")
+        .param(tenant)
+        .query(UUID.class)
+        .optional();
+  }
+
   public Optional<UUID> activeBySlug(String slug) {
     return database
         .sql("select id from tenant where slug = ? and status = 'ACTIVE'")

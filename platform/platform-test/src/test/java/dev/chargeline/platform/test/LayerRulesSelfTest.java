@@ -10,6 +10,7 @@ import dev.chargeline.fixture.adapter.GuardedEndpoints;
 import dev.chargeline.fixture.adapter.ListenersWithoutSource;
 import dev.chargeline.fixture.adapter.PlatformEndpointWithoutGuard;
 import dev.chargeline.fixture.adapter.SomeAdapter;
+import dev.chargeline.fixture.application.ApplicationSendingToKafka;
 import dev.chargeline.fixture.application.ApplicationUsingAdapter;
 import dev.chargeline.fixture.domain.CleanDomain;
 import dev.chargeline.fixture.domain.DomainCallingDoubleValue;
@@ -35,6 +36,13 @@ class LayerRulesSelfTest {
         ArchitectureRules.innerLayersIgnoreAdapters(),
         ApplicationUsingAdapter.class,
         SomeAdapter.class);
+  }
+
+  @Test
+  void findsABrokerUsedOutsideTheMessagingLibrary() {
+    ArchRule rule = ArchitectureRules.onlyTheMessagingLibraryTalksToBrokers();
+    assertViolated(rule, ApplicationSendingToKafka.class);
+    assertThat(violated(rule, ApplicationUsingAdapter.class)).isFalse();
   }
 
   @ParameterizedTest

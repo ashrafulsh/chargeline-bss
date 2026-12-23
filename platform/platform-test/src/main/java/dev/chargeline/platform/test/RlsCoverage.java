@@ -57,7 +57,7 @@ public abstract class RlsCoverage {
                    and not exists (select 1 from pg_attribute a
                                     where a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped)
                 """))
-        .isSubsetOf("tenant", "flyway_schema_history", "service_notice", "notice_delivery");
+        .isSubsetOf("tenant", "flyway_schema_history", "inbox_message");
   }
 
   @Test
