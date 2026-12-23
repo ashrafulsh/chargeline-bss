@@ -122,9 +122,8 @@ test('a field that the newer version leaves empty is emptied', async () => {
   await fillAndSave()
   await userEvent.click(await screen.findByRole('button', { name: 'Load the newer version' }))
   await vi.waitFor(() => {
-    expect(field('City').value).toBe('Oslo')
+    expect([field('City').value, field('Street').value]).toEqual(['Oslo', ''])
   })
-  expect(field('Street').value).toBe('')
 })
 
 test('the newer version can be asked for again when it did not come', async () => {
