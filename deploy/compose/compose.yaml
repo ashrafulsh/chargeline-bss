@@ -1,0 +1,321 @@
+name: chargeline-bss
+
+x-confined: &confined
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-service: &service
+  <<: *confined
+  user: "10001:10001"
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  networks: [inside]
+
+x-service-health: &service-health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+  start_period: 10s
+
+services:
+  gateway:
+    <<: *service
+    image: chargeline/gateway:local
+    profiles: [core, full]
+    mem_limit: 384m
+    ports: ["127.0.0.1:21000:21000"]
+    networks: [inside, outside]
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21000/actuator/health/readiness"]
+
+  commerce:
+    <<: *service
+    image: chargeline/commerce:local
+    profiles: [core, full]
+    mem_limit: 576m
+    ports: ["127.0.0.1:21001:21001"]
+    networks: [inside, outside]
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21001/actuator/health/readiness"]
+
+  charging:
+    <<: *service
+    image: chargeline/charging:local
+    profiles: [core, full]
+    mem_limit: 640m
+    ports: ["127.0.0.1:21002:21002"]
+    networks: [inside, outside]
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21002/actuator/health/readiness"]
+
+  mediation:
+    <<: *service
+    image: chargeline/mediation:local
+    profiles: [core, full]
+    mem_limit: 448m
+    ports: ["127.0.0.1:21004:21004"]
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21004/actuator/health/readiness"]
+
+  billing:
+    <<: *service
+    image: chargeline/billing:local
+    profiles: [core, full]
+    mem_limit: 640m
+    ports: ["127.0.0.1:21005:21005"]
+    networks: [inside, outside]
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21005/actuator/health/readiness"]
+
+  insight:
+    <<: *service
+    image: chargeline/insight:local
+    profiles: [full]
+    mem_limit: 448m
+    ports: ["127.0.0.1:21006:21006"]
+    networks: [inside, outside]
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21006/actuator/health/readiness"]
+
+  sandbox:
+    <<: *service
+    image: chargeline/sandbox:local
+    profiles: [core, full]
+    mem_limit: 256m
+    ports: ["127.0.0.1:21007:21007"]
+    networks: [outside]
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21007/actuator/health/readiness"]
+
+  postgres:
+    <<: *confined
+    image: ${POSTGRES_IMAGE}
+    profiles: [core, full]
+    user: "70:70"
+    mem_limit: 768m
+    shm_size: 128m
+    ports: ["127.0.0.1:21010:5432"]
+    networks: [inside]
+    command: [postgres, -c, shared_buffers=192MB, -c, max_connections=200, -c, password_encryption=scram-sha-256]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets:
+      - postgres_superuser
+      - postgres_commerce_owner
+      - postgres_commerce_app
+      - postgres_charging_owner
+      - postgres_charging_app
+      - postgres_mediation_owner
+      - postgres_mediation_app
+      - postgres_billing_owner
+      - postgres_billing_app
+      - postgres_insight_owner
+      - postgres_insight_app
+    tmpfs: ["/tmp:size=64m,mode=1777", "/var/run/postgresql:size=1m,uid=70,gid=70"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d insight"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  kafka:
+    <<: *confined
+    image: ${KAFKA_IMAGE}
+    profiles: [core, full]
+    user: "1000:1000"
+    mem_limit: 768m
+    ports: ["127.0.0.1:21011:21011"]
+    networks: [inside]
+    environment:
+      CLUSTER_ID: Y2hhcmdlbGluZS1ic3MtMQ
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INSIDE://:9092,CONTROLLER://:9093,HOST://:21011
+      KAFKA_ADVERTISED_LISTENERS: INSIDE://kafka:9092,HOST://127.0.0.1:21011
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INSIDE:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INSIDE
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: "12"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /opt/kafka/config:size=1m,uid=1000,gid=1000
+      - /opt/kafka/logs:size=32m,uid=1000,gid=1000
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9092"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    <<: *confined
+    image: ${RABBITMQ_IMAGE}
+    profiles: [core, full]
+    user: "100:101"
+    hostname: rabbitmq
+    mem_limit: 320m
+    ports: ["127.0.0.1:21012:5672", "127.0.0.1:21013:15672"]
+    networks: [inside]
+    tmpfs: ["/tmp:size=16m,mode=1777", "/var/log/rabbitmq:size=16m,uid=100,gid=101"]
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq/chargeline.conf:/etc/rabbitmq/conf.d/20-chargeline.conf:ro
+    secrets:
+      - source: rabbitmq_conf
+        target: /etc/rabbitmq/conf.d/30-login.conf
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  redis:
+    <<: *confined
+    image: ${REDIS_IMAGE}
+    profiles: [core, full]
+    user: "999:1000"
+    mem_limit: 128m
+    ports: ["127.0.0.1:21014:6379"]
+    networks: [inside]
+    command: [redis-server, /run/secrets/redis_conf]
+    secrets: [redis_conf, redis_password]
+    tmpfs: ["/data:size=1m,uid=999,gid=1000"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    <<: *confined
+    image: ${KEYCLOAK_IMAGE}
+    profiles: [core, full]
+    user: "1000:0"
+    mem_limit: 704m
+    ports: ["127.0.0.1:21016:8080"]
+    networks: [inside]
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)" exec /opt/keycloak/bin/kc.sh start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:21016
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=55
+    secrets: [keycloak_admin]
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes:
+      - ./keycloak/HealthProbe.java:/probe/HealthProbe.java:ro
+      - keycloak-data:/opt/keycloak/data
+      - keycloak-build:/opt/keycloak/lib/quarkus
+    healthcheck:
+      test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready"]
+      start_period: 120s
+      start_interval: 5s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  elasticsearch:
+    <<: *confined
+    image: ${ELASTICSEARCH_IMAGE}
+    profiles: [full]
+    user: "1000:0"
+    mem_limit: 1152m
+    ports: ["127.0.0.1:21015:9200"]
+    networks: [inside]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.ml.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - ELASTIC_PASSWORD="$$(cat /run/secrets/elasticsearch_password)" exec /usr/local/bin/docker-entrypoint.sh eswrapper
+    secrets: [elasticsearch_password]
+    tmpfs: ["/tmp:size=64m,mode=1777", "/usr/share/elasticsearch/logs:size=32m,uid=1000,gid=0"]
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+      - elasticsearch-config:/usr/share/elasticsearch/config
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u elastic:$$(cat /run/secrets/elasticsearch_password) http://127.0.0.1:9200/_cluster/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  otel-lgtm:
+    <<: *confined
+    image: ${OTEL_LGTM_IMAGE}
+    profiles: [full]
+    user: "1000:0"
+    mem_limit: 1024m
+    ports: ["127.0.0.1:21017:3000", "127.0.0.1:21018:4317", "127.0.0.1:21019:4318"]
+    networks: [inside]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: $$__file{/run/secrets/grafana_admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    secrets: [grafana_admin]
+    tmpfs: ["/tmp:size=64m,mode=1777", "/data:size=256m,uid=1000,gid=0", "/var/tempo:size=128m,uid=1000,gid=0"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u admin:$$(cat /run/secrets/grafana_admin) http://127.0.0.1:3000/api/user"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+networks:
+  inside:
+  outside:
+
+volumes:
+  postgres-data:
+  kafka-data:
+  rabbitmq-data:
+  keycloak-data:
+  keycloak-build: { name: "chargeline-bss-keycloak-build-${IMAGES_VERSION:?start with scripts/stack.sh}" }
+  elasticsearch-data:
+  elasticsearch-config: { name: "chargeline-bss-elasticsearch-config-${IMAGES_VERSION}" }
+
+secrets:
+  postgres_superuser: { file: ../../.local/secrets/postgres_superuser }
+  postgres_commerce_owner: { file: ../../.local/secrets/postgres_commerce_owner }
+  postgres_commerce_app: { file: ../../.local/secrets/postgres_commerce_app }
+  postgres_charging_owner: { file: ../../.local/secrets/postgres_charging_owner }
+  postgres_charging_app: { file: ../../.local/secrets/postgres_charging_app }
+  postgres_mediation_owner: { file: ../../.local/secrets/postgres_mediation_owner }
+  postgres_mediation_app: { file: ../../.local/secrets/postgres_mediation_app }
+  postgres_billing_owner: { file: ../../.local/secrets/postgres_billing_owner }
+  postgres_billing_app: { file: ../../.local/secrets/postgres_billing_app }
+  postgres_insight_owner: { file: ../../.local/secrets/postgres_insight_owner }
+  postgres_insight_app: { file: ../../.local/secrets/postgres_insight_app }
+  rabbitmq_conf: { file: ../../.local/secrets/rabbitmq_conf }
+  redis_conf: { file: ../../.local/secrets/redis_conf }
+  redis_password: { file: ../../.local/secrets/redis_password }
+  keycloak_admin: { file: ../../.local/secrets/keycloak_admin }
+  elasticsearch_password: { file: ../../.local/secrets/elasticsearch_password }
+  grafana_admin: { file: ../../.local/secrets/grafana_admin }

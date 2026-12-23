@@ -1,0 +1,14 @@
+server:
+  port: 21004
+spring:
+  application:
+    name: mediation
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

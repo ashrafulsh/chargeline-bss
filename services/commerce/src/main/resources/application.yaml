@@ -1,0 +1,14 @@
+server:
+  port: 21001
+spring:
+  application:
+    name: commerce
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
