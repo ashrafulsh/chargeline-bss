@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Chargeline commerce
   version: 0.1.0
-  description: Catalog, customers, orders and subscriptions. For now it holds service notices only.
+  description: The operator, its staff logins and service notices. Catalog, customers, orders and subscriptions follow.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0

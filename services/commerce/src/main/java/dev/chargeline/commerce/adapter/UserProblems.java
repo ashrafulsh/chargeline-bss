@@ -23,6 +23,7 @@ class UserProblems {
       case UNKNOWN -> Problems.of(HttpStatus.NOT_FOUND, "user.unknown", refused.getMessage());
       case NAME_TAKEN -> Problems.of(HttpStatus.CONFLICT, "user.name-taken", refused.getMessage());
       case LAST_ADMIN -> Problems.of(HttpStatus.CONFLICT, "user.last-admin", refused.getMessage());
+      case CALLER_LEFT -> Problems.of(HttpStatus.FORBIDDEN, "access.denied", refused.getMessage());
     };
   }
 

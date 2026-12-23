@@ -70,9 +70,17 @@ public final class KeycloakAdmin {
         .toList();
   }
 
+  public void giveRole(String username, String name) {
+    changeRole(HttpMethod.POST, username, name);
+  }
+
   public void takeRole(String username, String name) {
+    changeRole(HttpMethod.DELETE, username, name);
+  }
+
+  private void changeRole(HttpMethod method, String username, String name) {
     Map<String, Object> role = http.get().uri("/roles/{name}", name).retrieve().body(OBJECT);
-    http.method(HttpMethod.DELETE)
+    http.method(method)
         .uri("/users/{id}/role-mappings/realm", user(username).get("id"))
         .body(List.of(role))
         .retrieve()
@@ -117,17 +125,6 @@ public final class KeycloakAdmin {
         .retrieve()
         .body(LIST)
         .isEmpty();
-  }
-
-  public List<String> credentials(String username) {
-    return http
-        .get()
-        .uri("/users/{id}/credentials", user(username).get("id"))
-        .retrieve()
-        .body(LIST)
-        .stream()
-        .map(credential -> credential.get("type") + " " + credential.get("temporary"))
-        .toList();
   }
 
   public long signedOutTimes(String id) {

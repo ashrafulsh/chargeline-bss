@@ -4,11 +4,14 @@ import static dev.chargeline.platform.test.TestIdentity.LARKFIELD;
 import static dev.chargeline.platform.test.TestIdentity.QUILLON;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.commerce.application.StaffLogins;
 import dev.chargeline.platform.test.KeycloakAdmin;
 import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalServices;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,6 +41,8 @@ class UsersIT {
       new ParameterizedTypeReference<>() {};
 
   @Autowired private RestTestClient client;
+  @Autowired private StaffLogins logins;
+  private final Map<UUID, Administrator> administrators = new HashMap<>();
   private KeycloakAdmin keycloak;
 
   @BeforeEach
@@ -48,6 +53,7 @@ class UsersIT {
   @AfterEach
   void resume() {
     LocalKeycloak.resume();
+    administrators.values().forEach(left -> keycloak.enable(left.username(), false));
   }
 
   @Test
@@ -72,7 +78,8 @@ class UsersIT {
     assertThat(stored.get("lastName")).isEqualTo("O'Hara");
     assertThat(stored.get("attributes"))
         .isEqualTo(Map.of("tenant_id", List.of(LARKFIELD.toString())));
-    assertThat(stored.get("requiredActions")).isEqualTo(List.of("UPDATE_PASSWORD"));
+    assertThat(stored.get("requiredActions"))
+        .isEqualTo(List.of("CONFIGURE_TOTP", "UPDATE_PASSWORD"));
     assertThat(keycloak.roles(name)).contains("agent", "auditor").doesNotContain("tenant-admin");
     assertThat(ask(HttpMethod.GET, USERS + "/" + created.get("id"), LARKFIELD, null, 200))
         .isEqualTo(
@@ -199,7 +206,7 @@ class UsersIT {
 
   @Test
   void lastAdministratorStays() {
-    String first = create(QUILLON, "tenant-admin");
+    String first = administrator(QUILLON).username();
 
     assertThat(problem(HttpMethod.PATCH, id(first), QUILLON, "{\"roles\":[\"agent\"]}", 409))
         .isEqualTo("user.last-admin");
@@ -214,6 +221,7 @@ class UsersIT {
 
     String second = create(QUILLON, "tenant-admin");
     ask(HttpMethod.PATCH, USERS + id(first), QUILLON, "{\"enabled\":false}", 200);
+    administrators.put(QUILLON, new Administrator(second, id(second).substring(1), QUILLON));
     assertThat(problem(HttpMethod.PATCH, id(second), QUILLON, "{\"roles\":[\"agent\"]}", 409))
         .isEqualTo("user.last-admin");
     ask(HttpMethod.PATCH, USERS + id(first), QUILLON, "{\"enabled\":true}", 200);
@@ -243,7 +251,66 @@ class UsersIT {
   }
 
   @Test
+  void administratorWhoWasLockedOrDemotedChangesNothingWithAnOlderToken() {
+    Administrator locked = administrator(LARKFIELD);
+    keycloak.enable(locked.username(), false);
+    keepsOut(locked);
+    assertThat(keycloak.user(locked.username()).get("enabled")).isEqualTo(false);
+
+    administrators.clear();
+    Administrator demoted = administrator(LARKFIELD);
+    keycloak.takeRole(demoted.username(), "tenant-admin");
+    keepsOut(demoted);
+    assertThat(keycloak.roles(demoted.username())).doesNotContain("tenant-admin");
+  }
+
+  private void keepsOut(Administrator caller) {
+    String name = fresh();
+    assertThat(
+            problem(
+                HttpMethod.PATCH,
+                "/" + caller.id(),
+                LARKFIELD,
+                "{\"enabled\":true,\"roles\":[\"tenant-admin\"]}",
+                403))
+        .isEqualTo("access.denied");
+    assertThat(problem(HttpMethod.POST, "", LARKFIELD, body(name, "tenant-admin"), 403))
+        .isEqualTo("access.denied");
+    assertThat(keycloak.knows(name)).isFalse();
+  }
+
+  @Test
+  void roleThatNeedsACodeAsksForItsSetupEvenInTheMiddleOfASignIn() {
+    String name = create(LARKFIELD, "agent");
+    assertThat(keycloak.user(name).get("requiredActions")).isEqualTo(List.of("UPDATE_PASSWORD"));
+
+    ask(HttpMethod.PATCH, USERS + id(name), LARKFIELD, "{\"roles\":[\"auditor\"]}", 200);
+
+    assertThat(keycloak.user(name).get("requiredActions"))
+        .isEqualTo(List.of("CONFIGURE_TOTP", "UPDATE_PASSWORD"));
+  }
+
+  @Test
+  void onlyAnOldLoginWithoutAnyRoleOfTheOwnOperatorCountsAsUnfinished() {
+    Instant later = Instant.now().plusSeconds(60);
+    String unfinished = fresh();
+    keycloak.create(unfinished, Map.of("tenant_id", List.of(LARKFIELD.toString())));
+    String working = create(LARKFIELD, "agent");
+
+    assertThat(logins.removeUnfinished(LARKFIELD, working, later)).isFalse();
+    assertThat(logins.removeUnfinished(QUILLON, unfinished, later)).isFalse();
+    assertThat(logins.removeUnfinished(LARKFIELD, fresh(), later)).isFalse();
+    assertThat(problem(HttpMethod.POST, "", LARKFIELD, body(unfinished, "agent"), 409))
+        .isEqualTo("user.name-taken");
+    assertThat(logins.removeUnfinished(LARKFIELD, unfinished, later)).isTrue();
+
+    assertThat(keycloak.knows(working)).isTrue();
+    assertThat(keycloak.knows(unfinished)).isFalse();
+  }
+
+  @Test
   void silentLoginServiceIsNamed() {
+    administrator(LARKFIELD);
     LocalKeycloak.pause();
 
     assertThat(problem(HttpMethod.GET, "", LARKFIELD, null, 503)).isEqualTo("login.unavailable");
@@ -280,6 +347,10 @@ class UsersIT {
     String name = fresh();
     ask(HttpMethod.POST, USERS, tenant, body(name, role), 201);
     return name;
+  }
+
+  private Administrator administrator(UUID tenant) {
+    return administrators.computeIfAbsent(tenant, own -> Administrator.of(own, keycloak));
   }
 
   private String id(String username) {
@@ -330,9 +401,7 @@ class UsersIT {
         client
             .method(method)
             .uri(path)
-            .headers(
-                headers ->
-                    headers.setBearerAuth(LocalServices.identity().staff(tenant, "tenant-admin")));
+            .headers(headers -> headers.setBearerAuth(administrator(tenant).token()));
     return body == null
         ? request.exchange()
         : request.contentType(MediaType.APPLICATION_JSON).body(body).exchange();

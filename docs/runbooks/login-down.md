@@ -30,7 +30,7 @@ The gateway logs `Keycloak does not answer`, `the session store does not answer`
 
 **The client secret differs.** The file `.local/secrets/keycloak_gateway_client` is read by both sides at their start. Keycloak takes it over only when it creates the realm. If the file was made again, set the same value in the client `chargeline-gateway` in the Keycloak console, then restart the gateway.
 
-**Only the staff list fails.** The same is true for `.local/secrets/keycloak_users_client` and the client `chargeline-users`. A 401 in the log of commerce means the secret differs, or the client lost the scope `kc-admin-api`; a 403 means its service account lost the roles `manage-users` and `view-realm`.
+**Only the staff list fails.** The same is true for `.local/secrets/keycloak_users_client` and the client `chargeline-users`. A 401 in the log of commerce means the secret differs, or the client lost the scope `kc-admin-api`; a 403 means its service account lost the roles `manage-users` and `view-realm`. A realm that is older than the staff list has no client `chargeline-users` at all, because Keycloak reads `realm.json` only when it creates the realm: create the client in the console as `realm.json` describes it. In a demo stack without own data it is quicker to remove the volume `chargeline-bss_keycloak-data` and start again.
 
 **Everybody has to sign in again after an update of the gateway.** This is expected. A session that the older version stored may not be readable for the new one; the gateway then ends it.
 

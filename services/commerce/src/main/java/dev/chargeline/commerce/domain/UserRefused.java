@@ -6,7 +6,8 @@ public final class UserRefused extends RuntimeException {
     INVALID,
     UNKNOWN,
     NAME_TAKEN,
-    LAST_ADMIN
+    LAST_ADMIN,
+    CALLER_LEFT
   }
 
   private final Reason reason;

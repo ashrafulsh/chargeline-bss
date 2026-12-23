@@ -70,6 +70,7 @@ What a role may do is written once, in `contracts/permissions.yaml`. `scripts/pe
 - A method that answers a signed-in person names its permission with `@RequiresPermission`, or says with `@SignedInIsEnough` that every person may call it. The build fails when neither is there, and such a method never runs.
 - The check comes after the tenant check and before the body of the request is read.
 - The refusal names the missing permission in the member `permission`.
+- `/auth/me` tells the pages the operator, the roles and the permissions of the person. The menu and the page "You may not open this page" are made from it. That is help for the eye only: the service decides at every call.
 - Some roles hold a permission for a part of the rows only: `own` (a customer) and `sold` (a partner). Such a role is refused by the general check. An endpoint must ask for the part by name before it opens.
 - For every guarded endpoint a test calls without a login and with each role that lacks the permission.
 
@@ -83,7 +84,12 @@ A `tenant-admin` keeps the logins of the own operator under `/api/commerce/v1/us
 - A login of another operator, of a customer or of nobody answers 404, the same as an unknown id.
 - Only the nine staff roles can be given. `platform-admin`, `customer` and `partner-api` cannot.
 - The last open `tenant-admin` can neither lose the role nor be locked. When two of them leave at the same moment, both changes are taken back.
-- The first password is shown once and must be changed at the first sign-in. A role that needs a one-time code asks for its setup then as well.
+- The first password is shown once and must be changed at the first sign-in.
+- Whoever gets a role that needs a one-time code and has none must set it up before the next sign-in ends. This also holds for a sign-in that is half finished when the role is given. The Keycloak console does not do this by itself: give the login the required action "Configure OTP" together with the role.
+- A write asks Keycloak whether the caller still manages users, because an access token lives up to 5 minutes longer than the right. A locked administrator cannot open the own login again with an older token.
+- A change writes only what it names. Saving roles does not unlock a login that somebody locks at the same time. Of two administrators who save roles of the same login, the later one wins.
+- When Keycloak stops in the middle of a creation, a login without any role can stay behind. Nobody can use it, and creating the same username again after a minute replaces it.
+- A lost first password cannot be shown again. Lock that login and create another one.
 - Every change ends all sessions of the person, so new roles count from the next sign-in.
 - A username is unique over all operators, because they share one realm. "Taken" can therefore mean another operator.
 
@@ -106,8 +112,9 @@ The counters live in Redis under `cl:rl:`. The address is the one of the connect
 | Status | Type | Meaning |
 |---|---|---|
 | 401 | `login.required` | nobody is signed in, or the session has ended |
-| 403 | `request.foreign` | a write without the proof header |
-| 403 | `access.denied` | signed in, but not allowed |
+| 403 | `request.foreign` | a write without the proof header, or a sign-in started from a picture or frame of another page |
+| 403 | `access.denied` | signed in, but not allowed, or not allowed any more |
+| 400 | `user.invalid` | a value of a staff login is not possible |
 | 404 | `user.unknown` | the own operator has no such staff login |
 | 409 | `user.name-taken`, `user.last-admin` | the username exists, or nobody would be left who can manage users |
 | 403 | `tenant.not-active` | the operator of the person is closed |
@@ -115,4 +122,4 @@ The counters live in Redis under `cl:rl:`. The address is the one of the connect
 | 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, a service has no signing keys yet, or the staff list was asked for |
 | 503 | `sessions.unavailable` | the session store does not answer |
 
-Every refusal is a problem document whose `type` starts with `urn:chargeline:problem:`.
+Every refusal in these tables is a problem document whose `type` starts with `urn:chargeline:problem:`. A request that no rule of Chargeline refused, such as an unknown path or broken JSON, answers with a plain problem document that has the status only.

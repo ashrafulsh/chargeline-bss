@@ -37,6 +37,10 @@ public abstract class OpenApiContract {
     }
   }
 
+  protected String token() {
+    return LocalServices.identity().staff(TestIdentity.LARKFIELD, "tenant-admin");
+  }
+
   private GenericContainer<?> schemathesis(ToStringConsumer output) {
     return new GenericContainer<>(PinnedImages.named("SCHEMATHESIS", "schemathesis/schemathesis"))
         .withCopyFileToContainer(
@@ -48,8 +52,7 @@ public abstract class OpenApiContract {
             "run",
             CONTRACT,
             "--url=http://" + HOST + ":" + port,
-            "--header=Authorization: Bearer "
-                + LocalServices.identity().staff(TestIdentity.LARKFIELD, "tenant-admin"),
+            "--header=Authorization: Bearer " + token(),
             "--checks=all",
             "--max-examples=100",
             "--seed=1",

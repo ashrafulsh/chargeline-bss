@@ -51,6 +51,7 @@
           <excludes>
             <exclude>dev/chargeline/platform/test/ChildJvm*</exclude>
             <exclude>dev/chargeline/platform/test/ContainerJvm*</exclude>
+            <exclude>dev/chargeline/platform/test/EndpointRefusals*</exclude>
             <exclude>dev/chargeline/platform/test/HealthContract*</exclude>
             <exclude>dev/chargeline/platform/test/LayerRules*</exclude>
             <exclude>dev/chargeline/platform/test/KeycloakAdmin*</exclude>

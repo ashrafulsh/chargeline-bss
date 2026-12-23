@@ -8,6 +8,7 @@ import dev.chargeline.commerce.domain.UserRefused.Reason;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
@@ -45,6 +47,9 @@ class KeycloakLogins implements StaffLogins {
       String firstName,
       String lastName,
       boolean enabled,
+      long createdTimestamp,
+      boolean totp,
+      List<String> requiredActions,
       Map<String, List<String>> attributes) {
 
     boolean isStaffOf(UUID tenant) {
@@ -75,6 +80,8 @@ class KeycloakLogins implements StaffLogins {
       new ParameterizedTypeReference<>() {};
   private static final ParameterizedTypeReference<Map<String, Object>> EVERYTHING =
       new ParameterizedTypeReference<>() {};
+  private static final String NEEDS_A_CODE = "mfa-required";
+  private static final String SET_UP_THE_CODE = "CONFIGURE_TOTP";
   private static final String ONE = "/users/{id}";
   private static final String GIVEN = "/users/{id}/role-mappings/realm";
 
@@ -176,10 +183,32 @@ class KeycloakLogins implements StaffLogins {
   }
 
   @Override
-  public void apply(UUID id, StaffMember member) {
-    giveExactly(id, member.roles());
-    open(id, member.enabled());
+  public void apply(UUID id, Boolean enabled, Set<String> roles) {
+    if (roles != null) {
+      giveExactly(id, roles);
+      askForTheCodeWhereARoleNeedsIt(id);
+    }
+    if (enabled != null) {
+      write(id, Map.of("enabled", enabled));
+    }
     keycloak.post().uri("/users/{id}/logout", id).retrieve().toBodilessEntity();
+  }
+
+  @Override
+  public boolean removeUnfinished(UUID tenant, String username, Instant createdBefore) {
+    Optional<Account> unfinished =
+        keycloak
+            .get()
+            .uri("/users?exact=true&username={username}", username)
+            .retrieve()
+            .body(ACCOUNTS)
+            .stream()
+            .filter(account -> account.isStaffOf(tenant))
+            .filter(account -> account.createdTimestamp() < createdBefore.toEpochMilli())
+            .filter(account -> staffRoles(account.id()).isEmpty())
+            .findFirst();
+    unfinished.ifPresent(account -> delete(account.id()));
+    return unfinished.isPresent();
   }
 
   @Override
@@ -187,10 +216,25 @@ class KeycloakLogins implements StaffLogins {
     keycloak.delete().uri(ONE, id).retrieve().toBodilessEntity();
   }
 
-  private void open(UUID id, boolean enabled) {
-    Map<String, Object> account = keycloak.get().uri(ONE, id).retrieve().body(EVERYTHING);
-    if (!Boolean.valueOf(enabled).equals(account.put("enabled", enabled))) {
-      keycloak.put().uri(ONE, id).body(account).retrieve().toBodilessEntity();
+  private void write(UUID id, Map<String, Object> fields) {
+    keycloak.put().uri(ONE, id).body(fields).retrieve().toBodilessEntity();
+  }
+
+  private void askForTheCodeWhereARoleNeedsIt(UUID id) {
+    boolean needed =
+        keycloak.get().uri(GIVEN + "/composite", id).retrieve().body(ROLES).stream()
+            .anyMatch(role -> NEEDS_A_CODE.equals(role.name()));
+    if (!needed) {
+      return;
+    }
+    Account account = keycloak.get().uri(ONE, id).retrieve().body(Account.class);
+    if (!account.totp() && !account.requiredActions().contains(SET_UP_THE_CODE)) {
+      write(
+          id,
+          Map.of(
+              "requiredActions",
+              Stream.concat(account.requiredActions().stream(), Stream.of(SET_UP_THE_CODE))
+                  .toList()));
     }
   }
 

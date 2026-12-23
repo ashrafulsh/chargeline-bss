@@ -23,6 +23,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -56,6 +57,7 @@ class UserController implements UsersApi {
   public ResponseEntity<CreatedUser> createUser(NewUser user) {
     StaffList.Hired hired =
         staff.hire(
+            caller(),
             StaffMember.hire(
                 user.getUsername(),
                 user.getFirstName(),
@@ -69,7 +71,11 @@ class UserController implements UsersApi {
   @RequiresPermission(Permission.USER_MANAGE)
   public ResponseEntity<UserWithRoles> changeUser(UUID id, UserChange change) {
     return ResponseEntity.ok(
-        withRoles(staff.change(id, change.getEnabled(), names(change.getRoles()))));
+        withRoles(staff.change(caller(), id, change.getEnabled(), names(change.getRoles()))));
+  }
+
+  private static UUID caller() {
+    return UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
   }
 
   private static Set<String> names(List<StaffRole> roles) {

@@ -17,10 +17,15 @@ import dev.chargeline.commerce.domain.StaffMember;
 import dev.chargeline.commerce.domain.UserRefused;
 import dev.chargeline.commerce.domain.UserRefused.Reason;
 import dev.chargeline.platform.core.TenantContext;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -30,20 +35,28 @@ class StaffListTest {
 
   private static final UUID TENANT = UUID.fromString("0197a000-0000-7000-8000-00000000000a");
   private static final UUID ID = UUID.fromString("0197a000-0000-7000-8000-0000000000aa");
+  private static final UUID CALLER = UUID.fromString("0197a000-0000-7000-8000-0000000000ca");
+  private static final Instant NOW = Instant.parse("2026-12-23T10:00:00Z");
   private static final StaffMember ADMIN =
       new StaffMember(
           new StaffMember.Login(ID, "ada", "Ada", "Larkin"), true, Set.of("tenant-admin"));
 
   private final StaffLogins logins = mock();
-  private final StaffList staff = new StaffList(logins);
+  private final StaffList staff = new StaffList(logins, Clock.fixed(NOW, ZoneOffset.UTC));
+
+  @BeforeEach
+  void callerManagesUsers() {
+    when(logins.find(TENANT, CALLER)).thenReturn(Optional.of(ADMIN));
+  }
 
   @Test
   void loginThatGotNoRolesIsTakenBack() {
     IllegalStateException outage = new IllegalStateException("away");
     when(logins.create(eq(TENANT), eq(ADMIN), anyString())).thenReturn(ID);
-    doThrow(outage).when(logins).apply(ID, ADMIN);
+    doThrow(outage).when(logins).apply(ID, null, ADMIN.roles());
 
-    assertThatThrownBy(() -> TenantContext.call(TENANT, () -> staff.hire(ADMIN))).isSameAs(outage);
+    assertThatThrownBy(() -> TenantContext.call(TENANT, () -> staff.hire(CALLER, ADMIN)))
+        .isSameAs(outage);
 
     verify(logins).delete(ID);
   }
@@ -53,10 +66,10 @@ class StaffListTest {
     IllegalStateException outage = new IllegalStateException("away");
     IllegalStateException stillAway = new IllegalStateException("still away");
     when(logins.create(eq(TENANT), eq(ADMIN), anyString())).thenReturn(ID);
-    doThrow(outage).when(logins).apply(ID, ADMIN);
+    doThrow(outage).when(logins).apply(ID, null, ADMIN.roles());
     doThrow(stillAway).when(logins).delete(ID);
 
-    assertThatThrownBy(() -> TenantContext.call(TENANT, () -> staff.hire(ADMIN)))
+    assertThatThrownBy(() -> TenantContext.call(TENANT, () -> staff.hire(CALLER, ADMIN)))
         .isSameAs(outage)
         .hasSuppressedException(stillAway);
   }
@@ -65,8 +78,8 @@ class StaffListTest {
   void everyPasswordIsNew() {
     when(logins.create(eq(TENANT), eq(ADMIN), anyString())).thenReturn(ID);
 
-    StaffList.Hired one = TenantContext.call(TENANT, () -> staff.hire(ADMIN));
-    StaffList.Hired two = TenantContext.call(TENANT, () -> staff.hire(ADMIN));
+    StaffList.Hired one = TenantContext.call(TENANT, () -> staff.hire(CALLER, ADMIN));
+    StaffList.Hired two = TenantContext.call(TENANT, () -> staff.hire(CALLER, ADMIN));
 
     assertThat(one.password()).hasSize(20).isNotEqualTo(two.password());
     verify(logins).create(TENANT, ADMIN, one.password());
@@ -77,14 +90,82 @@ class StaffListTest {
     when(logins.find(TENANT, ID)).thenReturn(Optional.of(ADMIN));
     when(logins.hasOpenAdministrator(TENANT, ID)).thenReturn(true, false);
 
-    assertThatThrownBy(() -> TenantContext.call(TENANT, () -> staff.change(ID, false, null)))
+    assertThatThrownBy(
+            () -> TenantContext.call(TENANT, () -> staff.change(CALLER, ID, false, null)))
         .isInstanceOfSatisfying(
             UserRefused.class,
             refusal -> assertThat(refusal.reason()).isEqualTo(Reason.LAST_ADMIN));
 
     InOrder order = inOrder(logins);
-    order.verify(logins).apply(ID, ADMIN.changed(false, null));
-    order.verify(logins).apply(ID, ADMIN);
+    order.verify(logins).apply(ID, false, null);
+    order.verify(logins).apply(ID, true, null);
+  }
+
+  @Test
+  void rolesGoBackAloneWhenTheLastAdministratorWouldLoseThem() {
+    when(logins.find(TENANT, ID)).thenReturn(Optional.of(ADMIN));
+    when(logins.hasOpenAdministrator(TENANT, ID)).thenReturn(true, false);
+
+    assertThatThrownBy(
+            () -> TenantContext.call(TENANT, () -> staff.change(CALLER, ID, null, Set.of("agent"))))
+        .isInstanceOf(UserRefused.class);
+
+    InOrder order = inOrder(logins);
+    order.verify(logins).apply(ID, null, Set.of("agent"));
+    order.verify(logins).apply(ID, null, ADMIN.roles());
+  }
+
+  @Test
+  void onlyWhatWasNamedIsWritten() {
+    StaffMember agent = ADMIN.changed(null, Set.of("agent"));
+    when(logins.find(TENANT, ID)).thenReturn(Optional.of(agent));
+
+    TenantContext.call(TENANT, () -> staff.change(CALLER, ID, null, Set.of("auditor")));
+    TenantContext.call(TENANT, () -> staff.change(CALLER, ID, false, null));
+
+    verify(logins).apply(ID, null, Set.of("auditor"));
+    verify(logins).apply(ID, false, null);
+  }
+
+  @Test
+  void callerWhoLostTheRoleChangesNothing() {
+    List<Optional<StaffMember>> lost =
+        List.of(
+            Optional.empty(),
+            Optional.of(ADMIN.changed(false, null)),
+            Optional.of(ADMIN.changed(null, Set.of("agent"))));
+    for (Optional<StaffMember> caller : lost) {
+      when(logins.find(TENANT, CALLER)).thenReturn(caller);
+
+      assertRefusal(() -> staff.hire(CALLER, ADMIN), Reason.CALLER_LEFT);
+      assertRefusal(() -> staff.change(CALLER, ID, true, null), Reason.CALLER_LEFT);
+    }
+    verify(logins, never()).create(any(), any(), any());
+    verify(logins, never()).apply(any(), any(), any());
+  }
+
+  @Test
+  void loginThatWasNeverFinishedGivesItsNameBack() {
+    when(logins.create(eq(TENANT), eq(ADMIN), anyString()))
+        .thenThrow(new UserRefused(Reason.NAME_TAKEN, "taken"))
+        .thenReturn(ID);
+    when(logins.removeUnfinished(TENANT, "ada", NOW.minusSeconds(60))).thenReturn(true);
+
+    assertThat(TenantContext.call(TENANT, () -> staff.hire(CALLER, ADMIN)).id()).isEqualTo(ID);
+  }
+
+  @Test
+  void takenNameStaysTaken() {
+    when(logins.create(eq(TENANT), eq(ADMIN), anyString()))
+        .thenThrow(new UserRefused(Reason.NAME_TAKEN, "taken"));
+
+    assertRefusal(() -> staff.hire(CALLER, ADMIN), Reason.NAME_TAKEN);
+  }
+
+  private static void assertRefusal(Callable<?> call, Reason reason) {
+    assertThatThrownBy(() -> TenantContext.call(TENANT, call::call))
+        .isInstanceOfSatisfying(
+            UserRefused.class, refusal -> assertThat(refusal.reason()).isEqualTo(reason));
   }
 
   @Test
@@ -92,7 +173,8 @@ class StaffListTest {
     when(logins.find(TENANT, ID)).thenReturn(Optional.of(ADMIN));
 
     StaffMember changed =
-        TenantContext.call(TENANT, () -> staff.change(ID, null, Set.of("tenant-admin", "auditor")));
+        TenantContext.call(
+            TENANT, () -> staff.change(CALLER, ID, null, Set.of("tenant-admin", "auditor")));
 
     assertThat(changed.roles()).containsExactlyInAnyOrder("tenant-admin", "auditor");
     verify(logins, never()).hasOpenAdministrator(any(), any());
