@@ -6,6 +6,7 @@ import dev.chargeline.platform.test.KeycloakAdmin;
 import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalPostgres;
 import dev.chargeline.platform.test.PinnedImages;
+import dev.chargeline.platform.test.ScriptRun;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
