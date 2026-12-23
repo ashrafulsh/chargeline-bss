@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "vite.config.ts", "orval.config.ts"]
+  "include": ["src", "guards", "vite.config.ts", "orval.config.ts"]
 }

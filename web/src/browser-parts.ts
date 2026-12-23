@@ -9,3 +9,14 @@ globalThis.ResizeObserver = class {
     return undefined
   }
 }
+
+globalThis.matchMedia = (media) => ({
+  media,
+  matches: false,
+  onchange: null,
+  addListener: () => undefined,
+  removeListener: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  dispatchEvent: () => false,
+})

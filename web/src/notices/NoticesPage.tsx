@@ -1,101 +1,92 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Empty, Flex, Form, Input, Skeleton, Table, Tag, Typography } from 'antd'
-import { getListNoticesQueryKey, useListNotices, usePostNotice, type NewNotice, type Notice } from '../generated/commerce'
+import { getListNoticesQueryKey, postNotice, useListNotices, type NewNotice, type Notice } from '../generated/commerce'
+import { DataTable, FormField, FormPage, IdText, Input, PageHeader, StatusTag, When, type Column, type StateMap } from '../ui'
 
 const MAX_CHARACTERS = 280
 const WHILE_PENDING = 1000
 
-function checkBody(body = '') {
+const STATES: StateMap = {
+  delivered: { word: 'delivered', tone: 'good' },
+  pending: { word: 'pending', tone: 'waiting' },
+}
+
+const COLUMNS: Column<Notice>[] = [
+  { name: 'body', title: 'Notice', type: 'text', value: (notice) => notice.body },
+  { name: 'createdAt', title: 'Posted', type: 'time', value: (notice) => notice.createdAt },
+  { name: 'state', title: 'State', type: 'state', value: stateOf, states: STATES },
+]
+
+function stateOf(notice: Notice) {
+  return notice.delivered ? 'delivered' : 'pending'
+}
+
+function checkBody(value: unknown) {
+  const body = typeof value === 'string' ? value : ''
   const characters = Array.from(body).length
-  if (!body.trim()) return Promise.reject(new Error('Write the notice first.'))
-  if (characters > MAX_CHARACTERS) {
-    return Promise.reject(new Error(`Use at most ${String(MAX_CHARACTERS)} characters, this has ${String(characters)}.`))
-  }
-  return Promise.resolve()
+  if (!body.trim()) return 'Write the notice first.'
+  if (characters > MAX_CHARACTERS) return `Use at most ${String(MAX_CHARACTERS)} characters, this has ${String(characters)}.`
+  return undefined
 }
 
 function NoticeForm() {
-  const [form] = Form.useForm<NewNotice>()
   const client = useQueryClient()
-  const { mutate, isPending, error } = usePostNotice<Error>({
-    mutation: {
-      onSuccess: () => {
-        form.resetFields()
-        return client.invalidateQueries({ queryKey: getListNoticesQueryKey() })
-      },
-    },
-  })
+  async function post(notice: NewNotice) {
+    await postNotice(notice)
+    await client.invalidateQueries({ queryKey: getListNoticesQueryKey() })
+  }
   return (
-    <Form
-      form={form}
-      layout="vertical"
-      requiredMark={false}
-      onFinish={(data) => {
-        mutate({ data })
-      }}
+    <FormPage<NewNotice>
+      submit="Post notice"
+      saved="Notice posted."
+      failureTitle="The notice is not confirmed. Check the list before you post it again."
+      clearAfterSave
+      onSave={post}
     >
-      {error ? <Alert type="error" showIcon title="The notice is not confirmed. Check the list before you post it again." description={error.message} /> : null}
-      <Form.Item name="body" label="Notice" rules={[{ validator: (_rule, body?: string) => checkBody(body) }]}>
-        <Input.TextArea rows={3} count={{ show: true, max: MAX_CHARACTERS, strategy: (text) => Array.from(text).length }} />
-      </Form.Item>
-      <Button type="primary" htmlType="submit" loading={isPending}>
-        Post notice
-      </Button>
-    </Form>
+      <FormField name="body" label="Notice" check={checkBody}>
+        <Input.TextArea rows={2} count={{ show: true, max: MAX_CHARACTERS, strategy: (text) => Array.from(text).length }} />
+      </FormField>
+    </FormPage>
   )
 }
 
-function NoticeList() {
-  const { data, error, isPending, refetch } = useListNotices<Notice[], Error>({
-    query: {
-      refetchInterval: ({ state }) => (state.data?.some((notice) => !notice.delivered) ? WHILE_PENDING : false),
-    },
-  })
-  if (isPending) {
-    return (
-      <div role="status" aria-label="Loading notices">
-        <Skeleton active />
-      </div>
-    )
-  }
-  if (error) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        title="The notices could not be loaded"
-        description={error.message}
-        action={<Button onClick={() => void refetch()}>Try again</Button>}
-      />
-    )
-  }
-  if (data.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No notices yet" />
+function NoticeDetail({ notice }: { notice: Notice }) {
   return (
-    <Table
-      rowKey="id"
-      size="small"
-      pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
-      dataSource={data}
-      columns={[
-        { title: 'Notice', dataIndex: 'body', render: (body: string) => <span style={{ overflowWrap: 'anywhere' }}>{body}</span> },
-        { title: 'Posted', dataIndex: 'createdAt', width: 200, render: (at: string) => new Date(at).toLocaleString() },
-        {
-          title: 'State',
-          dataIndex: 'delivered',
-          width: 120,
-          render: (delivered: boolean) => <Tag>{delivered ? 'delivered' : 'pending'}</Tag>,
-        },
-      ]}
-    />
+    <>
+      <p className="cl-long-text" dir="auto">
+        {notice.body}
+      </p>
+      <p>
+        <StatusTag state={stateOf(notice)} states={STATES} />
+      </p>
+      <p>
+        Posted <When at={notice.createdAt} />
+      </p>
+      <p>
+        Number <IdText id={notice.id} />
+      </p>
+    </>
   )
 }
 
 export function NoticesPage() {
+  const answer = useListNotices<Notice[], Error>({
+    query: {
+      refetchInterval: ({ state }) => (state.data?.some((notice) => !notice.delivered) ? WHILE_PENDING : false),
+    },
+  })
   return (
-    <Flex vertical gap="large">
-      <Typography.Title level={1}>Service notices</Typography.Title>
+    <>
+      <PageHeader title="Service notices" />
       <NoticeForm />
-      <NoticeList />
-    </Flex>
+      <DataTable
+        name="notices"
+        label="Notices"
+        answer={answer}
+        columns={COLUMNS}
+        rowId={(notice) => notice.id}
+        empty={{ title: 'No notices yet', next: <p>Write the first one above. It goes out as soon as it is posted.</p> }}
+        detail={{ title: () => 'Notice', body: (notice) => <NoticeDetail notice={notice} /> }}
+      />
+    </>
   )
 }
