@@ -62,6 +62,18 @@ The access token names the roles of the person and nothing else that Keycloak kn
 
 `tenant_id` and `customer_id` are attributes that only an administrator can change. When a person tries it through the account page the value stays as it was, and a test proves it.
 
+## Permissions
+
+What a role may do is written once, in `contracts/permissions.yaml`. `scripts/permissions.py` makes the Java list and the list of the web pages from it; a check fails when they differ.
+
+- A method that answers a signed-in person names its permission with `@RequiresPermission`, or says with `@SignedInIsEnough` that every person may call it. The build fails when neither is there, and such a method never runs.
+- The check comes after the tenant check and before the body of the request is read.
+- The refusal names the missing permission in the member `permission`.
+- Some roles hold a permission for a part of the rows only: `own` (a customer) and `sold` (a partner). Such a role is refused by the general check. An endpoint must ask for the part by name before it opens.
+- For every guarded endpoint a test calls without a login and with each role that lacks the permission.
+
+`cl_authz_denied_total` counts the refusals per permission.
+
 ## Refusals
 
 | Status | Type | Meaning |

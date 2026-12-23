@@ -1,20 +1,19 @@
 package dev.chargeline.platform.web;
 
+import dev.chargeline.platform.core.RequiresPermission;
+import dev.chargeline.platform.core.SignedInIsEnough;
 import dev.chargeline.platform.core.SignedLinks;
 import dev.chargeline.platform.core.TenantContext;
 import dev.chargeline.platform.core.TenantSource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
@@ -29,12 +28,17 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   private final TenantDirectory tenants;
   private final ObjectProvider<SignedLinks> links;
   private final Clock clock;
+  private final Permissions permissions;
 
   TenantScopedHandlerAdapter(
-      TenantDirectory tenants, ObjectProvider<SignedLinks> links, Clock clock) {
+      TenantDirectory tenants,
+      ObjectProvider<SignedLinks> links,
+      Clock clock,
+      Permissions permissions) {
     this.tenants = tenants;
     this.links = links;
     this.clock = clock;
+    this.permissions = permissions;
   }
 
   @Override
@@ -49,14 +53,27 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
       case NONE -> super.handleInternal(request, response, handler);
       case PLATFORM -> {
         requirePlatformAdmin();
+        requirePermission(handler);
         yield super.handleInternal(request, response, handler);
       }
       default -> {
         UUID tenant = tenantOf(source, request);
+        if (source.value() == TenantSource.Kind.TOKEN) {
+          requirePermission(handler);
+        }
         yield TenantContext.<ModelAndView, Exception>call(
             tenant, () -> super.handleInternal(request, response, handler));
       }
     };
+  }
+
+  private void requirePermission(HandlerMethod handler) {
+    RequiresPermission required = handler.getMethodAnnotation(RequiresPermission.class);
+    if (required != null) {
+      permissions.require(required.value());
+    } else if (!handler.hasMethodAnnotation(SignedInIsEnough.class)) {
+      throw new IllegalStateException(handler + " does not say who may call it");
+    }
   }
 
   private static TenantSource sourceOf(HandlerMethod handler) {
@@ -84,7 +101,7 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   }
 
   private UUID ofToken() {
-    String tenant = token().getClaimAsString("tenant_id");
+    String tenant = Permissions.token().getClaimAsString("tenant_id");
     if (tenant == null) {
       throw forbidden("tenant.missing", "This login does not belong to an operator.");
     }
@@ -92,8 +109,10 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   }
 
   private UUID ofServicePath(String role, HttpServletRequest request) {
-    Jwt token = token();
-    if (role.isEmpty() || token.hasClaim("tenant_id") || !roles(token).contains(role)) {
+    Jwt token = Permissions.token();
+    if (role.isEmpty()
+        || token.hasClaim("tenant_id")
+        || !Permissions.rolesOf(token).contains(role)) {
       throw forbidden("service.not-allowed", "This call is not open to the caller.");
     }
     return active(pathPart(request, "tenantId"));
@@ -115,8 +134,8 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   }
 
   private void requirePlatformAdmin() {
-    Jwt token = token();
-    if (token.hasClaim("tenant_id") || !roles(token).contains(PLATFORM_ROLE)) {
+    Jwt token = Permissions.token();
+    if (token.hasClaim("tenant_id") || !Permissions.rolesOf(token).contains(PLATFORM_ROLE)) {
       throw forbidden("platform.not-allowed", "This call is open to platform administrators only.");
     }
   }
@@ -138,19 +157,6 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
 
   private static ErrorResponseException notActive() {
     return forbidden("tenant.not-active", "This operator is not active.");
-  }
-
-  private static Jwt token() {
-    if (SecurityContextHolder.getContext().getAuthentication()
-        instanceof JwtAuthenticationToken signedIn) {
-      return signedIn.getToken();
-    }
-    throw Problems.refusal(HttpStatus.UNAUTHORIZED, "login.required", "Sign in first.");
-  }
-
-  private static List<String> roles(Jwt token) {
-    List<String> roles = token.getClaimAsStringList("roles");
-    return roles == null ? List.of() : roles;
   }
 
   private static String pathPart(HttpServletRequest request, String name) {

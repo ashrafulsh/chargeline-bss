@@ -16,6 +16,8 @@ import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
+import dev.chargeline.platform.core.RequiresPermission;
+import dev.chargeline.platform.core.SignedInIsEnough;
 import dev.chargeline.platform.core.TenantSource;
 import java.util.List;
 import java.util.Set;
@@ -50,20 +52,33 @@ public final class ArchitectureRules {
           "org.springframework.amqp.rabbit.annotation.RabbitListeners",
           "org.springframework.scheduling.annotation.Scheduled",
           "org.springframework.scheduling.annotation.Schedules");
-  private static final DescribedPredicate<JavaMethod> ARE_ENTRIES =
+  private static final DescribedPredicate<JavaMethod> ARE_ENDPOINTS =
       DescribedPredicate.describe(
-          "are handlers of requests, messages or schedules",
+          "are handlers of requests",
           method ->
-              LISTENS.stream().anyMatch(method::isMetaAnnotatedWith)
-                  || LISTENS.stream().anyMatch(method::isAnnotatedWith)
-                  || (method
-                          .getOwner()
-                          .isMetaAnnotatedWith("org.springframework.stereotype.Controller")
+              (method.getOwner().isMetaAnnotatedWith("org.springframework.stereotype.Controller")
                       && method.getModifiers().contains(JavaModifier.PUBLIC)
                       && !method.getModifiers().contains(JavaModifier.SYNTHETIC))
                   || method.isMetaAnnotatedWith(
                           "org.springframework.web.bind.annotation.RequestMapping")
                       && !method.getOwner().isInterface());
+  private static final DescribedPredicate<JavaMethod> ARE_ENTRIES =
+      DescribedPredicate.describe(
+              "are handlers of messages or schedules",
+              (JavaMethod method) ->
+                  LISTENS.stream().anyMatch(method::isMetaAnnotatedWith)
+                      || LISTENS.stream().anyMatch(method::isAnnotatedWith))
+          .or(ARE_ENDPOINTS);
+  private static final DescribedPredicate<JavaMethod> ANSWER_A_PERSON =
+      DescribedPredicate.describe(
+          "answer a signed-in person",
+          method ->
+              method
+                  .tryGetAnnotationOfType(TenantSource.class)
+                  .or(() -> method.getOwner().tryGetAnnotationOfType(TenantSource.class))
+                  .map(TenantSource::value)
+                  .filter(Set.of(TenantSource.Kind.TOKEN, TenantSource.Kind.PLATFORM)::contains)
+                  .isPresent());
 
   private ArchitectureRules() {}
 
@@ -94,6 +109,17 @@ public final class ArchitectureRules {
         .orShould()
         .beDeclaredInClassesThat()
         .areAnnotatedWith(TenantSource.class)
+        .allowEmptyShould(true);
+  }
+
+  public static ArchRule everyEndpointIsGuarded() {
+    return methods()
+        .that(ARE_ENDPOINTS)
+        .and(ANSWER_A_PERSON)
+        .should()
+        .beAnnotatedWith(RequiresPermission.class)
+        .orShould()
+        .beAnnotatedWith(SignedInIsEnough.class)
         .allowEmptyShould(true);
   }
 

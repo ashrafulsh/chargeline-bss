@@ -113,3 +113,4 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
+        permission: { type: string, description: The permission the caller lacks, example: dashboard.use }
