@@ -17,8 +17,12 @@ import dev.chargeline.platform.core.Permission;
 import dev.chargeline.platform.core.RequiresPermission;
 import dev.chargeline.platform.core.TenantSource;
 import dev.chargeline.platform.core.TenantSource.Kind;
+import dev.chargeline.platform.web.Cursors;
+import dev.chargeline.platform.web.EntityTags;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -30,26 +34,33 @@ import org.springframework.web.bind.annotation.RestController;
 @TenantSource(Kind.TOKEN)
 class UserController implements UsersApi {
 
-  private final StaffList staff;
+  private static final String LIST = "users";
 
-  UserController(StaffList staff) {
+  private final StaffList staff;
+  private final Cursors cursors;
+
+  UserController(StaffList staff, Cursors cursors) {
     this.staff = staff;
+    this.cursors = cursors;
   }
 
   @Override
   @RequiresPermission(Permission.USER_MANAGE)
-  public ResponseEntity<UserPage> listUsers(Integer limit, Integer after) {
-    StaffLogins.Page page = staff.page(after, limit);
+  public ResponseEntity<UserPage> listUsers(Integer limit, String after) {
+    int size = Cursors.size(limit);
+    int first = cursors.read(LIST, after, 1).stream().mapToInt(Integer::parseInt).sum();
+    StaffLogins.Page page = staff.page(first, size);
     UserPage answer =
         new UserPage(
             page.entries().stream().map(entry -> user(entry.login(), entry.enabled())).toList());
-    return ResponseEntity.ok(page.more() ? answer.next(after + limit) : answer);
+    return ResponseEntity.ok(
+        page.more() ? answer.next(cursors.after(LIST, String.valueOf(first + size))) : answer);
   }
 
   @Override
   @RequiresPermission(Permission.USER_MANAGE)
   public ResponseEntity<UserWithRoles> readUser(UUID id) {
-    return ResponseEntity.ok(withRoles(staff.read(id)));
+    return withRoles(staff.read(id));
   }
 
   @Override
@@ -69,9 +80,14 @@ class UserController implements UsersApi {
 
   @Override
   @RequiresPermission(Permission.USER_MANAGE)
-  public ResponseEntity<UserWithRoles> changeUser(UUID id, UserChange change) {
-    return ResponseEntity.ok(
-        withRoles(staff.change(caller(), id, change.getEnabled(), names(change.getRoles()))));
+  public ResponseEntity<UserWithRoles> changeUser(UUID id, UserChange change, String ifMatch) {
+    return withRoles(
+        staff.change(
+            caller(),
+            id,
+            read -> EntityTags.require(ifMatch, tag(read)),
+            change.getEnabled(),
+            names(change.getRoles())));
   }
 
   private static UUID caller() {
@@ -88,10 +104,23 @@ class UserController implements UsersApi {
     return roles.stream().map(StaffRole::getValue).collect(Collectors.toUnmodifiableSet());
   }
 
-  private static UserWithRoles withRoles(StaffMember member) {
-    return new UserWithRoles(
-        user(member.login(), member.enabled()),
-        member.roles().stream().sorted().map(StaffRole::fromValue).toList());
+  private static ResponseEntity<UserWithRoles> withRoles(StaffMember member) {
+    return ResponseEntity.ok()
+        .eTag(tag(member))
+        .body(
+            new UserWithRoles(
+                version(member),
+                user(member.login(), member.enabled()),
+                member.roles().stream().sorted().map(StaffRole::fromValue).toList()));
+  }
+
+  private static String tag(StaffMember member) {
+    return '"' + version(member) + '"';
+  }
+
+  private static String version(StaffMember member) {
+    String state = member.enabled() + " " + new TreeSet<>(member.roles());
+    return UUID.nameUUIDFromBytes(state.getBytes(StandardCharsets.UTF_8)).toString();
   }
 
   private static User user(StaffMember.Login login, boolean enabled) {

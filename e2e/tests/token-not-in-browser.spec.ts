@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from './staff.ts'
+import { signInWithCode } from './staff.ts'
 
 const TOKEN = /eyJ[\w-]{10,}\.[\w-]{10,}/
 
 test('the browser never gets a token', async ({ page, context }) => {
+  test.slow()
   const bodies = new Map<string, string>()
   await page.route(/:21000\/(auth\/me|api\/)/, async (route) => {
     const response = await route.fetch()
@@ -14,11 +15,11 @@ test('the browser never gets a token', async ({ page, context }) => {
   page.on('response', (response) => {
     if (response.url().startsWith('http://localhost:21000/')) headers.push(response.headersArray())
   })
-  await signIn(page, 'nadia.agent')
-  await page.getByRole('heading', { level: 1, name: 'Service notices' }).waitFor()
+  await signInWithCode(page, 'ops.admin')
+  await page.getByRole('heading', { level: 1, name: 'Dead letters' }).waitFor()
   await page.waitForLoadState('networkidle')
 
-  expect([...bodies.keys()]).toEqual(['401 /auth/me', '200 /auth/me', '200 /api/commerce/v1/notices'])
+  expect([...bodies.keys()]).toEqual(['401 /auth/me', '200 /auth/me', '200 /api/commerce/v1/ops/dead-letters'])
   expect(JSON.stringify([...bodies.values()])).not.toMatch(TOKEN)
   const sent = JSON.stringify(await Promise.all(headers))
   expect(sent).toContain('/auth/callback')

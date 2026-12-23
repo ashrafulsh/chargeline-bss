@@ -46,6 +46,7 @@ interface DataTableProps<Row> {
   columns: Column<Row>[]
   rowId: (row: Row) => string
   next?: string | undefined
+  otherLists?: string[]
   empty: { title: string; next?: ReactNode }
   detail?: RowDetail<Row>
   condensed?: boolean
@@ -151,7 +152,7 @@ function Pages({ next }: { next: string | undefined }) {
 }
 
 function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly Row[] }) {
-  const { name, label, columns, rows, rowId, next, empty, detail, condensed = false } = props
+  const { name, label, columns, rows, rowId, next, otherLists = [], empty, detail, condensed = false } = props
   const { params, change } = useAddress()
   const [hidden, setHidden] = useHiddenColumns(name)
   const sort = params.get('sort') ?? ''
@@ -164,7 +165,7 @@ function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly 
       </>
     )
   }
-  if (rows.length === 0 && [...params.keys()].some((name) => !OWN_PARAMETERS.includes(name))) {
+  if (rows.length === 0 && [...params.keys()].some((name) => ![...OWN_PARAMETERS, ...otherLists].includes(name))) {
     return (
       <StateView kind="empty" title="Nothing matches these filters">
         <p>Change or clear a filter to see more.</p>
@@ -261,7 +262,7 @@ function Detail<Row>({ detail, rows, rowId }: { detail: RowDetail<Row>; rows: re
   const shown = seen && (wanted === null || rowId(seen) === wanted) ? seen : undefined
   return (
     <Drawer
-      title={shown ? detail.title(shown) : ''}
+      title={<span className="cl-long-text">{shown ? detail.title(shown) : ''}</span>}
       size={480}
       destroyOnHidden
       open={wanted !== null}

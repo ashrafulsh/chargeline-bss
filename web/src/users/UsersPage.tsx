@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { ifStill } from '../api/request'
 import {
   changeUser,
   getListUsersQueryKey,
@@ -7,6 +8,7 @@ import {
   useListUsers,
   useReadUser,
   type User,
+  type UserChange,
   type UserPage,
   type UserWithRoles,
 } from '../generated/commerce'
@@ -40,8 +42,12 @@ function useTakeOver() {
   }
 }
 
-function Unlock({ id }: { id: string }) {
-  const { mutate, isPending, error } = useChangeUser<Error>({ mutation: { onSuccess: useTakeOver() } })
+function Unlock({ id, version }: { id: string; version: string }) {
+  const client = useQueryClient()
+  const { mutate, isPending, error } = useChangeUser<Error>({
+    mutation: { onSuccess: useTakeOver(), onError: () => client.invalidateQueries({ queryKey: getReadUserQueryKey(id) }) },
+    request: ifStill(version),
+  })
   return (
     <>
       {error ? (
@@ -71,8 +77,20 @@ function Login({ id }: { id: string }) {
       <StateView kind="loading" shape="form" label="Loading the login" />
     )
   }
-  const { user, roles } = data
-  const change = async (wanted: Parameters<typeof changeUser>[1]) => takeOver(await changeUser(id, wanted))
+  const { user, roles, version } = data
+  const change = async (wanted: UserChange) => takeOver(await changeUser(id, wanted, ifStill(version)))
+  const loadNewer = async () => {
+    const { data: newer } = await refetch({ throwOnError: true })
+    return { roles: newer?.roles ?? [] }
+  }
+  const lock = async () => {
+    try {
+      await change({ enabled: false })
+    } catch (refused) {
+      void refetch()
+      throw refused
+    }
+  }
   return (
     <>
       <Flex wrap gap="middle" component="section" aria-label="Login">
@@ -80,7 +98,7 @@ function Login({ id }: { id: string }) {
         <StatusTag state={stateOf(user)} states={STATES} />
       </Flex>
       <section aria-label="Roles">
-        <FormPage<Pick<UserWithRoles, 'roles'>> submit="Save roles" saved="Roles saved." initial={{ roles }} onSave={change}>
+        <FormPage<Pick<UserWithRoles, 'roles'>> submit="Save roles" saved="Roles saved." initial={{ roles }} onSave={change} onLoadNewer={loadNewer}>
           <RolesField />
           <p className="cl-muted">Saving signs the person out everywhere. The new roles count from the next sign-in.</p>
         </FormPage>
@@ -91,10 +109,10 @@ function Login({ id }: { id: string }) {
             action="Lock login"
             object={user.username}
             effect={`${nameOf(user)} is signed out everywhere at once and cannot sign in again until the login is unlocked.`}
-            onConfirm={() => change({ enabled: false })}
+            onConfirm={lock}
           />
         ) : (
-          <Unlock id={id} />
+          <Unlock id={id} version={version} />
         )}
       </section>
     </>
@@ -103,7 +121,7 @@ function Login({ id }: { id: string }) {
 
 export function UsersPage() {
   const after = useAddress().params.get('after')
-  const { data, ...answer } = useListUsers<UserPage, Error>(after === null ? undefined : { after: Number(after) })
+  const { data, ...answer } = useListUsers<UserPage, Error>(after === null ? undefined : { after })
   return (
     <>
       <PageHeader
@@ -120,7 +138,7 @@ export function UsersPage() {
         answer={{ ...answer, data: data?.items }}
         columns={COLUMNS}
         rowId={(user) => user.id}
-        next={data?.next?.toString()}
+        next={data?.next}
         empty={{ title: 'No staff logins yet', next: <p>Add the first one with the button above.</p> }}
         detail={{ title: nameOf, body: ({ id }) => <Login key={id} id={id} /> }}
       />

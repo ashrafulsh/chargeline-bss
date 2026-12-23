@@ -94,13 +94,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modules: [":gateway,:sandbox", ":commerce", ":charging,:rating-kernel", ":mediation,:insight", ":billing"]
+        modules: [":platform-core,:platform-test,:platform-web", ":platform-messaging", ":gateway,:sandbox", ":commerce", ":charging,:rating-kernel", ":mediation,:insight", ":billing"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "25", cache: maven, cache-read-only: true }
-      - run: ./mvnw verify -am -pl "$MODULES"
+      - run: ./mvnw -q install -DskipTests -DskipITs -am -pl "$MODULES"
+        env:
+          MODULES: ${{ matrix.modules }}
+      - run: ./mvnw verify -pl "$MODULES"
         env:
           MODULES: ${{ matrix.modules }}
 

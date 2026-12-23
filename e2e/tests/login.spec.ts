@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
-import { codeField, givePassword, oneTimeCode, signIn } from './staff.ts'
+import { changeWhatTheServerKnows, codeField, giveCode, givePassword, signIn } from './staff.ts'
 
 const SESSION = '__Host-cl-session'
 
@@ -15,17 +15,21 @@ const STAFF = [
   { username: 'ines.auditor', name: 'Ines Holt', withCode: true },
   { username: 'admin.larkfield', name: 'Ada Larkin', withCode: true },
   { username: 'sam.agent', name: 'Sam Quill', withCode: false },
+  { username: 'ops.admin', name: 'Petra Stein', withCode: true },
 ]
+
+const FIRST_PAGE: Record<string, string> = { 'admin.larkfield': 'Staff logins', 'ops.admin': 'Dead letters' }
 
 for (const { username, name, withCode } of STAFF) {
   test(`${username} signs in ${withCode ? 'with a one-time code' : 'with a password'}`, async ({ page }) => {
+    test.slow()
     await page.goto('/console')
     await givePassword(page, username)
     if (withCode) {
-      await codeField(page).fill(oneTimeCode(username))
-      await page.getByRole('button', { name: 'Sign In' }).click()
+      await expect(codeField(page)).toBeVisible()
+      await giveCode(page, username)
     }
-    await expect(page.getByRole('heading', { level: 1, name: 'Service notices' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: FIRST_PAGE[username] ?? 'Nothing here for you yet' })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
   })
 }
@@ -46,13 +50,17 @@ test('after a sign-out the old session is worth nothing', async ({ page, context
 })
 
 test('a session that ends in the middle of the work brings the person back to the same page', async ({ page, context }) => {
-  await signIn(page, 'nadia.agent', '/console?q=a%26b')
+  await changeWhatTheServerKnows(page, (person) => ({ ...person, permissions: ['user.manage'] }))
+  await signIn(page, 'nadia.agent', '/console/users/new?q=a%26b')
   await context.clearCookies({ name: SESSION })
-  await page.getByRole('textbox', { name: 'Notice' }).fill('Too late')
-  await page.getByRole('button', { name: 'Post notice' }).click()
+  await page.getByLabel('First name').fill('Too')
+  await page.getByLabel('Last name').fill('Late')
+  await page.getByLabel('Username').fill('too.late')
+  await page.getByRole('checkbox', { name: /^Agent Serves/ }).check()
+  await page.getByRole('button', { name: 'Create login' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Your session has ended' })).toBeVisible()
   await page.getByRole('link', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Service notices' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'New staff login' })).toBeVisible()
   expect(new URL(page.url()).search).toBe('?q=a%26b')
 })
 

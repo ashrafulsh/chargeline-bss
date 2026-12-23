@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,6 +41,8 @@ class StaffListTest {
   private static final StaffMember ADMIN =
       new StaffMember(
           new StaffMember.Login(ID, "ada", "Ada", "Larkin"), true, Set.of("tenant-admin"));
+
+  private static final Consumer<StaffMember> AS_READ = member -> {};
 
   private final StaffLogins logins = mock();
   private final StaffList staff = new StaffList(logins, Clock.fixed(NOW, ZoneOffset.UTC));
@@ -91,7 +94,7 @@ class StaffListTest {
     when(logins.hasOpenAdministrator(TENANT, ID)).thenReturn(true, false);
 
     assertThatThrownBy(
-            () -> TenantContext.call(TENANT, () -> staff.change(CALLER, ID, false, null)))
+            () -> TenantContext.call(TENANT, () -> staff.change(CALLER, ID, AS_READ, false, null)))
         .isInstanceOfSatisfying(
             UserRefused.class,
             refusal -> assertThat(refusal.reason()).isEqualTo(Reason.LAST_ADMIN));
@@ -107,7 +110,9 @@ class StaffListTest {
     when(logins.hasOpenAdministrator(TENANT, ID)).thenReturn(true, false);
 
     assertThatThrownBy(
-            () -> TenantContext.call(TENANT, () -> staff.change(CALLER, ID, null, Set.of("agent"))))
+            () ->
+                TenantContext.call(
+                    TENANT, () -> staff.change(CALLER, ID, AS_READ, null, Set.of("agent"))))
         .isInstanceOf(UserRefused.class);
 
     InOrder order = inOrder(logins);
@@ -116,12 +121,29 @@ class StaffListTest {
   }
 
   @Test
+  void whatChangedSinceItWasReadIsNotOverwritten() {
+    when(logins.find(TENANT, ID)).thenReturn(Optional.of(ADMIN));
+    IllegalStateException stale = new IllegalStateException("stale");
+    Consumer<StaffMember> notAsRead =
+        member -> {
+          throw stale;
+        };
+
+    assertThatThrownBy(
+            () ->
+                TenantContext.call(TENANT, () -> staff.change(CALLER, ID, notAsRead, false, null)))
+        .isSameAs(stale);
+
+    verify(logins, never()).apply(any(), any(), any());
+  }
+
+  @Test
   void onlyWhatWasNamedIsWritten() {
     StaffMember agent = ADMIN.changed(null, Set.of("agent"));
     when(logins.find(TENANT, ID)).thenReturn(Optional.of(agent));
 
-    TenantContext.call(TENANT, () -> staff.change(CALLER, ID, null, Set.of("auditor")));
-    TenantContext.call(TENANT, () -> staff.change(CALLER, ID, false, null));
+    TenantContext.call(TENANT, () -> staff.change(CALLER, ID, AS_READ, null, Set.of("auditor")));
+    TenantContext.call(TENANT, () -> staff.change(CALLER, ID, AS_READ, false, null));
 
     verify(logins).apply(ID, null, Set.of("auditor"));
     verify(logins).apply(ID, false, null);
@@ -138,7 +160,7 @@ class StaffListTest {
       when(logins.find(TENANT, CALLER)).thenReturn(caller);
 
       assertRefusal(() -> staff.hire(CALLER, ADMIN), Reason.CALLER_LEFT);
-      assertRefusal(() -> staff.change(CALLER, ID, true, null), Reason.CALLER_LEFT);
+      assertRefusal(() -> staff.change(CALLER, ID, AS_READ, true, null), Reason.CALLER_LEFT);
     }
     verify(logins, never()).create(any(), any(), any());
     verify(logins, never()).apply(any(), any(), any());
@@ -174,7 +196,8 @@ class StaffListTest {
 
     StaffMember changed =
         TenantContext.call(
-            TENANT, () -> staff.change(CALLER, ID, null, Set.of("tenant-admin", "auditor")));
+            TENANT,
+            () -> staff.change(CALLER, ID, AS_READ, null, Set.of("tenant-admin", "auditor")));
 
     assertThat(changed.roles()).containsExactlyInAnyOrder("tenant-admin", "auditor");
     verify(logins, never()).hasOpenAdministrator(any(), any());

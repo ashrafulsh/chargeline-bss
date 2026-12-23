@@ -1,0 +1,61 @@
+rules:
+  - id: round-trip-per-row
+    languages: [java]
+    severity: ERROR
+    message: This asks a database, a service, Redis or a broker once per row. Send all rows with one call.
+    paths:
+      exclude:
+        - /platform/platform-messaging/src/main/java/dev/chargeline/platform/messaging/KafkaBroker.java
+        - /platform/platform-messaging/src/main/java/dev/chargeline/platform/messaging/RabbitBroker.java
+    metadata:
+      excluded-because: The two relays hand over a whole batch and wait once for all acknowledgements. RelayIT counts it.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: "for (...; ...; ...) { ... }"
+              - patterns:
+                  - pattern: "for ($T $ROW : $ROWS) { $...LOOP }"
+                  - pattern-not: "for (List<$X> $ROW : $ROWS) { ... }"
+                  - focus-metavariable: $...LOOP
+              - pattern-inside: "while (...) { ... }"
+              - pattern-inside: "do { ... } while (...);"
+          - pattern-either: &calls
+                - pattern: "(JdbcClient $C).sql(...)"
+                - pattern: "(JdbcTemplate $C).$CALL(...)"
+                - pattern: "(NamedParameterJdbcTemplate $C).$CALL(...)"
+                - pattern: "(PreparedStatement $C).executeUpdate(...)"
+                - pattern: "(PreparedStatement $C).executeQuery(...)"
+                - pattern: "(RestClient $C).$CALL(...)"
+                - pattern: "(HttpClient $C).send(...)"
+                - pattern: "(StringRedisTemplate $C).$CALL(...)"
+                - pattern: "(RedisTemplate<$K, $V> $C).$CALL(...)"
+                - pattern: "(KafkaTemplate<$K, $V> $C).$CALL(...)"
+                - pattern: "(RabbitTemplate $C).$CALL(...)"
+                - patterns:
+                    - pattern: "($REPOSITORY $C).$CALL(...)"
+                    - metavariable-regex:
+                        metavariable: $REPOSITORY
+                        regex: .*Repository$
+      - patterns:
+          - pattern: "$ROWS.$STREAM(..., $ROW -> $BODY, ...)"
+          - metavariable-regex:
+              metavariable: $STREAM
+              regex: ^(forEach\w*|map\w*|flatMap\w*|filter|(any|all|none)Match|removeIf|replaceAll|collect|toMap|computeIfAbsent)$
+          - focus-metavariable: $BODY
+          - pattern-either: *calls
+  - id: read-without-limit
+    languages: [java]
+    severity: ERROR
+    message: This list grows with the data. Give it a limit, read it page by page, or name the ids it may bring.
+    patterns:
+      - pattern-either:
+          - pattern: '$C.sql($SQL). ... .list()'
+          - pattern: '$C.sql($SQL). ... .set()'
+          - pattern: '$C.sql($SQL). ... .stream()'
+          - pattern: '$C.queryForList($SQL, ...)'
+          - patterns:
+              - pattern: "($REPOSITORY $C).findAll()"
+              - metavariable-regex:
+                  metavariable: $REPOSITORY
+                  regex: .*Repository$
+      - pattern-not-regex: (?is)\blimit\s+[?:0-9]|= *any *\(|\bin *\(|\bunnest *\(|fetch first

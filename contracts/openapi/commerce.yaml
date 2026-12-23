@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Chargeline commerce
   version: 0.1.0
-  description: The operator, its staff logins and service notices. Catalog, customers, orders and subscriptions follow.
+  description: The operator and its staff logins. Catalog, customers, orders and subscriptions follow.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -11,8 +11,6 @@ servers:
 security:
   - accessToken: []
 tags:
-  - name: Notices
-    description: Short messages from operations to the staff
   - name: Operator
     description: The operator a person works for
   - name: Users
@@ -30,7 +28,7 @@ paths:
         - name: after
           in: query
           description: The value of next from the page before
-          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+          schema: { type: string, minLength: 1, maxLength: 500 }
       responses:
         "200":
           description: One page of logins, without their roles
@@ -75,6 +73,8 @@ paths:
       responses:
         "200":
           description: The login
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserWithRoles" }
@@ -88,6 +88,11 @@ paths:
       operationId: changeUser
       summary: Change the roles of a login, or lock and unlock it
       description: Every open session of the person ends, so the change counts at once.
+      parameters:
+        - name: If-Match
+          in: header
+          description: The ETag of the login as it was read. Without it the answer is 428.
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -96,6 +101,8 @@ paths:
       responses:
         "200":
           description: The login as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserWithRoles" }
@@ -104,7 +111,9 @@ paths:
         "403": { $ref: "#/components/responses/NotOpen" }
         "404": { $ref: "#/components/responses/NoSuchUser" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
         "415": { $ref: "#/components/responses/NotJson" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/commerce/v1/tenant:
     get:
@@ -120,52 +129,11 @@ paths:
         "401": { $ref: "#/components/responses/SignInFirst" }
         "403": { $ref: "#/components/responses/NotOpen" }
         "503": { $ref: "#/components/responses/Unavailable" }
-  /api/commerce/v1/notices:
-    get:
-      tags: [Notices]
-      operationId: listNotices
-      summary: The newest 100 notices, newest first
-      responses:
-        "200":
-          description: Notices with their delivery state
-          content:
-            application/json:
-              schema:
-                type: array
-                maxItems: 100
-                items: { $ref: "#/components/schemas/Notice" }
-        "401": { $ref: "#/components/responses/SignInFirst" }
-        "403": { $ref: "#/components/responses/NotOpen" }
-        "503": { $ref: "#/components/responses/Unavailable" }
-    post:
-      tags: [Notices]
-      operationId: postNotice
-      summary: Store a notice and send it out
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/NewNotice" }
-      responses:
-        "201":
-          description: Stored. Delivery follows, also when the message broker is away for a while.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NoticeId" }
-        "400":
-          description: The body is missing, empty, too long or not text
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-        "415":
-          description: The request is not JSON
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-        "401": { $ref: "#/components/responses/SignInFirst" }
-        "403": { $ref: "#/components/responses/NotOpen" }
-        "503": { $ref: "#/components/responses/Unavailable" }
 components:
+  headers:
+    ETag:
+      description: The version of what was read. Send it back in If-Match with a change.
+      schema: { type: string }
   securitySchemes:
     accessToken: { type: http, scheme: bearer, bearerFormat: JWT }
   responses:
@@ -181,6 +149,16 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
       description: The username is taken, or nobody would be left who can manage users
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ChangedMeanwhile:
+      description: Somebody changed it after it was read
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    VersionMissing:
+      description: The header If-Match is missing
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -246,12 +224,15 @@ components:
           maxItems: 100
           items: { $ref: "#/components/schemas/User" }
         next:
-          type: integer
+          type: string
           description: Give this as after to read the next page. Missing on the last page.
     UserWithRoles:
       type: object
-      required: [user, roles]
+      required: [version, user, roles]
       properties:
+        version:
+          type: string
+          description: The ETag without its quotes. Send it back in If-Match, in quotes, with a change.
         user: { $ref: "#/components/schemas/User" }
         roles:
           type: array
@@ -284,38 +265,14 @@ components:
         name: { type: string, example: Larkfield Mobile }
         currency: { type: string, example: EUR }
         zone: { type: string, example: Europe/Berlin }
-    NewNotice:
-      type: object
-      required: [body]
-      properties:
-        body:
-          type: string
-          minLength: 1
-          maxLength: 280
-          pattern: '^[^\u0000]*[^\u0000-\u0020][^\u0000]*$'
-          description: Length counts characters, not bytes. Blank text and the null character are refused.
-          example: Planned work on Sunday
-    NoticeId:
-      type: object
-      required: [id]
-      properties:
-        id: { type: string, format: uuid }
-    Notice:
-      type: object
-      required: [id, body, createdAt, delivered]
-      properties:
-        id: { type: string, format: uuid }
-        body: { type: string }
-        createdAt: { type: string, format: date-time }
-        delivered: { type: boolean }
     Problem:
       type: object
       description: RFC 9457 problem details
       required: [status]
       properties:
-        type: { type: string, example: "urn:chargeline:problem:body.too-long" }
+        type: { type: string, example: "urn:chargeline:problem:username.taken" }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
-        permission: { type: string, description: The permission the caller lacks, example: dashboard.use }
+        permission: { type: string, description: The permission the caller lacks, example: user.manage }

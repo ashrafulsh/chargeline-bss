@@ -80,6 +80,13 @@ public final class ArchitectureRules {
                   .filter(Set.of(TenantSource.Kind.TOKEN, TenantSource.Kind.PLATFORM)::contains)
                   .isPresent());
 
+  private static final String[] BROKERS = {
+    "org.apache.kafka..",
+    "org.springframework.kafka..",
+    "org.springframework.amqp..",
+    "com.rabbitmq.."
+  };
+
   private ArchitectureRules() {}
 
   public static ArchRule domainStaysFrameworkFree() {
@@ -98,6 +105,16 @@ public final class ArchitectureRules {
         .should()
         .dependOnClassesThat()
         .resideInAPackage(ADAPTER)
+        .allowEmptyShould(true);
+  }
+
+  public static ArchRule onlyTheMessagingLibraryTalksToBrokers() {
+    return noClasses()
+        .that()
+        .resideOutsideOfPackage("dev.chargeline.platform.messaging..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage(BROKERS)
         .allowEmptyShould(true);
   }
 

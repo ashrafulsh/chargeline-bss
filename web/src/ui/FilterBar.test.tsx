@@ -109,3 +109,27 @@ test('the field follows the address when somebody goes back or clears it', async
   expect(address()).toBe('')
   expect(screen.getByLabelText<HTMLInputElement>('Customer').value).toBe('')
 })
+
+test('a choice that always has a value cannot be emptied and is not a filter to clear', async () => {
+  const kinds: Filter[] = [
+    {
+      type: 'choice',
+      name: 'kind',
+      label: 'Kind',
+      initial: 'events',
+      options: [
+        { value: 'events', label: 'Events' },
+        { value: 'jobs', label: 'Jobs' },
+      ],
+    },
+  ]
+  show(<FilterBar filters={kinds} />)
+  expect(screen.getByText('Events')).toBeTruthy()
+  cleanup()
+  const { address } = show(<FilterBar filters={[...kinds, ...FILTERS]} />, '/?kind=jobs&state=open')
+  expect(screen.getByText('Jobs')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+  await pass(0)
+  expect(address()).toBe('?kind=jobs')
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
+})

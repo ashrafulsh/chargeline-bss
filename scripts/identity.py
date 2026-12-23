@@ -29,6 +29,7 @@ DEMO_STAFF = {
         ("admin.larkfield", "Ada", "Larkin", "tenant-admin"),
     ],
     "quillon": [("sam.agent", "Sam", "Quill", "agent")],
+    "platform": [("ops.admin", "Petra", "Stein", "platform-admin")],
 }
 
 
@@ -71,7 +72,7 @@ class Admin:
                 "firstName": first,
                 "lastName": last,
                 "enabled": True,
-                "attributes": {"tenant_id": [tenant]},
+                "attributes": owned_by(tenant),
                 "credentials": credentials,
             },
         )
@@ -97,6 +98,10 @@ def send(method, url, data, headers):
         sys.exit(f"Keycloak refused {method} {urllib.parse.urlsplit(url).path}: {refused.code} {detail}")
     except OSError as away:
         sys.exit(f"Keycloak does not answer at {SERVER}: {away}")
+
+
+def owned_by(tenant):
+    return {"tenant_id": [tenant]} if tenant else {}
 
 
 def text(length):
@@ -149,7 +154,7 @@ def demo_staff(tenants):
                 with open(os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as target:
                     json.dump(known, target, indent=2)
             user = admin.find(username)
-            if user and not fresh and user["attributes"]["tenant_id"] == [tenants[slug]]:
+            if user and not fresh and user.get("attributes", {}) == owned_by(tenants.get(slug)):
                 admin.give(user["id"], role)
                 continue
             if user:
@@ -159,7 +164,7 @@ def demo_staff(tenants):
                 first,
                 last,
                 role,
-                tenants[slug],
+                tenants.get(slug),
                 [
                     {"type": "password", "value": known[username]["password"], "temporary": False},
                     one_time_code(known[username]["seed"]),

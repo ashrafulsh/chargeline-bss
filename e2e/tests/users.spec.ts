@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { seriousFindings } from './axe.ts'
-import { giveCode, givePassword, signIn } from './staff.ts'
+import { signIn, signInWithCode } from './staff.ts'
 
 const USERS = '/api/commerce/v1/users'
 
 test('an agent sees the operator, no list of logins, and gets no answer about it', async ({ page }) => {
   await signIn(page, 'nadia.agent')
   await expect(page.getByRole('banner').getByText('Larkfield')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Service notices'])
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(0)
   await page.goto('/console/users')
   await expect(page.getByText('You may not open this page')).toBeVisible()
   await expect(page.getByText('user.manage')).toBeVisible()
@@ -45,9 +45,7 @@ async function hire(page: Page, username: string) {
 test('an administrator adds a login, the person starts to work, and a lock ends it', async ({ page, browser }) => {
   test.slow()
   const username = `ida.${randomUUID().slice(0, 8)}`
-  await page.goto('/console/users')
-  await givePassword(page, 'admin.larkfield')
-  await giveCode(page, 'admin.larkfield')
+  await signInWithCode(page, 'admin.larkfield', '/console/users')
   await expect(page.getByRole('heading', { level: 1, name: 'Staff logins' })).toBeVisible()
   await expect(page.getByRole('row', { name: /nadia\.agent/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /sam\.agent/ })).toHaveCount(0)
@@ -68,11 +66,12 @@ test('an administrator adds a login, the person starts to work, and a lock ends 
 
   await page.getByRole('link', { name: 'Back to staff logins' }).click()
   await expect(page.getByRole('row', { name: /admin\.larkfield/ })).toBeVisible()
-  const { items } = (await (await page.request.get(`${USERS}?limit=100`)).json()) as { items: { username: string }[] }
-  const place = items.findIndex((login) => login.username === username)
-  expect(place).toBeGreaterThanOrEqual(0)
-  await page.goto(`/console/users?after=${String(place)}`)
-  await page.getByRole('row', { name: username }).click()
+  const theirRow = page.getByRole('row', { name: username })
+  await expect(async () => {
+    if (!(await theirRow.isVisible())) await page.getByRole('button', { name: 'Next page' }).click({ timeout: 1000 })
+    await expect(theirRow).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await theirRow.click()
   await page.getByRole('button', { name: 'Lock login' }).click()
   await page.getByRole('dialog', { name: `Lock login: ${username}` }).getByRole('button', { name: 'Lock login' }).click()
   await expect(page.getByRole('button', { name: 'Unlock login' })).toBeVisible()

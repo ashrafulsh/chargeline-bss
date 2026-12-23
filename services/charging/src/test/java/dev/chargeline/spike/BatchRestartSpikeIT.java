@@ -149,6 +149,7 @@ class BatchRestartSpikeIT {
             LocalServices.postgres().password("charging_owner")),
         List.of(
             "--spring.autoconfigure.exclude="
+                + "dev.chargeline.platform.messaging.MessagingAutoConfiguration,"
                 + "dev.chargeline.platform.web.TenancyAutoConfiguration,"
                 + "dev.chargeline.platform.web.IdentityAutoConfiguration",
             "--spring.flyway.enabled=false",

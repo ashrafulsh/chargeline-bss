@@ -25,6 +25,7 @@
     <module>platform/platform-core</module>
     <module>platform/platform-test</module>
     <module>platform/platform-web</module>
+    <module>platform/platform-messaging</module>
     <module>rating-kernel</module>
     <module>services/gateway</module>
     <module>services/commerce</module>
@@ -87,6 +88,11 @@
       <dependency>
         <groupId>dev.chargeline</groupId>
         <artifactId>platform-web</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.chargeline</groupId>
+        <artifactId>platform-messaging</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

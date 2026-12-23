@@ -1,0 +1,143 @@
+openapi: 3.0.3
+info:
+  title: Chargeline operations
+  version: 0.1.0
+  description: What every service offers to the operators of the platform. The paths are the same in each service.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /
+security:
+  - accessToken: []
+tags:
+  - name: DeadLetters
+    description: Messages that could not be handled and wait for a person
+paths:
+  /api/{service}/v1/ops/dead-letters:
+    parameters:
+      - $ref: "#/components/parameters/Service"
+    get:
+      tags: [DeadLetters]
+      operationId: listDeadLetters
+      summary: The newest dead letters of one broker, newest first
+      description: Of a queue the first 1,000 waiting jobs are looked at, fewer when they are large.
+      parameters:
+        - name: source
+          in: query
+          required: true
+          schema: { type: string, enum: [kafka, rabbit] }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: The dead letters. Fields marked as sensitive are masked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadLetterList" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/{service}/v1/ops/dead-letters/{id}/replay:
+    parameters:
+      - $ref: "#/components/parameters/Service"
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 300 }
+    post:
+      tags: [DeadLetters]
+      operationId: replayDeadLetter
+      summary: Handle a dead letter again
+      description: A message that was handled before has no second effect.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Replay" }
+      responses:
+        "204":
+          description: An event was handled, a job is back in its queue. The dead letter is gone.
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/StillFails" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  securitySchemes:
+    accessToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Service:
+      name: service
+      in: path
+      required: true
+      schema: { type: string, enum: [commerce, charging, mediation, billing, insight] }
+  schemas:
+    DeadLetterList:
+      type: object
+      required: [items, more]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/DeadLetter" }
+        more:
+          type: boolean
+          description: There are older ones that are not shown
+    DeadLetter:
+      type: object
+      required: [id, target, reason]
+      properties:
+        id: { type: string }
+        target: { type: string, description: The topic or queue the message came from }
+        consumer: { type: string, description: Who could not handle it }
+        type: { type: string }
+        tenantId: { type: string, format: uuid }
+        key: { type: string }
+        occurredAt: { type: string, format: date-time }
+        failedAt: { type: string, format: date-time }
+        tries: { type: integer }
+        reason: { type: string }
+        data: { description: "The content of the message, with sensitive fields as ***" }
+    Replay:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500, pattern: "^[^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*[^\\x00-\\x20\\x7f-\\xa0\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }
+    Problem:
+      type: object
+      required: [status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+  responses:
+    NotUnderstood:
+      description: The request cannot be understood
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    SignInFirst:
+      description: No valid login
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    NotOpen:
+      description: The caller may not do this
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    NotThere:
+      description: There is no such dead letter any more
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    NotJson:
+      description: The body is not JSON
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    StillFails:
+      description: The message was tried and failed again. It stays a dead letter.
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Unavailable:
+      description: The broker or the database cannot be reached
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }

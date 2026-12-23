@@ -23,6 +23,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.FormHttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -88,6 +89,7 @@ class KeycloakLogins implements StaffLogins {
   private final RestClient keycloak;
 
   KeycloakLogins(
+      RestClient.Builder client,
       @Value("${chargeline.commerce.keycloak}") URI address,
       ClientRegistrationRepository registrations,
       OAuth2AuthorizedClientService tokens) {
@@ -95,10 +97,15 @@ class KeycloakLogins implements StaffLogins {
         new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(PATIENCE).build());
     requests.setReadTimeout(PATIENCE);
     keycloak =
-        RestClient.builder()
+        client
             .requestFactory(requests)
             .baseUrl(address + "/admin/realms/chargeline")
             .requestInterceptor(asThisService(requests, registrations, tokens))
+            .configureMessageConverters(
+                converters ->
+                    converters
+                        .registerDefaults()
+                        .withJsonConverter(new JacksonJsonHttpMessageConverter()))
             .build();
   }
 

@@ -31,6 +31,10 @@ services:
     networks: [inside, outside]
     environment:
       COMMERCE_ADDRESS: commerce:21001
+      CHARGING_ADDRESS: charging:21002
+      MEDIATION_ADDRESS: mediation:21004
+      BILLING_ADDRESS: billing:21005
+      INSIGHT_ADDRESS: insight:21006
       CHARGELINE_GATEWAY_LOGINSPERMINUTE: "200"
       KEYCLOAK_ADDRESS: http://keycloak:8080
       REDIS_HOST: redis
@@ -50,14 +54,17 @@ services:
     ports: ["127.0.0.1:21001:21001"]
     networks: [inside, outside]
     environment:
+      SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
+      RABBITMQ_ADDRESS: rabbitmq:5672
       KAFKA_ADDRESS: kafka:9092
       KEYCLOAK_ADDRESS: http://keycloak:8080
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_commerce_owner, postgres_commerce_app, keycloak_users_client]
+    secrets: [postgres_commerce_owner, postgres_commerce_app, keycloak_users_client, cursor_key, rabbitmq_password]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21001/actuator/health/readiness"]
@@ -70,11 +77,16 @@ services:
     ports: ["127.0.0.1:21002:21002"]
     networks: [inside, outside]
     environment:
+      SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
+      RABBITMQ_ADDRESS: rabbitmq:5672
+      KAFKA_ADDRESS: kafka:9092
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_charging_owner, postgres_charging_app]
+    secrets: [postgres_charging_owner, postgres_charging_app, cursor_key, rabbitmq_password]
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21002/actuator/health/readiness"]
@@ -86,11 +98,16 @@ services:
     mem_limit: 448m
     ports: ["127.0.0.1:21004:21004"]
     environment:
+      SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
+      RABBITMQ_ADDRESS: rabbitmq:5672
+      KAFKA_ADDRESS: kafka:9092
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_mediation_owner, postgres_mediation_app]
+    secrets: [postgres_mediation_owner, postgres_mediation_app, cursor_key, rabbitmq_password]
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21004/actuator/health/readiness"]
@@ -103,11 +120,16 @@ services:
     ports: ["127.0.0.1:21005:21005"]
     networks: [inside, outside]
     environment:
+      SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
+      RABBITMQ_ADDRESS: rabbitmq:5672
+      KAFKA_ADDRESS: kafka:9092
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_billing_owner, postgres_billing_app]
+    secrets: [postgres_billing_owner, postgres_billing_app, cursor_key, rabbitmq_password]
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21005/actuator/health/readiness"]
@@ -120,11 +142,16 @@ services:
     ports: ["127.0.0.1:21006:21006"]
     networks: [inside, outside]
     environment:
+      SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
+      RABBITMQ_ADDRESS: rabbitmq:5672
+      KAFKA_ADDRESS: kafka:9092
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_insight_owner, postgres_insight_app]
+    secrets: [postgres_insight_owner, postgres_insight_app, cursor_key, rabbitmq_password]
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21006/actuator/health/readiness"]
@@ -358,6 +385,8 @@ secrets:
   postgres_billing_app: { file: ../../.local/secrets/postgres_billing_app }
   postgres_insight_owner: { file: ../../.local/secrets/postgres_insight_owner }
   postgres_insight_app: { file: ../../.local/secrets/postgres_insight_app }
+  cursor_key: { file: ../../.local/secrets/cursor_key }
+  rabbitmq_password: { file: ../../.local/secrets/rabbitmq_password }
   rabbitmq_conf: { file: ../../.local/secrets/rabbitmq_conf }
   redis_conf: { file: ../../.local/secrets/redis_conf }
   redis_password: { file: ../../.local/secrets/redis_password }

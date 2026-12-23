@@ -17,7 +17,7 @@ function loginOf(username: string) {
   return login
 }
 
-export function oneTimeCode(username: string) {
+function oneTimeCode(username: string) {
   const counter = Buffer.alloc(8)
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / STEP)))
   const digest = createHmac('sha1', loginOf(username).seed).update(counter).digest()
@@ -39,6 +39,12 @@ export async function giveCode(page: Page, username: string) {
     }
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 3000 })
   }).toPass({ intervals: [10_000], timeout: 80_000 })
+}
+
+export async function signInWithCode(page: Page, username: string, path = '/console') {
+  await page.goto(path)
+  await givePassword(page, username)
+  await giveCode(page, username)
 }
 
 export async function changeWhatTheServerKnows(page: Page, changed: (person: Record<string, unknown>) => Record<string, unknown>) {

@@ -40,14 +40,28 @@ class RoutingIT extends GatewayTest {
   void commercePathReachesCommerceUnchanged() {
     client
         .post()
-        .uri("/api/commerce/v1/notices?from=console")
+        .uri("/api/commerce/v1/users?from=console")
         .contentType(MediaType.APPLICATION_JSON)
         .body("{\"body\":\"hello\"}")
         .exchange()
         .expectStatus()
         .isCreated()
         .expectBody(String.class)
-        .isEqualTo("POST /api/commerce/v1/notices?from=console {\"body\":\"hello\"}");
+        .isEqualTo("POST /api/commerce/v1/users?from=console {\"body\":\"hello\"}");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"charging", "mediation", "billing", "insight"})
+  void everyServiceGetsItsOwnPaths(String service) {
+    String path = "/api/" + service + "/v1/ops/dead-letters?source=kafka";
+    client
+        .get()
+        .uri(path)
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody(String.class)
+        .isEqualTo(service + " got " + path);
   }
 
   @ParameterizedTest

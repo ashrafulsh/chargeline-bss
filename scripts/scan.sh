@@ -24,6 +24,22 @@ semgrep() {
   docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image SEMGREP)" semgrep scan --metrics=off --error "$@" .
 }
 
+performance() {
+  local rules=(--config config/semgrep/performance.yaml) examples=config/semgrep/examples bad rule found
+  found=$(docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image SEMGREP)" \
+    semgrep scan --metrics=off --quiet --vim "${rules[@]}" "$examples")
+  if grep -F .good.java <<<"$found"; then
+    echo "a performance rule refuses a good example" >&2
+    return 1
+  fi
+  for bad in "$examples"/*.bad.java; do
+    rule=$(basename "$bad" .bad.java)
+    [ "$(grep -F "$bad" <<<"$found" | grep -c "$rule")" -eq "$(grep -cE ' bad[A-Z][A-Za-z]*\(' "$bad")" ] ||
+      { echo "the rule $rule does not find each of its bad examples" >&2; return 1; }
+  done
+  semgrep "${rules[@]}" --exclude "/$examples"
+}
+
 code() {
   local rule file rest failed=0 excused=()
   while IFS='|' read -r rule file rest; do
@@ -32,6 +48,7 @@ code() {
     excused+=(--exclude-rule "$rule")
     semgrep --config "r/$rule" --exclude "/$file" || failed=1
   done < <(grep -v '^#' config/semgrep/exceptions.txt)
+  performance || failed=1
   semgrep --severity ERROR --severity WARNING "${excused[@]}" \
     --config p/java --config p/typescript --config p/dockerfile --config p/github-actions --config p/secrets || failed=1
   return "$failed"

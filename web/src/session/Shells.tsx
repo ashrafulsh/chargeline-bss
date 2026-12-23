@@ -1,14 +1,14 @@
 import { useEffect, type ReactNode } from 'react'
-import { Outlet, type LoaderFunctionArgs } from 'react-router'
+import { Navigate, Outlet, type LoaderFunctionArgs } from 'react-router'
 import { request } from '../api/request'
-import { Account, AppFrame, PublicFrame, StateView, UiSettingsOf, type Task } from '../ui'
+import { Account, AppFrame, PageHeader, PublicFrame, StateView, UiSettingsOf, type Task } from '../ui'
 import { ME } from './address'
 import type { Permission } from './permissions'
 import { usePerson, type Person } from './person'
 
 const TASKS: (Task & { permission: Permission })[] = [
-  { to: '/console', label: 'Service notices', permission: 'dashboard.use', end: true },
   { to: '/console/users', label: 'Staff logins', permission: 'user.manage' },
+  { to: '/console/ops/dead-letters', label: 'Dead letters', permission: 'ops.deadletter' },
 ]
 
 export function whoIsSignedIn({ request: { signal } }: LoaderFunctionArgs) {
@@ -43,11 +43,27 @@ export function SignedIn() {
   )
 }
 
+function useTasks() {
+  const { permissions } = usePerson()
+  return TASKS.filter(({ permission }) => permissions.includes(permission))
+}
+
+export function Home() {
+  const [first] = useTasks()
+  if (first) return <Navigate to={first.to} replace />
+  return (
+    <>
+      <PageHeader title="Nothing here for you yet" />
+      <p>No page of this version belongs to your role. The pages for it come with a later one.</p>
+    </>
+  )
+}
+
 export function StaffShell() {
-  const { name, tenant, permissions } = usePerson()
+  const { name, tenant } = usePerson()
   return (
     <AppFrame
-      tasks={TASKS.filter(({ permission }) => permissions.includes(permission))}
+      tasks={useTasks()}
       operator={tenant?.name}
       account={<Account name={name} onSignOut={signOut} />}
     >

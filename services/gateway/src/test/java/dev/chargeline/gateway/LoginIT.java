@@ -40,7 +40,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 class LoginIT extends GatewayTest {
 
   private static final String SESSION = "__Host-cl-session";
-  private static final String CALL = GATEWAY + "/api/commerce/v1/notices";
+  private static final String CALL = GATEWAY + "/api/commerce/v1/users";
 
   @Autowired private MeterRegistry metrics;
   @Autowired private StringRedisTemplate redis;
@@ -59,7 +59,7 @@ class LoginIT extends GatewayTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/api/commerce/v1/notices", "/auth/me"})
+  @ValueSource(strings = {"/api/commerce/v1/users", "/auth/me"})
   void anonymousCallIsRefusedWithAProblem(String path) {
     refused(browser.get(GATEWAY + path), 401, "login.required");
   }
@@ -67,9 +67,9 @@ class LoginIT extends GatewayTest {
   @Test
   void personReturnsToThePageTheyAskedFor() {
     HttpResponse<String> landed =
-        Staff.signIn(browser, "nadia.agent", encoded("/console/notices?status=open"));
+        Staff.signIn(browser, "nadia.agent", encoded("/console/users?status=open"));
 
-    assertThat(landed.uri()).hasToString(GATEWAY + "/console/notices?status=open");
+    assertThat(landed.uri()).hasToString(GATEWAY + "/console/users?status=open");
     assertThat(browser.get(GATEWAY + "/auth/me").body()).contains("\"name\":\"Nadia Brook\"");
   }
 
@@ -356,9 +356,9 @@ class LoginIT extends GatewayTest {
     assertThat(browser.get(CALL).statusCode()).isEqualTo(201);
     try (TestBrowser other = new TestBrowser()) {
       HttpResponse<String> landed =
-          other.get(GATEWAY + "/auth/login?return=" + encoded("/console/notices"));
+          other.get(GATEWAY + "/auth/login?return=" + encoded("/console/users"));
       assertThat(URLDecoder.decode(TestBrowser.target(landed), UTF_8))
-          .isEqualTo(GATEWAY + "/login?reason=unavailable&return=/console/notices");
+          .isEqualTo(GATEWAY + "/login?reason=unavailable&return=/console/users");
     }
   }
 
@@ -439,7 +439,7 @@ class LoginIT extends GatewayTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/console", "/login", "/auth/me", "/api/commerce/v1/notices"})
+  @ValueSource(strings = {"/console", "/login", "/auth/me", "/api/commerce/v1/users"})
   void everyAnswerHasTheSafetyHeaders(String path) {
     HttpResponse<String> answer = browser.get(GATEWAY + path);
 

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Navigate, RouterProvider, useRouteError, type createBrowserRouter, type RouteObject } from 'react-router'
 import { RequestFailed } from './api/request'
 import { SIGNED_IN } from './session/person'
-import { CareShell, Needs, OutsideTheShell, SignedIn, StaffShell, whoIsSignedIn } from './session/Shells'
+import { CareShell, Home, Needs, OutsideTheShell, SignedIn, StaffShell, whoIsSignedIn } from './session/Shells'
 import { PageHeader, StateView, UiProvider } from './ui'
 
 const FRESH_FOR = 30_000
@@ -58,15 +58,18 @@ export const routes: RouteObject[] = [
             ErrorBoundary: PageFault,
             children: [
               { path: '/', element: <Navigate to="/console" replace /> },
-              {
-                element: <Needs permission="dashboard.use" />,
-                children: [{ path: '/console', lazy: async () => ({ Component: (await import('./notices/NoticesPage')).NoticesPage }) }],
-              },
+              { path: '/console', element: <Home /> },
               {
                 element: <Needs permission="user.manage" />,
                 children: [
                   { path: '/console/users', lazy: async () => ({ Component: (await import('./users/UsersPage')).UsersPage }) },
                   { path: '/console/users/new', lazy: async () => ({ Component: (await import('./users/NewUserPage')).NewUserPage }) },
+                ],
+              },
+              {
+                element: <Needs permission="ops.deadletter" />,
+                children: [
+                  { path: '/console/ops/dead-letters', lazy: async () => ({ Component: (await import('./ops/DeadLettersPage')).DeadLettersPage }) },
                 ],
               },
               { path: '*', element: <PlainPage title="Page not found" text="Check the address, or pick a page from the menu." /> },

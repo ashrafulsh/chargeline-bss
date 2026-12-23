@@ -25,6 +25,22 @@ spring:
               uri: ${chargeline.gateway.commerce}
               predicates:
                 - Path=/api/commerce/**
+            - id: charging
+              uri: http://${CHARGING_ADDRESS:127.0.0.1:21002}
+              predicates:
+                - Path=/api/charging/**
+            - id: mediation
+              uri: http://${MEDIATION_ADDRESS:127.0.0.1:21004}
+              predicates:
+                - Path=/api/mediation/**
+            - id: billing
+              uri: http://${BILLING_ADDRESS:127.0.0.1:21005}
+              predicates:
+                - Path=/api/billing/**
+            - id: insight
+              uri: http://${INSIGHT_ADDRESS:127.0.0.1:21006}
+              predicates:
+                - Path=/api/insight/**
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}

@@ -4,4 +4,4 @@ spring:
   application:
     name: mediation
   config:
-    import: classpath:platform.yaml
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
