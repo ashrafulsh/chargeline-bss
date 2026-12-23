@@ -25,6 +25,7 @@ class TenantScriptIT {
 
   @BeforeAll
   static void createTheTables() throws IOException {
+    LocalKeycloak.start();
     postgres = LocalPostgres.durable();
     String tables =
         Files.readString(
