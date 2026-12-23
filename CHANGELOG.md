@@ -15,9 +15,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Continuous integration with unit, integration, image and security jobs.
 - Reports with raw data of five experiments on charging, the bill run, the cut-off marker, the network port and generated TM Forum code. The profile `spikes` runs them at full size.
 - Shared parts of the web pages with one theme, own fonts and a gallery of every part in every state. The pages load per route, and the build refuses a page that is too heavy. See `docs/design.md`.
+- Sign-in with Keycloak through the gateway. The browser holds a session cookie and never a token; roles that handle money or access need a one-time code. See `docs/security/authorization.md`.
+- Several operators in one installation. The database refuses rows of another operator, also when a query forgets to filter. See `docs/security/tenancy.md`.
+- `scripts/tenant.sh` adds an operator to all services with its first administrator, and makes the demo operators and staff.
 
 ### Changed
 
+- Every call to a service needs a signed-in person. The API of service notices was open before.
 - Waiting service notices are sent to Kafka together, with one wait for the broker instead of one per notice.
 - The page of service notices uses the shared parts; a notice opens beside the list.
 - An unknown address typed in a browser shows the page "Page not found" with status 404. Programs still get a problem document.

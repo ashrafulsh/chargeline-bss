@@ -1,0 +1,75 @@
+# Sign-in and access
+
+How a person gets in, what the browser holds, and where a call is refused.
+
+## Sign-in
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant G as Gateway
+  participant K as Keycloak
+  participant R as Redis
+  participant S as Service
+  B->>G: GET /auth/login?return=/console
+  G->>R: new session with state, code verifier and return page
+  G-->>B: 302 to Keycloak
+  B->>K: password, and a one-time code for privileged roles
+  K-->>B: 302 to /auth/callback with a code
+  B->>G: code
+  G->>K: code, verifier and client secret
+  K-->>G: access, refresh and ID token
+  G->>R: tokens, under a new session id
+  G-->>B: 302 to the return page, cookie __Host-cl-session
+  B->>G: GET /api/commerce/v1/notices with the cookie
+  G->>S: the same call with the access token
+  S->>S: check signature, issuer, audience, time and tenant
+```
+
+The browser holds two cookies and no token. After a sign-out a third one, `__Host-cl-ask`, makes the next sign-in ask for the password.
+
+| Cookie | Holds | Flags |
+|---|---|---|
+| `__Host-cl-session` | a random session number | `Secure`, `HttpOnly`, `SameSite=Lax` |
+| `__Host-cl-csrf` | the proof that a write comes from our page | `Secure`, `SameSite=Lax`, readable by our page |
+
+- Every write must repeat the second cookie in the header `X-XSRF-TOKEN`. Without it the answer is 403 `request.foreign`.
+- The return page may only be `/console` or `/care` or a page below them. Everything else becomes `/console`.
+- The gateway removes `Authorization`, `Cookie` and the proof header that a browser sends before it calls a service.
+
+## Times
+
+| What | How long |
+|---|---|
+| Access token | 5 minutes; the gateway renews it when less than 30 seconds are left |
+| Session without use | 30 minutes |
+| Session in total | 8 hours; Keycloak refuses to renew after that |
+
+## How a session ends
+
+| Reason | What happens |
+|---|---|
+| The person signs out | The session is deleted from Redis and the login at Keycloak ends. The next sign-in in this browser asks for the password, also when Keycloak did not answer during the sign-out |
+| An administrator ends the login in Keycloak | Keycloak sends a signed logout message to `/auth/backchannel-logout`; every session of that login is deleted |
+| A role is given with `scripts/identity.py` | Every login of the person ends, so a role that needs a one-time code cannot be used without one |
+| Keycloak refuses to renew | The session is deleted, the next call gets 401 and the page leads to the login |
+
+An access token that a service already received stays valid until its 5 minutes are over. No service asks Keycloak for each call.
+
+## Roles
+
+The access token names the roles of the person and nothing else that Keycloak knows about them. These roles need a one-time code besides the password: `tenant-admin`, `finance-controller`, `billing-operator`, `agent-supervisor`, `ra-analyst`, `auditor` and `platform-admin`.
+
+`tenant_id` and `customer_id` are attributes that only an administrator can change. When a person tries it through the account page the value stays as it was, and a test proves it.
+
+## Refusals
+
+| Status | Type | Meaning |
+|---|---|---|
+| 401 | `login.required` | nobody is signed in, or the session has ended |
+| 403 | `request.foreign` | a write without the proof header |
+| 403 | `access.denied` | signed in, but not allowed |
+| 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, or a service has no signing keys yet |
+| 503 | `sessions.unavailable` | the session store does not answer |
+
+Every refusal is a problem document whose `type` starts with `urn:chargeline:problem:`.
