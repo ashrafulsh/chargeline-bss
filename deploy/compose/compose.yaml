@@ -31,6 +31,12 @@ services:
     networks: [inside, outside]
     environment:
       COMMERCE_ADDRESS: commerce:21001
+      KEYCLOAK_ADDRESS: http://keycloak:8080
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    secrets: [keycloak_gateway_client, redis_password]
+    depends_on:
+      redis: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21000/actuator/health/readiness"]
@@ -254,17 +260,20 @@ services:
     networks: [inside]
     entrypoint: ["/bin/bash", "-c"]
     command:
-      - KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)" exec /opt/keycloak/bin/kc.sh start-dev
+      - KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)" GATEWAY_CLIENT_SECRET="$$(cat /run/secrets/keycloak_gateway_client)" exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_HEALTH_ENABLED: "true"
       KC_HOSTNAME: http://localhost:21016
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      GATEWAY_ADDRESS: http://localhost:21000
+      GATEWAY_INSIDE_ADDRESS: http://gateway:21000
       JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=55
-    secrets: [keycloak_admin]
+    secrets: [keycloak_admin, keycloak_gateway_client]
     tmpfs: ["/tmp:size=64m,mode=1777"]
     volumes:
       - ./keycloak/HealthProbe.java:/probe/HealthProbe.java:ro
+      - ./keycloak/realm.json:/opt/keycloak/data/import/chargeline-realm.json:ro
       - keycloak-data:/opt/keycloak/data
       - keycloak-build:/opt/keycloak/lib/quarkus
     healthcheck:
@@ -351,5 +360,6 @@ secrets:
   redis_conf: { file: ../../.local/secrets/redis_conf }
   redis_password: { file: ../../.local/secrets/redis_password }
   keycloak_admin: { file: ../../.local/secrets/keycloak_admin }
+  keycloak_gateway_client: { file: ../../.local/secrets/keycloak_gateway_client }
   elasticsearch_password: { file: ../../.local/secrets/elasticsearch_password }
   grafana_admin: { file: ../../.local/secrets/grafana_admin }
