@@ -141,7 +141,7 @@ jobs:
           scripts/stack.sh status
           docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
       - if: failure()
-        run: scripts/stack.sh logs commerce && scripts/stack.sh logs gateway
+        run: scripts/stack.sh logs commerce && scripts/stack.sh logs gateway && scripts/stack.sh logs keycloak
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: browser-report, path: e2e/playwright-report, retention-days: 7 }

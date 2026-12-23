@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
+import { signIn } from './staff.ts'
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page, 'nadia.agent')
+})
 
 test('the gallery of parts is not in production', async ({ page }) => {
   await page.goto('/dev/ui')

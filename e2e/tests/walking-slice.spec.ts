@@ -2,13 +2,15 @@ import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { seriousFindings } from './axe.ts'
 import { count } from './database.ts'
+import { signIn } from './staff.ts'
 
 const stored = "select count(*) from service_notice where body = :'value'"
 const delivered = "select count(*) from service_notice n join notice_delivery d on d.notice_id = n.id where n.body = :'value'"
 
 let browserErrors: string[] = []
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
+  await signIn(page, 'nadia.agent')
   browserErrors = []
   page.on('console', (message) => {
     if (message.type() === 'error') browserErrors.push(message.text())
