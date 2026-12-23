@@ -179,6 +179,52 @@ test('an unlock that fails is not shown as done', async () => {
   expect(screen.getByRole('button', { name: 'Unlock login' })).toBeTruthy()
 })
 
+test('a new name is saved alone, and the list shows it', async () => {
+  const renamed = { ...NADIA, lastName: "O'Hara" }
+  answers[`PATCH ${USERS}/u-nadia`] = [200, { version: 'v2', user: renamed, roles: ['agent'] }]
+  open('/console/users?open=u-nadia')
+  const drawer = within(await screen.findByRole('dialog'))
+  const last = await drawer.findByLabelText<HTMLInputElement>('Last name')
+  expect(last.value).toBe('Brook')
+  await userEvent.clear(last)
+  await userEvent.click(drawer.getByRole('button', { name: 'Save name' }))
+  expect(await drawer.findByText('Write the last name.')).toBeTruthy()
+  expect(sent('PATCH')).toEqual([])
+  answers[`GET ${USERS}`] = [200, { items: [renamed, OTTO] }]
+  await userEvent.type(last, "O'Hara")
+  await userEvent.click(drawer.getByRole('button', { name: 'Save name' }))
+  expect(await drawer.findByText('Name saved.')).toBeTruthy()
+  expect(sent('PATCH')).toEqual([[`${USERS}/u-nadia`, { firstName: 'Nadia', lastName: "O'Hara" }]])
+  expect(await screen.findByRole('row', { name: /Nadia O'Hara/, hidden: true })).toBeTruthy()
+})
+
+test('a name that somebody else changed meanwhile is shown before it can be overwritten', async () => {
+  answers[`PATCH ${USERS}/u-nadia`] = [412, { status: 412, detail: 'Somebody changed this login meanwhile.' }]
+  open('/console/users?open=u-nadia')
+  const drawer = within(await screen.findByRole('dialog'))
+  await userEvent.type(await drawer.findByLabelText('First name'), 'x')
+  answers[`GET ${USERS}/u-nadia`] = [200, { version: 'v2', user: { ...NADIA, firstName: 'Nadja' }, roles: ['agent'] }]
+  await userEvent.click(drawer.getByRole('button', { name: 'Save name' }))
+  await userEvent.click(await drawer.findByRole('button', { name: /newer/i }))
+  await waitFor(() => {
+    expect(drawer.getByLabelText<HTMLInputElement>('First name').value).toBe('Nadja')
+  })
+})
+
+test('loading a newer name brings the newer roles too, so an old role is not given back', async () => {
+  answers[`PATCH ${USERS}/u-nadia`] = [412, { status: 412, detail: 'Somebody changed this login meanwhile.' }]
+  open('/console/users?open=u-nadia')
+  const drawer = within(await screen.findByRole('dialog'))
+  await userEvent.type(await drawer.findByLabelText('First name'), 'x')
+  answers[`GET ${USERS}/u-nadia`] = [200, { version: 'v2', user: NADIA, roles: ['auditor'] }]
+  await userEvent.click(drawer.getByRole('button', { name: 'Save name' }))
+  await userEvent.click(await drawer.findByRole('button', { name: /newer/i }))
+  await waitFor(() => {
+    expect(drawer.getByRole<HTMLInputElement>('checkbox', { name: /^Auditor/ }).checked).toBe(true)
+  })
+  expect(drawer.getByRole<HTMLInputElement>('checkbox', { name: /^Agent Serves/ }).checked).toBe(false)
+})
+
 test('a person whose roles cannot be read gets no form', async () => {
   answers[`GET ${USERS}/u-nadia`] = [404, { status: 404, detail: 'There is no such login.' }]
   open('/console/users?open=u-nadia')

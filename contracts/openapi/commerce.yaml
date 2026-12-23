@@ -255,6 +255,8 @@ components:
       type: object
       minProperties: 1
       properties:
+        firstName: { $ref: "#/components/schemas/PersonName" }
+        lastName: { $ref: "#/components/schemas/PersonName" }
         enabled: { type: boolean }
         roles: { $ref: "#/components/schemas/StaffRoles" }
     Operator:

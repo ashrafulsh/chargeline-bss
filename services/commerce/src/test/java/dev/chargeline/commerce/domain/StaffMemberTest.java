@@ -1,5 +1,6 @@
 package dev.chargeline.commerce.domain;
 
+import static dev.chargeline.commerce.domain.StaffMember.Change.ofAccess;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -71,21 +72,19 @@ class StaffMemberTest {
 
   @Test
   void everybodyHasARole() {
-    StaffMember member = StaffMember.hire("mara", "Mara", "Voss", AGENT);
-
     refused(() -> StaffMember.hire("mara", "Mara", "Voss", null));
     refused(() -> StaffMember.hire("mara", "Mara", "Voss", Set.of()));
-    refused(() -> member.changed(true, Set.of()));
-    refused(() -> member.changed(null, null));
+    refused(() -> ofAccess(true, Set.of()));
+    refused(() -> ofAccess(null, null));
   }
 
   @Test
   void whatIsNotNamedStaysAsItWas() {
     StaffMember member = StaffMember.hire("mara", "Mara", "Voss", AGENT);
 
-    assertThat(member.changed(false, null))
+    assertThat(member.changed(ofAccess(false, null)))
         .isEqualTo(new StaffMember(member.login(), false, AGENT));
-    assertThat(member.changed(null, Set.of("auditor")))
+    assertThat(member.changed(ofAccess(null, Set.of("auditor"))))
         .isEqualTo(new StaffMember(member.login(), true, Set.of("auditor")));
   }
 
@@ -94,13 +93,27 @@ class StaffMemberTest {
     StaffMember admin = StaffMember.hire("ada", "Ada", "Larkin", Set.of("tenant-admin", "agent"));
 
     assertThat(admin.administrates()).isTrue();
-    assertThat(admin.changed(false, null).administrates()).isFalse();
-    assertThat(admin.changed(null, AGENT).administrates()).isFalse();
+    assertThat(admin.changed(ofAccess(false, null)).administrates()).isFalse();
+    assertThat(admin.changed(ofAccess(null, AGENT)).administrates()).isFalse();
   }
 
   private static void refused(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
     assertThatThrownBy(call)
         .isInstanceOfSatisfying(
             UserRefused.class, refusal -> assertThat(refusal.reason()).isEqualTo(Reason.INVALID));
+  }
+
+  @Test
+  void aNameIsCheckedWhenItChangesToo() {
+    StaffMember member = StaffMember.hire("ada", "Ada", "Larkin", AGENT);
+
+    StaffMember renamed = member.changed(new StaffMember.Change("Zo\u00eb", "O'Hara", null, null));
+
+    assertThat(renamed.login()).isEqualTo(new StaffMember.Login(null, "ada", "Zo\u00eb", "O'Hara"));
+    assertThat(renamed.roles()).isEqualTo(AGENT);
+    assertThat(renamed.enabled()).isTrue();
+    refused(() -> new StaffMember.Change("", null, null, null));
+    refused(() -> new StaffMember.Change(null, "a\ud800b", null, null));
+    refused(() -> new StaffMember.Change(null, "a\nb", null, null));
   }
 }

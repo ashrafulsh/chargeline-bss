@@ -2,19 +2,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { createUser, getListUsersQueryKey, type NewUser } from '../generated/commerce'
 import { Button, Flex, FormField, FormPage, IdText, Input, LinkButton, PageHeader } from '../ui'
+import { NameFields } from './names'
 import { RolesField } from './roles'
 
 const USERNAME = /^(?=.{3,40}$)[a-z0-9]+([.-][a-z0-9]+)*$/
-const LONGEST_NAME = 60
 
 interface Created {
   name: string
   username: string
   password: string
-}
-
-function checkName(which: string) {
-  return (value: unknown) => (typeof value === 'string' && value.trim() ? undefined : `Write the ${which} name.`)
 }
 
 function checkUsername(value: unknown) {
@@ -73,12 +69,7 @@ export function NewUserPage() {
     <>
       <PageHeader title="New staff login" />
       <FormPage<NewUser> submit="Create login" saved="" failureTitle="The login was not created" onSave={create}>
-        <FormField name="firstName" label="First name" check={checkName('first')}>
-          <Input autoComplete="off" maxLength={LONGEST_NAME} />
-        </FormField>
-        <FormField name="lastName" label="Last name" check={checkName('last')}>
-          <Input autoComplete="off" maxLength={LONGEST_NAME} />
-        </FormField>
+        <NameFields />
         <FormField name="username" label="Username" check={checkUsername}>
           <Input autoComplete="off" autoCapitalize="none" spellCheck={false} />
         </FormField>

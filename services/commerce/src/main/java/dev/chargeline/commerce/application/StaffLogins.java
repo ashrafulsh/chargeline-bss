@@ -4,7 +4,6 @@ import dev.chargeline.commerce.domain.StaffMember;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 public interface StaffLogins {
@@ -21,7 +20,7 @@ public interface StaffLogins {
 
   UUID create(UUID tenant, StaffMember member, String password);
 
-  void apply(UUID id, Boolean enabled, Set<String> roles);
+  void apply(UUID id, StaffMember.Change change);
 
   boolean removeUnfinished(UUID tenant, String username, Instant createdBefore);
 

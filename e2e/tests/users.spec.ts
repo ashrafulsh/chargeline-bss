@@ -23,6 +23,18 @@ test('an agent of another operator gets no list either', async ({ page }) => {
   expect(await answer.json()).toMatchObject({ permission: 'user.manage' })
 })
 
+async function loginsAfter(page: Page, step: () => Promise<unknown>) {
+  const answer = page.waitForResponse((response) => new URL(response.url()).pathname === USERS && response.request().method() === 'GET')
+  await step()
+  const { items } = (await (await answer).json()) as { items: { username: string }[] }
+  return items.map((user) => user.username)
+}
+
+async function turnTo(page: Page, username: string, step: () => Promise<unknown>) {
+  let names = await loginsAfter(page, step)
+  while (!names.includes(username)) names = await loginsAfter(page, () => page.getByRole('button', { name: 'Next page' }).click())
+}
+
 async function hire(page: Page, username: string) {
   await page.getByRole('link', { name: 'Add a login' }).click()
   await page.getByRole('button', { name: 'Create login' }).click()
@@ -47,6 +59,7 @@ test('an administrator adds a login, the person starts to work, and a lock ends 
   const username = `ida.${randomUUID().slice(0, 8)}`
   await signInWithCode(page, 'admin.larkfield', '/console/users')
   await expect(page.getByRole('heading', { level: 1, name: 'Staff logins' })).toBeVisible()
+  await turnTo(page, 'nadia.agent', () => page.reload())
   await expect(page.getByRole('row', { name: /nadia\.agent/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /sam\.agent/ })).toHaveCount(0)
   expect(await seriousFindings(page)).toEqual([])
@@ -64,14 +77,16 @@ test('an administrator adds a login, the person starts to work, and a lock ends 
   await expect(theirs.getByText('Ida Berg')).toBeVisible()
   expect((await theirs.request.get('/auth/me')).status()).toBe(200)
 
-  await page.getByRole('link', { name: 'Back to staff logins' }).click()
+  await turnTo(page, 'admin.larkfield', () => page.getByRole('link', { name: 'Back to staff logins' }).click())
   await expect(page.getByRole('row', { name: /admin\.larkfield/ })).toBeVisible()
+  await turnTo(page, username, () => page.reload())
   const theirRow = page.getByRole('row', { name: username })
-  await expect(async () => {
-    if (!(await theirRow.isVisible())) await page.getByRole('button', { name: 'Next page' }).click({ timeout: 1000 })
-    await expect(theirRow).toBeVisible({ timeout: 1000 })
-  }).toPass()
   await theirRow.click()
+  await page.getByLabel('Last name').fill('Berggren')
+  await page.getByRole('button', { name: 'Save name' }).click()
+  await expect(page.getByText('Name saved.')).toBeVisible()
+  await expect(page.getByRole('row', { name: `Ida Berggren ${username}` })).toBeVisible()
+  expect((await theirs.request.get('/auth/me')).status()).toBe(200)
   await page.getByRole('button', { name: 'Lock login' }).click()
   await page.getByRole('dialog', { name: `Lock login: ${username}` }).getByRole('button', { name: 'Lock login' }).click()
   await expect(page.getByRole('button', { name: 'Unlock login' })).toBeVisible()
