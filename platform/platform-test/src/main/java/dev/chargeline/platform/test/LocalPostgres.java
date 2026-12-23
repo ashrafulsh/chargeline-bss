@@ -77,6 +77,10 @@ public final class LocalPostgres implements AutoCloseable {
     return passwords.get("postgres_" + role);
   }
 
+  public String containerId() {
+    return container.getContainerId();
+  }
+
   public void kill() {
     container.getDockerClient().killContainerCmd(container.getContainerId()).exec();
   }
@@ -109,7 +113,7 @@ public final class LocalPostgres implements AutoCloseable {
     return new PostgreSQLContainer(PinnedImages.named("POSTGRES", "postgres"));
   }
 
-  private static int freePort() {
+  static int freePort() {
     try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
       return socket.getLocalPort();
     } catch (IOException refused) {

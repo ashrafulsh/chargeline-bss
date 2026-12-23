@@ -1,14 +1,12 @@
 package dev.chargeline.platform.test;
 
 import java.util.List;
-import java.util.stream.Stream;
 import org.apache.kafka.clients.admin.Admin;
 import org.springframework.boot.resttestclient.autoconfigure.RestTestClientBuilderCustomizer;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.kafka.core.KafkaAdmin;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 
@@ -59,28 +57,20 @@ public final class LocalServices
   }
 
   public static void pauseKafka() {
-    pause(KAFKA);
+    Pauses.pause(KAFKA);
   }
 
   public static void pausePostgres() {
-    pause(POSTGRES.container());
+    Pauses.pause(POSTGRES.container());
   }
 
   public static void resumeAll() {
-    Stream.of(POSTGRES.container(), KAFKA)
-        .filter(container -> container.getCurrentContainerInfo().getState().getPaused())
-        .forEach(
-            container ->
-                container.getDockerClient().unpauseContainerCmd(container.getContainerId()).exec());
+    Pauses.resume(POSTGRES.container(), KAFKA);
   }
 
   public static void deleteTopic(KafkaAdmin kafkaAdmin, String topic) {
     try (Admin admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {
       admin.deleteTopics(List.of(topic)).all().toCompletionStage().toCompletableFuture().join();
     }
-  }
-
-  private static void pause(GenericContainer<?> container) {
-    container.getDockerClient().pauseContainerCmd(container.getContainerId()).exec();
   }
 }

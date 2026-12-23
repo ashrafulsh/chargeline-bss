@@ -6,9 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.testcontainers.utility.DockerImageName;
 
-final class PinnedImages {
+public final class PinnedImages {
 
-  static final Path REPOSITORY = repository(Path.of("").toAbsolutePath());
+  public static final Path REPOSITORY = repository(Path.of("").toAbsolutePath());
 
   private PinnedImages() {}
 

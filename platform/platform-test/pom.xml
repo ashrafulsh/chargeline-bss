@@ -53,12 +53,15 @@
             <exclude>dev/chargeline/platform/test/ContainerJvm*</exclude>
             <exclude>dev/chargeline/platform/test/HealthContract*</exclude>
             <exclude>dev/chargeline/platform/test/LayerRules*</exclude>
+            <exclude>dev/chargeline/platform/test/LocalLogin*</exclude>
             <exclude>dev/chargeline/platform/test/LocalPostgres*</exclude>
             <exclude>dev/chargeline/platform/test/LocalServices*</exclude>
             <exclude>dev/chargeline/platform/test/OpenApiContract*</exclude>
+            <exclude>dev/chargeline/platform/test/Pauses*</exclude>
             <exclude>dev/chargeline/platform/test/PinnedImages*</exclude>
             <exclude>dev/chargeline/platform/test/RlsCoverage*</exclude>
             <exclude>dev/chargeline/platform/test/TestIdentity*</exclude>
+            <exclude>dev/chargeline/platform/test/TestBrowser*</exclude>
             <exclude>dev/chargeline/platform/test/TestCertificates*</exclude>
           </excludes>
         </configuration>

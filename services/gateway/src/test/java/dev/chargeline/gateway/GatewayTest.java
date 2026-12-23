@@ -1,0 +1,40 @@
+package dev.chargeline.gateway;
+
+import dev.chargeline.platform.test.LocalLogin;
+import dev.chargeline.platform.test.TestBrowser;
+import java.util.stream.Collectors;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+@SpringBootTest(
+    webEnvironment = WebEnvironment.DEFINED_PORT,
+    properties = {
+      "spring.http.clients.read-timeout=1s",
+      "chargeline.gateway.hosts=localhost,host.docker.internal"
+    })
+@ContextConfiguration(initializers = LocalLogin.class)
+@AutoConfigureRestTestClient
+abstract class GatewayTest {
+
+  static final String GATEWAY = LocalLogin.gatewayAddress();
+
+  @DynamicPropertySource
+  static void pointAtTheStub(DynamicPropertyRegistry settings) {
+    settings.add("COMMERCE_ADDRESS", StubCommerce::address);
+  }
+
+  static void signedIn(TestBrowser browser, HttpHeaders headers) {
+    headers.set(
+        "Cookie",
+        browser.cookies().entrySet().stream()
+            .filter(cookie -> cookie.getKey().startsWith("__Host-cl-"))
+            .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+            .collect(Collectors.joining("; ")));
+    headers.set("X-XSRF-TOKEN", browser.cookies().get("__Host-cl-csrf"));
+  }
+}
