@@ -143,6 +143,11 @@ test('filters without a match do not claim that there is no data', () => {
   expect(screen.queryByText('No bills yet')).toBeNull()
 })
 
+test('choosing another list is not a filter without a match', () => {
+  show(table({ data: [] }, { otherLists: ['service'] }), '/?service=billing')
+  expect(screen.getByText('No bills yet')).toBeTruthy()
+})
+
 test('a table without optional columns has no empty bar above it', () => {
   const { container } = show(table({}, { columns: COLUMNS.slice(0, 2) }))
   expect(container.querySelector('.cl-table-tools')).toBeNull()

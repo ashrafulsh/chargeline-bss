@@ -24,6 +24,10 @@ function sent(method: string) {
   return server.mock.calls.filter(([, options]) => options?.method === method).map(([url, options]) => [url, JSON.parse(options?.body as string) as unknown])
 }
 
+function versions() {
+  return server.mock.calls.filter(([, options]) => options?.method === 'PATCH').map(([, options]) => new Headers(options?.headers).get('If-Match'))
+}
+
 function theQuestion() {
   const question = screen.getByText('Lock login: nadia.agent').closest<HTMLElement>('[role=dialog]')
   return within(question as HTMLElement)
@@ -33,8 +37,8 @@ beforeEach(() => {
   answers = {
     'GET /auth/me': [200, ADA],
     [`GET ${USERS}`]: [200, { items: [NADIA, OTTO] }],
-    [`GET ${USERS}/u-nadia`]: [200, { user: NADIA, roles: ['agent'] }],
-    [`GET ${USERS}/u-otto`]: [200, { user: OTTO, roles: ['agent-supervisor'] }],
+    [`GET ${USERS}/u-nadia`]: [200, { version: 'v1', user: NADIA, roles: ['agent'] }],
+    [`GET ${USERS}/u-otto`]: [200, { version: 'v1', user: OTTO, roles: ['agent-supervisor'] }],
   }
   server.mockImplementation((url, options) => {
     const [status, content] = answers[`${options?.method ?? 'GET'} ${url as string}`] ?? [404, { status: 404, detail: `nothing at ${url as string}` }]
@@ -56,15 +60,15 @@ test('the list says who can sign in', async () => {
 })
 
 test('the next page starts where the server said', async () => {
-  answers[`GET ${USERS}`] = [200, { items: [NADIA], next: 25 }]
-  answers[`GET ${USERS}?after=25`] = [200, { items: [OTTO] }]
+  answers[`GET ${USERS}`] = [200, { items: [NADIA], next: 'mark-1' }]
+  answers[`GET ${USERS}?after=mark-1`] = [200, { items: [OTTO] }]
   open('/console/users')
   await userEvent.click(await screen.findByRole('button', { name: 'Next page' }))
   expect(await screen.findByRole('row', { name: /Otto Crane/ })).toBeTruthy()
 })
 
 test('new roles are saved for the open person only when they are asked for', async () => {
-  answers[`PATCH ${USERS}/u-nadia`] = [200, { user: NADIA, roles: ['agent', 'auditor'] }]
+  answers[`PATCH ${USERS}/u-nadia`] = [200, { version: 'v1', user: NADIA, roles: ['agent', 'auditor'] }]
   open('/console/users?open=u-nadia')
   const drawer = within(await screen.findByRole('dialog'))
   expect((await drawer.findByRole<HTMLInputElement>('checkbox', { name: /^Agent Serves/ })).checked).toBe(true)
@@ -75,6 +79,41 @@ test('new roles are saved for the open person only when they are asked for', asy
   expect(sent('PATCH')).toEqual([[`${USERS}/u-nadia`, { roles: ['agent', 'auditor'] }]])
 })
 
+test('roles that somebody else changed meanwhile are shown before they can be overwritten', async () => {
+  answers[`PATCH ${USERS}/u-nadia`] = [412, { status: 412, detail: 'Somebody changed this login meanwhile.' }]
+  open('/console/users?open=u-nadia')
+  const drawer = within(await screen.findByRole('dialog'))
+  await userEvent.click(await drawer.findByRole('checkbox', { name: /^Auditor/ }))
+  answers[`GET ${USERS}/u-nadia`] = [200, { version: 'v2', user: NADIA, roles: ['billing-operator'] }]
+  await userEvent.click(drawer.getByRole('button', { name: 'Save roles' }))
+  await userEvent.click(await drawer.findByRole('button', { name: /newer/i }))
+  await waitFor(() => {
+    expect(drawer.getAllByRole<HTMLInputElement>('checkbox', { checked: true }).map((box) => box.value)).toEqual(['billing-operator'])
+  })
+  await userEvent.click(drawer.getByRole('checkbox', { name: /^Auditor/ }))
+  await userEvent.click(drawer.getByRole('button', { name: 'Save roles' }))
+  await waitFor(() => {
+    expect(versions()).toEqual(['"v1"', '"v2"'])
+  })
+})
+
+test('a lock of a login that changed meanwhile says so, and the second try is sent for the newer one', async () => {
+  answers[`PATCH ${USERS}/u-nadia`] = [412, { status: 412, detail: 'Somebody changed this login meanwhile.' }]
+  open('/console/users?open=u-nadia')
+  await userEvent.click(await screen.findByRole('button', { name: 'Lock login' }))
+  answers[`GET ${USERS}/u-nadia`] = [200, { version: 'v2', user: NADIA, roles: ['auditor'] }]
+  const question = theQuestion()
+  await userEvent.click(question.getByRole('button', { name: 'Lock login' }))
+  expect(await question.findByText('Somebody changed this login meanwhile.')).toBeTruthy()
+  await waitFor(() => {
+    expect(server.mock.calls.filter(([url]) => url === `${USERS}/u-nadia`).length).toBeGreaterThan(1)
+  })
+  await userEvent.click(question.getByRole('button', { name: /Lock login$/ }))
+  await waitFor(() => {
+    expect(versions()).toEqual(['"v1"', '"v2"'])
+  })
+})
+
 test('a login that is opened again shows the roles of now and no forgotten ticks', async () => {
   const router = open('/console/users?open=u-nadia')
   await userEvent.click(await screen.findByRole('checkbox', { name: /^Billing operator/ }))
@@ -82,7 +121,7 @@ test('a login that is opened again shows the roles of now and no forgotten ticks
   await waitFor(() => {
     expect(screen.queryByRole('checkbox', { hidden: true })).toBeNull()
   })
-  answers[`GET ${USERS}/u-nadia`] = [200, { user: NADIA, roles: ['auditor'] }]
+  answers[`GET ${USERS}/u-nadia`] = [200, { version: 'v1', user: NADIA, roles: ['auditor'] }]
   await act(() => router.navigate('/console/users?open=u-nadia'))
   await waitFor(() => {
     expect(screen.getAllByRole<HTMLInputElement>('checkbox', { checked: true }).map((box) => box.value)).toEqual(['auditor'])
@@ -100,7 +139,7 @@ test('a person without any role is refused before it is sent', async () => {
 
 test('a login is locked after a confirmation, and the list shows it', async () => {
   const locked = { ...NADIA, enabled: false }
-  answers[`PATCH ${USERS}/u-nadia`] = [200, { user: locked, roles: ['agent'] }]
+  answers[`PATCH ${USERS}/u-nadia`] = [200, { version: 'v1', user: locked, roles: ['agent'] }]
   open('/console/users?open=u-nadia')
   await userEvent.click(await screen.findByRole('button', { name: 'Lock login' }))
   expect(sent('PATCH')).toEqual([])
@@ -125,7 +164,7 @@ test('a refused lock says why and leaves the login open', async () => {
 })
 
 test('a locked login is unlocked with one click', async () => {
-  answers[`PATCH ${USERS}/u-otto`] = [200, { user: { ...OTTO, enabled: true }, roles: ['agent-supervisor'] }]
+  answers[`PATCH ${USERS}/u-otto`] = [200, { version: 'v1', user: { ...OTTO, enabled: true }, roles: ['agent-supervisor'] }]
   open('/console/users?open=u-otto')
   await userEvent.click(await screen.findByRole('button', { name: 'Unlock login' }))
   expect(await screen.findByRole('button', { name: 'Lock login' })).toBeTruthy()

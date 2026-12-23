@@ -50,3 +50,7 @@ export async function request<T>(url: string, options: RequestInit): Promise<T> 
   }
   return content as T
 }
+
+export function ifStill(version: string) {
+  return { headers: { 'If-Match': `"${version}"` } }
+}

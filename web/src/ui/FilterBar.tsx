@@ -6,7 +6,7 @@ const SETTLE_MILLIS = 300
 
 export type Filter =
   | { type: 'search'; name: string; label: string }
-  | { type: 'choice'; name: string; label: string; options: { value: string; label: string }[] }
+  | { type: 'choice'; name: string; label: string; options: { value: string; label: string }[]; initial?: string }
 
 interface FieldProps {
   id: string
@@ -56,7 +56,16 @@ function FilterField({ filter, value, onChange }: { filter: Filter; value: strin
       {filter.type === 'search' ? (
         <SearchField id={id} value={value} onChange={onChange} />
       ) : (
-        <Select id={id} allowClear placeholder="All" value={value || null} options={filter.options} onChange={(chosen) => { onChange(chosen ?? '') }} />
+        <Select
+          id={id}
+          allowClear={filter.initial === undefined}
+          placeholder="All"
+          value={value || (filter.initial ?? null)}
+          options={filter.options}
+          onChange={(chosen) => {
+            onChange(chosen ?? '')
+          }}
+        />
       )}
     </div>
   )
@@ -65,7 +74,8 @@ function FilterField({ filter, value, onChange }: { filter: Filter; value: strin
 export function FilterBar({ filters }: { filters: Filter[] }) {
   const { params, change } = useAddress()
   const [cleared, setCleared] = useState(0)
-  const used = filters.some(({ name }) => params.has(name))
+  const clearable = filters.filter((filter) => filter.type === 'search' || filter.initial === undefined)
+  const used = clearable.some(({ name }) => params.has(name))
   return (
     <div role="search" className="cl-filters">
       {filters.map((filter) => (
@@ -83,7 +93,7 @@ export function FilterBar({ filters }: { filters: Filter[] }) {
           type="link"
           onClick={() => {
             setCleared(cleared + 1)
-            change(Object.fromEntries(filters.map(({ name }) => [name, undefined])))
+            change(Object.fromEntries(clearable.map(({ name }) => [name, undefined])))
           }}
         >
           Clear filters
