@@ -16,7 +16,8 @@ trivy() {
 }
 
 secrets() {
-  docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image GITLEAKS)" git --redact --no-banner .
+  docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image GITLEAKS)" git --redact --no-banner \
+    --log-opts="--full-history --branches --remotes --tags HEAD" .
 }
 
 semgrep() {
