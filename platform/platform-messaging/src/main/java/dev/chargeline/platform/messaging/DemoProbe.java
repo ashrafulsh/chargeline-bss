@@ -107,6 +107,7 @@ class DemoProbe {
   static class Controller {
 
     private final Outbox outbox;
+    private final Audit audit;
     private final TransactionTemplate transaction;
     private final TenantDirectory tenants;
     private final EventTopic topic;
@@ -114,11 +115,13 @@ class DemoProbe {
 
     Controller(
         Outbox outbox,
+        Audit audit,
         TransactionTemplate transaction,
         TenantDirectory tenants,
         EventTopic probeTopic,
         JobQueue probeQueue) {
       this.outbox = outbox;
+      this.audit = audit;
       this.transaction = transaction;
       this.tenants = tenants;
       this.topic = probeTopic;
@@ -141,10 +144,23 @@ class DemoProbe {
                           HttpStatus.CONFLICT, "tenant-missing", "There is no operator yet."));
       Message message =
           new Message(NAME, "platform.probe", 1, new Content(probe.label(), probe.failures()));
-      List<UUID> sent =
+      UUID sent =
           TenantContext.call(
-              tenant, () -> transaction.execute(status -> write(probe.destination(), message)));
-      return ResponseEntity.accepted().body(new Sent(sent.getFirst()));
+              tenant,
+              () ->
+                  transaction.execute(
+                      status -> {
+                        UUID id = write(probe.destination(), message).getFirst();
+                        audit.record(
+                            Change.of("probe.send", "message", id.toString())
+                                .to(
+                                    Map.of(
+                                        "destination", probe.destination(),
+                                        "label", probe.label(),
+                                        "failures", probe.failures())));
+                        return id;
+                      }));
+      return ResponseEntity.accepted().body(new Sent(sent));
     }
 
     private List<UUID> write(String destination, Message message) {

@@ -13,11 +13,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.concurrent.FutureTask;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 class RoundTripsTest {
 
@@ -90,6 +93,31 @@ class RoundTripsTest {
             });
     assertThat(count).isEqualTo(2);
     assertThat(trips.seen()).containsOnly("GET http://other/things");
+  }
+
+  @Test
+  void aRequestServedMeanwhileCountsAndWorkInTheBackgroundDoesNot() throws Exception {
+    trips.during(
+        () -> {
+          elsewhere(() -> execute("select 'background'"));
+          elsewhere(
+              () -> {
+                RequestContextHolder.setRequestAttributes(mock(RequestAttributes.class));
+                execute("select 'request'");
+              });
+        });
+    assertThat(trips.seen()).containsExactly("select 'request'");
+  }
+
+  private static void elsewhere(RoundTrips.Work<SQLException> work) throws Exception {
+    FutureTask<Void> task =
+        new FutureTask<>(
+            () -> {
+              work.run();
+              return null;
+            });
+    Thread.ofPlatform().start(task);
+    task.get();
   }
 
   @Test

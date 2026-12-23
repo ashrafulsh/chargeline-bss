@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -24,6 +25,8 @@ class DemoProbeIT extends MessagingTest {
 
   @Autowired private RestTestClient client;
 
+  private String browser = "203.0.113.7";
+
   @ParameterizedTest
   @ValueSource(strings = {"kafka", "rabbit"})
   void aProbeLeavesTheOutboxAndIsSeenOnce(String destination) {
@@ -31,6 +34,28 @@ class DemoProbeIT extends MessagingTest {
 
     awaitSent(List.of(id), PATIENCE);
     await().atMost(PATIENCE).until(() -> seen(id) == 1);
+    assertThat(labelAndAddress(id)).containsExactly("hello 203.0.113.7");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"nowhere, hello", "fe80::1%eth0, hello fe80::1", "2001:DB8:0::1, hello 2001:db8::1"})
+  void anAddressThatIsNoneStopsNothing(String address, String kept) {
+    browser = address;
+    UUID id = sent("kafka", "hello", 0);
+
+    assertThat(labelAndAddress(id)).containsExactly(kept);
+  }
+
+  private List<String> labelAndAddress(UUID probe) {
+    return effects.inTenant(
+        () ->
+            database
+                .sql(
+                    "select concat_ws(' ', after ->> 'label', host(source_ip)) from audit_entry"
+                        + " where action = 'probe.send' and subject_id = ?")
+                .param(probe.toString())
+                .query(String.class)
+                .list());
   }
 
   @ParameterizedTest
@@ -87,6 +112,7 @@ class DemoProbeIT extends MessagingTest {
             .headers(
                 headers ->
                     headers.setBearerAuth(LocalServices.identity().withoutTenant("platform-admin")))
+            .header("X-Forwarded-For", browser)
             .contentType(MediaType.APPLICATION_JSON);
     EntityExchangeResult<String> answer =
         (body == null ? request : request.body(body))

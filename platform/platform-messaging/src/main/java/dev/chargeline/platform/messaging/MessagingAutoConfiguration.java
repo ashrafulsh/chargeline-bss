@@ -63,6 +63,22 @@ class MessagingAutoConfiguration {
   }
 
   @Bean
+  EventTopic auditTopic() {
+    return Audit.TOPIC;
+  }
+
+  @Bean
+  Audit audit(
+      @Value("${spring.application.name}") String service,
+      @Value("${chargeline.audit-key}") String key,
+      JdbcClient database,
+      TransactionTemplate transaction,
+      Outbox outbox,
+      Clock clock) {
+    return new Audit(service, key, database, transaction, outbox, clock);
+  }
+
+  @Bean
   Inbox inbox(JdbcClient database, TransactionTemplate transaction, Clock clock) {
     return new Inbox(database, transaction, clock);
   }
@@ -124,10 +140,11 @@ class MessagingAutoConfiguration {
       RabbitTemplate rabbit,
       RabbitBroker broker,
       EventWork work,
+      Audit audit,
       ObjectProvider<EventConsumer> consumers,
       ObjectProvider<JobQueue> queues) {
     return new DeadLetters(
-        topics, new DeadLetterQueues(rabbit, broker), work, all(consumers), all(queues));
+        topics, new DeadLetterQueues(rabbit, broker), work, audit, all(consumers), all(queues));
   }
 
   @Bean(defaultCandidate = false)
@@ -179,12 +196,20 @@ class MessagingAutoConfiguration {
   }
 
   @Bean
+  MonthPartitions monthPartitions(JdbcClient database, MeterRegistry metrics, Clock clock) {
+    return new MonthPartitions(database, metrics, clock);
+  }
+
+  @Bean
   ApplicationRunner messagingUpkeep(
       Telemetry telemetry,
       Housekeeping housekeeping,
+      MonthPartitions months,
       @Qualifier("messagingScheduler") TaskScheduler scheduler) {
     return started -> {
       scheduler.scheduleWithFixedDelay(telemetry::measure, Duration.ofSeconds(15));
+      scheduler.scheduleWithFixedDelay(months::ensure, Duration.ofHours(1));
+      scheduler.scheduleWithFixedDelay(months::measure, Duration.ofMinutes(1));
       scheduler.scheduleWithFixedDelay(
           housekeeping::tidy, Instant.now().plus(Duration.ofMinutes(2)), Duration.ofHours(1));
     };

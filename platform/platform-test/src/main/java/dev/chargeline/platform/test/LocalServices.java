@@ -21,7 +21,8 @@ public final class LocalServices
   private static final KafkaContainer KAFKA =
       new KafkaContainer(PinnedImages.named("KAFKA", "apache/kafka"))
           .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
-          .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m");
+          .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m")
+          .withStartupAttempts(3);
 
   private static final String RABBIT_PASSWORD = UUID.randomUUID().toString();
   private static final GenericContainer<?> RABBIT =
@@ -55,6 +56,7 @@ public final class LocalServices
         .and("IDENTITY_ISSUER=" + IDENTITY.issuer())
         .and("keycloak_users_client=unused")
         .and("cursor_key=a signing key that only the tests have")
+        .and("audit_key=a masking key that only the tests have")
         .and("IDENTITY_KEYS=" + IDENTITY.keysAddress())
         .applyTo(context);
     context.getBeanFactory().registerSingleton("signedInClient", signedIn());

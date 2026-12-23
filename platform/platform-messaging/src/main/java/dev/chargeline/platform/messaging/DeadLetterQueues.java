@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.springframework.amqp.AmqpTimeoutException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
@@ -41,12 +42,13 @@ final class DeadLetterQueues {
         queue, (channel, letters) -> letters.stream().map(letter -> shown(queue, letter)).toList());
   }
 
-  synchronized boolean replay(JobQueue queue, String id) {
+  synchronized boolean replay(JobQueue queue, String id, Consumer<String> before) {
     return reading(
         queue,
         (channel, letters) -> {
           for (Delivery letter : letters) {
             if (id.equals(letter.getProperties().getMessageId())) {
+              before.accept(textOf(letter));
               sendAgain(queue, letter);
               channel.basicAck(letter.getEnvelope().getDeliveryTag(), false);
               return true;

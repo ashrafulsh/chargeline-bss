@@ -17,7 +17,8 @@ class DeadLettersTest {
   @Test
   void aLetterThatCannotBeRemovedIsNotCalledDone() {
     DeadLetterTopics topics = mock();
-    DeadLetters letters = new DeadLetters(topics, mock(), mock(), List.of(recorder()), List.of());
+    DeadLetters letters =
+        new DeadLetters(topics, mock(), mock(), mock(), List.of(recorder()), List.of());
     ConsumerRecord<String, String> letter =
         new ConsumerRecord<>(
             TOPIC,
@@ -31,7 +32,7 @@ class DeadLettersTest {
     when(topics.read(any())).thenReturn(List.of(letter));
     when(topics.settle(TOPIC, "k")).thenReturn(false);
 
-    assertThatThrownBy(() -> letters.replay("kafka:" + TOPIC + ":k"))
+    assertThatThrownBy(() -> letters.replay("kafka:" + TOPIC + ":k", "because"))
         .isInstanceOf(KafkaException.class);
   }
 
