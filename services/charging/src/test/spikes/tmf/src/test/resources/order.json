@@ -1,0 +1,41 @@
+{
+  "@type": "ProductOrder",
+  "category": "consumer",
+  "description": "Add a SIM only line and an extra data pack",
+  "externalId": [{ "@type": "ExternalIdentifier", "id": "PARTNER-4711", "owner": "partner-shop", "externalIdentifierType": "partnerOrder" }],
+  "billingAccount": { "@type": "BillingAccountRef", "@referredType": "BillingAccount", "id": "0198f000-0000-7000-8000-0000000000a1", "name": "Household" },
+  "requestedStartDate": "2027-01-10T09:00:00Z",
+  "relatedParty": [
+    {
+      "@type": "RelatedPartyRefOrPartyRoleRef",
+      "role": "customer",
+      "partyOrPartyRole": { "@type": "PartyRef", "@referredType": "Individual", "id": "0198f000-0000-7000-8000-0000000000c1", "name": "Mira" }
+    }
+  ],
+  "productOrderItem": [
+    {
+      "@type": "ProductOrderItem",
+      "id": "1",
+      "action": "add",
+      "quantity": 1,
+      "productOffering": { "@type": "ProductOfferingRef", "id": "0198f000-0000-7000-8000-0000000000f1", "name": "Field 20" },
+      "product": {
+        "@type": "Product",
+        "isBundle": false,
+        "productCharacteristic": [
+          { "@type": "StringCharacteristic", "id": "msisdn", "name": "msisdn", "valueType": "string", "value": "+4915500000001" },
+          { "@type": "IntegerCharacteristic", "id": "cap", "name": "monthlyCap", "valueType": "integer", "value": 20 }
+        ]
+      }
+    },
+    {
+      "@type": "ProductOrderItem",
+      "id": "2",
+      "action": "add",
+      "quantity": 1,
+      "productOffering": { "@type": "ProductOfferingRef", "id": "0198f000-0000-7000-8000-0000000000f2", "name": "Data pack 5 GiB" },
+      "product": { "@type": "ProductRef", "id": "0198f000-0000-7000-8000-0000000000d1" },
+      "productOrderItemRelationship": [{ "@type": "OrderItemRelationship", "id": "1", "relationshipType": "reliesOn" }]
+    }
+  ]
+}
