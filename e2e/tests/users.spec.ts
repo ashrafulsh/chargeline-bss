@@ -34,6 +34,7 @@ async function hire(page: Page, username: string) {
   await page.getByLabel('Last name').fill('Berg')
   await page.getByLabel('Username').fill(username)
   await page.getByRole('checkbox', { name: /^Agent Serves/ }).check()
+  await expect(page.locator('.ant-form-item-explain-error')).toHaveCount(0)
   expect(await seriousFindings(page)).toEqual([])
   await page.getByRole('button', { name: 'Create login' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Login created' })).toBeVisible()
