@@ -2,20 +2,21 @@
 
 The business system of a mobile and broadband operator: it sells an offer, turns the order into a working line, charges usage while it happens, bills the rest once a month, collects the money, and proves that nothing was lost on the way.
 
-**State**: under construction. The build, the container stack and the health endpoints exist. Features are added one pull request at a time; [CHANGELOG.md](CHANGELOG.md) says what is there.
+**State**: under construction. The build, the container stack and one thin path from the browser to the database and the message broker exist. Features are added one pull request at a time; [CHANGELOG.md](CHANGELOG.md) says what is there.
 
 ## Quick start
 
-You need Linux, Docker with 10 GiB of memory, and Java 25.
+You need Linux, Docker with 10 GiB of memory, Java 25 and Node 24.
 
 ```
 git clone https://github.com/ashrafulsh/chargeline-bss.git
 cd chargeline-bss
 scripts/stack.sh up core
-scripts/secrets.sh show
 ```
 
-`stack.sh` checks memory and ports first, makes random passwords in `.local/secrets`, builds the images, and returns when every container is healthy. If something is missing it says what it measured and what to do, and starts nothing. All ports are on `127.0.0.1`, between 21000 and 21040.
+Then open <http://localhost:21000/console>. `scripts/secrets.sh show` prints the logins of the tools beside it.
+
+`stack.sh` checks memory and ports first, makes random passwords in `.local/secrets`, builds the web pages and the images, and returns when every container is healthy. If something is missing it says what it measured and what to do, and starts nothing. All ports are on `127.0.0.1`, between 21000 and 21040.
 
 `scripts/stack.sh down` stops the stack and keeps its data.
 
@@ -39,6 +40,8 @@ Why there are six and not one: [ADR-001](docs/adr/ADR-001.md).
 scripts/check.sh                    everything
 scripts/check.sh --fast             without integration tests
 scripts/check.sh --module charging  one module and what it needs
+scripts/check.sh --web              types, lint and tests of the web pages
+npm --prefix e2e test               browser tests against the running stack
 scripts/scan.sh secrets|code|files|images
 ```
 

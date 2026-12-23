@@ -64,6 +64,17 @@ check_ground() {
   check_ports
 }
 
+build_pages() {
+  local version
+  version=$(node --version 2>/dev/null || echo none)
+  [[ $version == v24.* ]] || refuse "the web pages are built with Node 24" "$version" "install Node 24"
+  (
+    cd "$root/web"
+    [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --ignore-scripts --no-fund
+    npm run --silent build
+  )
+}
+
 build_jars() {
   (cd "$root" && ./mvnw -q package -DskipTests)
 }
@@ -84,7 +95,7 @@ build_images() {
 up() {
   check_ground "$1"
   "$root/scripts/secrets.sh" init
-  [ "$2" = --no-build ] || { build_jars; build_images; }
+  [ "$2" = --no-build ] || { build_pages; build_jars; build_images; }
   compose --profile "$1" up --detach --wait --wait-timeout 300
 }
 
@@ -96,7 +107,7 @@ usage() {
 case "${1:-}" in
   up) up "${2:-}" "${3:-}" ;;
   check) check_ground "${2:-}" ;;
-  build) build_jars; build_images ;;
+  build) build_pages; build_jars; build_images ;;
   images) build_images ;;
   down) compose --profile full down ;;
   status) compose --profile full ps ;;

@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: Chargeline commerce
+  version: 0.1.0
+  description: Catalog, customers, orders and subscriptions. For now it holds service notices only.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /
+tags:
+  - name: Notices
+    description: Short messages from operations to the staff
+paths:
+  /api/commerce/v1/notices:
+    get:
+      tags: [Notices]
+      operationId: listNotices
+      summary: The newest 100 notices, newest first
+      responses:
+        "200":
+          description: Notices with their delivery state
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items: { $ref: "#/components/schemas/Notice" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Notices]
+      operationId: postNotice
+      summary: Store a notice and send it out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewNotice" }
+      responses:
+        "201":
+          description: Stored. Delivery follows, also when the message broker is away for a while.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoticeId" }
+        "400":
+          description: The body is missing, empty, too long or not text
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "415":
+          description: The request is not JSON
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  responses:
+    Unavailable:
+      description: The database did not answer in time. A posted notice may still have been stored; read the list before posting again.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    NewNotice:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 280
+          pattern: '^[^\u0000]*[^\u0000-\u0020][^\u0000]*$'
+          description: Length counts characters, not bytes. Blank text and the null character are refused.
+          example: Planned work on Sunday
+    NoticeId:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    Notice:
+      type: object
+      required: [id, body, createdAt, delivered]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        delivered: { type: boolean }
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [status]
+      properties:
+        type: { type: string, example: "urn:chargeline:problem:body.too-long" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }

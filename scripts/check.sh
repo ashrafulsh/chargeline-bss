@@ -6,14 +6,16 @@ cd "$root"
 logs=$root/target/check
 fast=false
 hygiene=false
+web=false
 module=
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --fast) fast=true ;;
     --hygiene) hygiene=true ;;
+    --web) web=true ;;
     --module) module=${2:?name a module}; shift ;;
-    *) echo "usage: scripts/check.sh [--fast] [--hygiene] [--module <name>]" >&2; exit 64 ;;
+    *) echo "usage: scripts/check.sh [--fast] [--hygiene] [--web] [--module <name>]" >&2; exit 64 ;;
   esac
   shift
 done
@@ -55,6 +57,21 @@ java_format() {
   ./mvnw -q spotless:check
 }
 
+node_modules() {
+  [ "$1/node_modules/.package-lock.json" -nt "$1/package-lock.json" ] || npm --prefix "$1" ci --ignore-scripts --no-fund
+}
+
+web_tests() {
+  node_modules web
+  node_modules e2e
+  npm --prefix web run generate
+  npm --prefix web run types
+  npm --prefix e2e run types
+  npm --prefix web run lint
+  (cd e2e && ../web/node_modules/.bin/eslint --max-warnings 0 .)
+  npm --prefix web test -- --coverage
+}
+
 java_tests() {
   local options=()
   [ -z "$module" ] || options+=(-pl ":$module" -am)
@@ -65,15 +82,18 @@ java_tests() {
 }
 
 free=${CHARGELINE_HOST_MEMORY:-$(($(awk '/^MemAvailable/ { print $2 }' /proc/meminfo) * 1024))}
-if ! $hygiene && [ "$free" -lt $((3 * 1024 * 1024 * 1024)) ]; then
+if ! $hygiene && ! $web && [ "$free" -lt $((3 * 1024 * 1024 * 1024)) ]; then
   echo "cannot start: the tests need 3 GiB of free memory, measured $((free / 1048576)) MiB; stop the stack or close other programs" >&2
   exit 2
 fi
 
 mkdir -p "$logs"
 groups=()
-$hygiene || groups+=(java_tests)
-[ -n "$module" ] || groups+=(no_comments documents_are_not_ignored local_word_list shell_lint script_tests java_format)
+$hygiene || $web || groups+=(java_tests)
+$hygiene || [ -n "$module" ] || groups+=(web_tests)
+$web || [ -n "$module" ] || groups+=(no_comments documents_are_not_ignored local_word_list shell_lint script_tests java_format)
+
+[ "${#groups[@]}" -gt 0 ] || { echo "these options together select no check" >&2; exit 64; }
 
 declare -A running
 for group in "${groups[@]}"; do
@@ -92,7 +112,8 @@ for group in "${groups[@]}"; do
   fi
 done
 
-$hygiene || awk -F'[:,]' '
+[ ! -f "$logs/web_tests.log" ] || $hygiene || [ -n "$module" ] || grep -aoE 'Tests +.*(passed|failed).*' "$logs/web_tests.log" | sed 's/^/web: /' || true
+$hygiene || $web || awk -F'[:,]' '
   /^\[(INFO|WARNING|ERROR)\] Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+$/ { run += $2; bad += $4 + $6; skipped += $8 }
   END { printf "tests: %d run, %d failed, %d skipped\n", run, bad, skipped }' "$logs/java_tests.log"
 exit "$failed"

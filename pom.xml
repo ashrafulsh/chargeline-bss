@@ -45,7 +45,10 @@
     <pitest.version>1.31.1</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
     <cyclonedx.version>2.9.3</cyclonedx.version>
+    <openapi-generator.version>7.28.0</openapi-generator.version>
     <license-maven-plugin.version>2.10.1</license-maven-plugin.version>
+    <lz4.version>1.11.4</lz4.version>
+    <snappy.version>1.1.10.9</snappy.version>
     <argLine>-Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1</argLine>
     <coverage.minimum>0.80</coverage.minimum>
     <mutation.minimum>85</mutation.minimum>
@@ -59,6 +62,16 @@
         <version>${spring-cloud.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy.version}</version>
       </dependency>
       <dependency>
         <groupId>dev.chargeline</groupId>
@@ -108,6 +121,47 @@
             <failWhenNoMutations>false</failWhenNoMutations>
             <timestampedReports>false</timestampedReports>
           </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.openapitools</groupId>
+          <artifactId>openapi-generator-maven-plugin</artifactId>
+          <version>${openapi-generator.version}</version>
+          <executions>
+            <execution>
+              <id>api</id>
+              <goals>
+                <goal>generate</goal>
+              </goals>
+              <configuration>
+                <inputSpec>${maven.multiModuleProjectDirectory}/contracts/openapi/${project.artifactId}.yaml</inputSpec>
+                <generatorName>spring</generatorName>
+                <apiPackage>dev.chargeline.${project.artifactId}.adapter.generated</apiPackage>
+                <modelPackage>dev.chargeline.${project.artifactId}.adapter.generated</modelPackage>
+                <generateSupportingFiles>false</generateSupportingFiles>
+                <generateApiTests>false</generateApiTests>
+                <generateModelTests>false</generateModelTests>
+                <configOptions>
+                  <annotationLibrary>none</annotationLibrary>
+                  <documentationProvider>none</documentationProvider>
+                  <hideGenerationTimestamp>true</hideGenerationTimestamp>
+                  <interfaceOnly>true</interfaceOnly>
+                  <openApiNullable>false</openApiNullable>
+                  <skipDefaultInterface>true</skipDefaultInterface>
+                  <useBeanValidation>false</useBeanValidation>
+                  <useJackson3>true</useJackson3>
+                  <useJspecify>true</useJspecify>
+                  <useSpringBoot4>true</useSpringBoot4>
+                  <useTags>true</useTags>
+                </configOptions>
+                <typeMappings>
+                  <typeMapping>OffsetDateTime=Instant</typeMapping>
+                </typeMappings>
+                <importMappings>
+                  <importMapping>java.time.OffsetDateTime=java.time.Instant</importMapping>
+                </importMappings>
+              </configuration>
+            </execution>
+          </executions>
         </plugin>
         <plugin>
           <groupId>org.cyclonedx</groupId>
@@ -192,6 +246,9 @@
           <includes>
             <include>dev/chargeline/**</include>
           </includes>
+          <excludes>
+            <exclude>dev/chargeline/*/adapter/generated/**</exclude>
+          </excludes>
           <rules>
             <rule>
               <element>BUNDLE</element>

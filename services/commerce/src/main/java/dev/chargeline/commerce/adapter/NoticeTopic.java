@@ -1,0 +1,59 @@
+package dev.chargeline.commerce.adapter;
+
+import dev.chargeline.commerce.application.NoticeBoard;
+import dev.chargeline.commerce.domain.Notice;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.kafka.KafkaException;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaAdmin;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+@Component
+class NoticeTopic {
+
+  static final String NAME = "commerce.notice.v0";
+
+  private static final Logger LOG = LoggerFactory.getLogger(NoticeTopic.class);
+
+  private final NoticeBoard board;
+  private final KafkaTemplate<String, String> kafka;
+  private final KafkaAdmin admin;
+
+  NoticeTopic(NoticeBoard board, KafkaTemplate<String, String> kafka, KafkaAdmin admin) {
+    this.board = board;
+    this.kafka = kafka;
+    this.admin = admin;
+  }
+
+  @Scheduled(fixedDelay = 1000)
+  void publishWaiting() throws InterruptedException {
+    try {
+      for (Notice notice : board.waiting()) {
+        kafka.send(new ProducerRecord<>(NAME, notice.id().toString(), notice.body())).get();
+      }
+    } catch (ExecutionException | KafkaException outage) {
+      LOG.warn("notices wait for the broker: {}", outage.getMessage());
+      makeTopicAgain();
+    }
+  }
+
+  @KafkaListener(topics = NAME)
+  void deliver(ConsumerRecord<String, String> message) {
+    board.markDelivered(UUID.fromString(message.key()));
+  }
+
+  private void makeTopicAgain() {
+    try {
+      admin.initialize();
+    } catch (IllegalStateException brokerAway) {
+      LOG.warn("the topic cannot be checked: {}", brokerAway.getMessage());
+    }
+  }
+}

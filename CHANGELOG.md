@@ -9,4 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Build with ten modules, architecture rules, coverage floor and format check.
 - Container stack with the profiles `core` and `full`, and scripts that start it, make local secrets and refuse to start on a machine that is too small.
 - Health endpoints of the six services and the sandbox.
+- Service notices: a page to post a short message, stored by commerce, sent over Kafka and shown as delivered. It waits while the broker is away. The event backbone will replace it.
+- Gateway routes to commerce, serves the web pages and answers with a problem document when a service is silent.
+- API contract of commerce; the server interface and the web client are generated from it, and each build checks the running service against it.
 - Continuous integration with unit, integration, image and security jobs.

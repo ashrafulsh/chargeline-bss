@@ -29,6 +29,8 @@ services:
     mem_limit: 384m
     ports: ["127.0.0.1:21000:21000"]
     networks: [inside, outside]
+    environment:
+      COMMERCE_ADDRESS: commerce:21001
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21000/actuator/health/readiness"]
@@ -40,6 +42,13 @@ services:
     mem_limit: 576m
     ports: ["127.0.0.1:21001:21001"]
     networks: [inside, outside]
+    environment:
+      POSTGRES_ADDRESS: postgres:5432
+      KAFKA_ADDRESS: kafka:9092
+    secrets: [postgres_commerce_owner, postgres_commerce_app]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21001/actuator/health/readiness"]

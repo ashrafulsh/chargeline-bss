@@ -15,12 +15,26 @@ generate() {
   echo "Java"
   echo
   sed -nE 's/^ +(\(.*)$/  \1/p' "$generated" | LC_ALL=C sort -f
+  echo
+  echo "Web pages"
+  echo
+  python3 - web/package-lock.json <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as lock:
+    packages = json.load(lock)["packages"]
+for path, package in sorted(packages.items()):
+    if path and not package.get("dev"):
+        name = path.rpartition("node_modules/")[2]
+        print(f"  ({package.get('license', 'GPL or unknown')}) {name} (npm:{name}:{package['version']} - no url)")
+PYTHON
 }
 
 refuse_copyleft() {
   local offending
   offending=$(sed -E 's/^( *(\(([^()]|\([^()]*\))*\) )+).*\(([^ ]+) - .*$/\1 \4/' <<<"$1" |
-    grep -E '\(.*(GNU|GPL|Affero|General Public)' | grep -vE '\(.*\b(Apache|EPL|Eclipse|EDL|BSD|MIT|CDDL|MPL|Mozilla)\b' || true)
+    grep -E '\(.*(GNU|GPL|Affero|General Public)' | grep -vP '^(?!.* AND ).*\(.*\b(Apache|EPL|Eclipse|EDL|BSD|MIT|CDDL|MPL|Mozilla)\b' || true)
   [ -z "$offending" ] || { printf 'copyleft library without a decision record:\n%s\n' "$offending" >&2; exit 1; }
 }
 
@@ -32,6 +46,7 @@ self_test() {
     '  (GNU Affero General Public License v3) (Commercial) strict (a:strict:1 - no url)' \
     '  (The GNU General Public License, v2 with Universal FOSS Exception) connector (a:connector:1 - no url)' \
     '  (Lesser General Public License (LGPL)) nested (a:nested:1 - no url)' \
+    '  (MIT AND GPL-3.0-only) both apply (npm:both:1 - no url)' \
     '  (LGPL-2.1-only) named after a licence (MIT edition) (a:named:1 - no url)'; do
     ! (refuse_copyleft "$line") 2>/dev/null || { echo "FAIL accepted: $line"; exit 1; }
   done
