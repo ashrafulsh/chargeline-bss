@@ -1,0 +1,91 @@
+# Events and jobs
+
+How a service tells others what happened, how it hands work to itself, and what happens when a broker or a reader fails. The code is in `platform/platform-messaging`; no other module may use a Kafka or RabbitMQ class, and the build fails when one does.
+
+| | Event | Job |
+|---|---|---|
+| Says | something happened | do this |
+| Broker | Kafka | RabbitMQ |
+| Readers | any number, each at its own pace | one worker of the same service |
+| Kept | as long as the topic says | until it is done |
+
+## The way of a message
+
+```mermaid
+sequenceDiagram
+  participant A as Action in a service
+  participant D as Its database
+  participant R as Relay
+  participant B as Broker
+  participant C as Reader
+  A->>D: change and outbox_event, one transaction
+  R->>D: up to 500 waiting rows, oldest id first
+  R->>B: the whole batch
+  B-->>R: acknowledgements
+  R->>D: published_at, one update
+  B->>C: a poll of up to 500 events
+  C->>D: inbox_message and the effect, one transaction
+  C-->>B: done
+```
+
+- `Outbox.publish` and `Outbox.enqueue` refuse to work outside a transaction. When the transaction is taken back, the message was never there.
+- A message can arrive **more than once**: the relay may stop after sending and before marking. The reader writes the message id into `inbox_message` in the transaction of its effect, so the second arrival has no effect.
+- Each destination has its own relay, thread and database connection. Of several instances of a service one relays for each destination, chosen by a lock in the database. When RabbitMQ is away, Kafka rows go on.
+- Rows of one key are written while their aggregate row is locked, so their ids have the right order. After a failed send a later event can still arrive first. Therefore a projection stores the `version` it has seen and ignores an older one.
+- The content of a message may have 256 KiB.
+
+## The envelope
+
+`contracts/events/envelope.schema.json` describes what stands around every message: `id`, `type`, `schemaVersion`, `tenantId`, `occurredAt`, `key` and `data`. The content of `data` has its own file, `<type>.v<version>.schema.json`.
+
+Inside one version only optional fields may be added. `scripts/check-event-schemas.py` compares with `origin/dev` and refuses everything else: a removed field, another type, a new duty, a new limit. For such a change make a new version beside the old one.
+
+A field with `"x-sensitive": true` is shown as `***` in the list of dead letters.
+
+## Reading events
+
+A reader is a bean of the type `EventConsumer`.
+
+- It gets the new events of a poll as **one list** for one operator, and does its work with statements for the whole list. Tests count that 1 and 500 messages need the same number of round trips.
+- When it throws, the poll is done again one event at a time, so one bad event does not hold up the others.
+- A bad event is tried again after 0.5 s, 2 s and 8 s. After that it goes to `<topic>.<consumer>.dlt`, and the reader goes on.
+- When the database is away, nothing is counted as a try. The reader waits.
+- A reader with `strict() = true` never leaves an event out. It stops the partition and tries again each minute. See [the runbook](runbooks/strict-consumer-stopped.md).
+
+## Working on jobs
+
+A worker is a bean of the type `JobWorker`, its queue is a `JobQueue` with the first and longest pause and the number of tries. The queue is a quorum queue: RabbitMQ keeps the pause between tries, and after the last one it moves the job to `<queue>.dlq`. That move is confirmed as well, so a dead letter is not lost while that queue is away.
+
+A worker that calls something outside commits before the call and after it, never during it. A worker with an effect in the database uses `Inbox.once`.
+
+A refusal by the other side is a result and not a failure: the worker stores it and the job is done.
+
+## Dead letters
+
+A platform administrator finds them under `/console/ops/dead-letters`, for each service and broker, newest first. "Replay" handles the message again after a reason was given. An event is handled at once and disappears only when that worked; a job goes back into its queue.
+
+The page shows up to 100. It looks through the whole dead letter topic of an event, so an old letter is not forgotten behind many that were settled. Of a queue it sees the first 1,000 waiting jobs, or fewer when they are large (about 16 MiB); the next ones appear when those are gone.
+
+## Numbers
+
+| Metric | Says |
+|---|---|
+| `cl_outbox_pending` | rows that wait, per `destination` |
+| `cl_outbox_oldest_seconds` | age of the oldest waiting row |
+| `cl_consumer_lag` | events a `consumer` has not read yet |
+| `cl_dead_letters` | dead letters per `source` and `consumer`; with `strict="true"` the stopped partitions |
+
+They are measured every 15 seconds. When a broker cannot be asked, its numbers disappear instead of staying at an old value.
+
+Sent rows are deleted after 3 days. Inbox rows are deleted after 60 days, which is longer than any topic keeps its events.
+
+## Trying it out
+
+In the demo stack each service has an endpoint that sends a message without meaning. `failures` says how often its reader refuses it, so a dead letter can be made on purpose:
+
+```
+POST /api/commerce/v1/ops/probes
+{"destination": "kafka", "label": "hello", "failures": 0}
+```
+
+It needs the login `ops.admin` and exists only with the profile `demo`.

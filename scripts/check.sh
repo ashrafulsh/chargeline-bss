@@ -41,6 +41,14 @@ local_word_list() {
   ! git grep -I --untracked -niwFf "$list" -- ':!package-lock.json' ':!*/package-lock.json' ':!THIRD_PARTY_NOTICES'
 }
 
+event_schemas() {
+  scripts/check-event-schemas.py --self-test && scripts/check-event-schemas.py
+}
+
+library_tables() {
+  ! git grep --untracked -nE 'outbox_event|inbox_message' -- 'services/*/src/main'
+}
+
 shell_lint() {
   local files
   mapfile -t files < <(git ls-files --cached --others --exclude-standard '*.sh')
@@ -93,7 +101,7 @@ mkdir -p "$logs"
 groups=()
 $hygiene || $web || groups+=(java_tests)
 $hygiene || [ -n "$module" ] || groups+=(web_tests)
-$web || [ -n "$module" ] || groups+=(no_comments documents_are_not_ignored local_word_list shell_lint script_tests java_format)
+$web || [ -n "$module" ] || groups+=(no_comments documents_are_not_ignored local_word_list event_schemas library_tables shell_lint script_tests java_format)
 
 [ "${#groups[@]}" -gt 0 ] || { echo "these options together select no check" >&2; exit 64; }
 

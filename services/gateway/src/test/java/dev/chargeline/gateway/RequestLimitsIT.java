@@ -19,7 +19,7 @@ import org.springframework.http.HttpHeaders;
 class RequestLimitsIT extends GatewayTest {
 
   private static final int MEBIBYTE = 1024 * 1024;
-  private static final String NOTICES = "/api/commerce/v1/notices";
+  private static final String USERS = "/api/commerce/v1/users";
 
   @Test
   void onePersonMayAskAHundredTimesInTenSeconds() throws Exception {
@@ -27,10 +27,10 @@ class RequestLimitsIT extends GatewayTest {
         TestBrowser colleague = Staff.signedIn("emil.orders")) {
       int before = StubCommerce.requests();
       for (int call = 0; call < 100; call++) {
-        assertThat(busy.get(GATEWAY + NOTICES).statusCode()).isEqualTo(201);
+        assertThat(busy.get(GATEWAY + USERS).statusCode()).isEqualTo(201);
       }
 
-      HttpResponse<String> refused = busy.get(GATEWAY + NOTICES);
+      HttpResponse<String> refused = busy.get(GATEWAY + USERS);
 
       assertThat(refused.statusCode()).isEqualTo(429);
       assertThat(refused.body()).contains("urn:chargeline:problem:limit.requests");
@@ -39,10 +39,10 @@ class RequestLimitsIT extends GatewayTest {
       int wait = Integer.parseInt(refused.headers().firstValue("Retry-After").orElseThrow());
       assertThat(wait).isBetween(1, 10);
       assertThat(StubCommerce.requests()).isEqualTo(before + 100);
-      assertThat(colleague.get(GATEWAY + NOTICES).statusCode()).isEqualTo(201);
+      assertThat(colleague.get(GATEWAY + USERS).statusCode()).isEqualTo(201);
 
       Thread.sleep(wait * 1000L);
-      assertThat(busy.get(GATEWAY + NOTICES).statusCode()).isEqualTo(201);
+      assertThat(busy.get(GATEWAY + USERS).statusCode()).isEqualTo(201);
     }
   }
 
@@ -94,7 +94,7 @@ class RequestLimitsIT extends GatewayTest {
     HttpHeaders session = new HttpHeaders();
     signedIn(browser, session);
     HttpRequest.Builder request =
-        HttpRequest.newBuilder(URI.create(GATEWAY + NOTICES))
+        HttpRequest.newBuilder(URI.create(GATEWAY + USERS))
             .version(HttpClient.Version.HTTP_1_1)
             .POST(body);
     session.forEach((name, values) -> request.header(name, values.getFirst()));

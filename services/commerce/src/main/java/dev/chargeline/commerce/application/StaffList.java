@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -59,9 +60,11 @@ public class StaffList {
     return new Hired(id, password);
   }
 
-  public StaffMember change(UUID caller, UUID id, Boolean enabled, Set<String> roles) {
+  public StaffMember change(
+      UUID caller, UUID id, Consumer<StaffMember> expected, Boolean enabled, Set<String> roles) {
     requireOpenAdministrator(caller);
     StaffMember before = read(id);
+    expected.accept(before);
     StaffMember after = before.changed(enabled, roles);
     boolean administratorLeaves = before.administrates() && !after.administrates();
     if (administratorLeaves) {

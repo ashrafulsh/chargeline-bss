@@ -7,7 +7,7 @@ Several operators use one installation. The database keeps their rows apart, als
 - Every table with a `tenant_id` has row level security, enabled and forced. The migration that creates the table calls `enable_tenant_rls('<table>')`.
 - The policy compares `tenant_id` with the setting `app.tenant_id`. Without the setting a query sees no row and a write is refused.
 - A service connects with a role that owns no table and cannot bypass row level security. Migrations use a second role.
-- `RlsCoverage` reads the catalog of each service database in the tests and fails when a table with a `tenant_id` is not protected. The outbox and inbox tables are the only exceptions, because one relay reads them for all tenants. Service notices have no tenant yet: every operator sees the same ones.
+- `RlsCoverage` reads the catalog of each service database in the tests and fails when a table with a `tenant_id` is not protected. The outbox and inbox tables are the only exceptions, because one relay reads them for all tenants.
 - A partition is not protected by the policy of its parent when it is read directly. The service role therefore has no right on a partition.
 
 ## In the code

@@ -1,0 +1,35 @@
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_ADDRESS:127.0.0.1:21011}
+    properties:
+      bootstrap.resolve.timeout.ms: 2147483647
+    admin:
+      operation-timeout: 5s
+      close-timeout: 1s
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 2000
+        request.timeout.ms: 2000
+        delivery.timeout.ms: 5000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 500
+      properties:
+        session.timeout.ms: 10000
+  rabbitmq:
+    addresses: ${RABBITMQ_ADDRESS:127.0.0.1:21012}
+    username: chargeline
+    password: ${rabbitmq_password}
+    connection-timeout: 2s
+    requested-heartbeat: 10s
+    channel-rpc-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+logging:
+  level:
+    org.apache.kafka.clients.ClientUtils: error

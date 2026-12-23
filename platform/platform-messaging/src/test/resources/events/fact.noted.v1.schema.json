@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["number"],
+  "properties": {
+    "number": { "type": "integer" },
+    "failures": { "type": "integer" },
+    "phone": { "type": "string", "x-sensitive": true },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "amount": { "type": "string" },
+          "name": { "type": "string", "x-sensitive": true }
+        }
+      }
+    }
+  }
+}

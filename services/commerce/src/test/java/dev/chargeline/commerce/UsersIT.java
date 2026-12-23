@@ -8,6 +8,7 @@ import dev.chargeline.commerce.application.StaffLogins;
 import dev.chargeline.platform.test.KeycloakAdmin;
 import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalServices;
+import dev.chargeline.platform.test.RoundTrips;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
+@Import(RoundTrips.class)
 @ContextConfiguration(initializers = {LocalServices.class, LocalKeycloak.class})
 class UsersIT {
 
@@ -42,6 +45,7 @@ class UsersIT {
 
   @Autowired private RestTestClient client;
   @Autowired private StaffLogins logins;
+  @Autowired private RoundTrips roundTrips;
   private final Map<UUID, Administrator> administrators = new HashMap<>();
   private KeycloakAdmin keycloak;
 
@@ -84,6 +88,8 @@ class UsersIT {
     assertThat(ask(HttpMethod.GET, USERS + "/" + created.get("id"), LARKFIELD, null, 200))
         .isEqualTo(
             Map.of(
+                "version",
+                tag(USERS + "/" + created.get("id"), LARKFIELD).replace("\"", ""),
                 "user",
                 Map.of(
                     "id",
@@ -114,12 +120,12 @@ class UsersIT {
             List.of(UUID.randomUUID().toString())));
 
     List<String> seen = new ArrayList<>();
-    Object next = 0;
+    String next = "";
     while (next != null) {
       Map<String, Object> page =
-          ask(HttpMethod.GET, USERS + "?limit=1&after=" + next, LARKFIELD, null, 200);
+          ask(HttpMethod.GET, USERS + "?limit=1" + next, LARKFIELD, null, 200);
       names(page).forEach(seen::add);
-      next = page.get("next");
+      next = page.get("next") instanceof String mark ? "&after=" + mark : null;
     }
 
     assertThat(seen)
@@ -129,6 +135,86 @@ class UsersIT {
         .doesNotContain(foreign, customer);
     assertThat(names(ask(HttpMethod.GET, USERS + "?limit=100", LARKFIELD, null, 200)))
         .isEqualTo(seen);
+  }
+
+  @Test
+  void aPageMarkBelongsToOneOperatorAndCannotBeWritten() {
+    create(LARKFIELD, "agent");
+    String mark =
+        (String) ask(HttpMethod.GET, USERS + "?limit=1", LARKFIELD, null, 200).get("next");
+
+    assertThat(problem(HttpMethod.GET, "?after=" + mark, QUILLON, null, 400))
+        .isEqualTo("cursor-invalid");
+    assertThat(problem(HttpMethod.GET, "?after=25", LARKFIELD, null, 400))
+        .isEqualTo("cursor-invalid");
+    assertThat(problem(HttpMethod.GET, "?limit=101", LARKFIELD, null, 400))
+        .isEqualTo("limit-invalid");
+  }
+
+  @Test
+  void theSecondOfTwoAdministratorsHasToReadAgain() {
+    String name = create(LARKFIELD, "agent");
+    String path = USERS + id(name);
+    String read = tag(path, LARKFIELD);
+
+    change(path, read, "{\"roles\":[\"auditor\"]}").expectStatus().isOk();
+
+    change(path, read, "{\"enabled\":false}")
+        .expectStatus()
+        .isEqualTo(412)
+        .expectBody()
+        .jsonPath("$.type")
+        .isEqualTo("urn:chargeline:problem:changed-meanwhile");
+    change(path, null, "{\"enabled\":false}").expectStatus().isEqualTo(428);
+    assertThat(keycloak.user(name).get("enabled")).isEqualTo(true);
+    assertThat(keycloak.roles(name)).contains("auditor");
+
+    String now = tag(path, LARKFIELD);
+    assertThat(
+            change(path, now, "{\"enabled\":false}")
+                .expectStatus()
+                .isOk()
+                .returnResult()
+                .getResponseHeaders()
+                .getETag())
+        .isEqualTo(tag(path, LARKFIELD))
+        .isNotEqualTo(now);
+  }
+
+  @Test
+  void moreStaffAndMoreRolesNeedNoMoreCalls() {
+    for (int count = 0; count < 50; count++) {
+      keycloak.create(fresh(), Map.of("tenant_id", List.of(LARKFIELD.toString())));
+    }
+    String name = create(LARKFIELD, "agent");
+    String path = USERS + id(name);
+    ask(HttpMethod.GET, USERS, LARKFIELD, null, 200);
+
+    List<String> one = callsOf(USERS + "?limit=1", 1, 1);
+    List<String> fifty = callsOf(USERS + "?limit=60", 50, 60);
+    assertThat(fifty).hasSameSizeAs(one).hasSizeLessThanOrEqualTo(3);
+
+    callsOfChange(path, "[\"finance-controller\"]");
+    assertThat(callsOfChange(path, "[\"auditor\"]"))
+        .hasSameSizeAs(
+            callsOfChange(
+                path,
+                "[\"agent\",\"ra-analyst\",\"catalog-manager\",\"order-operator\","
+                    + "\"billing-operator\",\"finance-controller\",\"agent-supervisor\"]"));
+  }
+
+  private List<String> callsOf(String path, int least, int most) {
+    roundTrips.during(
+        () ->
+            assertThat(names(ask(HttpMethod.GET, path, LARKFIELD, null, 200)))
+                .hasSizeBetween(least, most));
+    return roundTrips.seen();
+  }
+
+  private List<String> callsOfChange(String path, String roles) {
+    String read = tag(path, LARKFIELD);
+    roundTrips.during(() -> change(path, read, "{\"roles\":" + roles + "}").expectStatus().isOk());
+    return roundTrips.seen();
   }
 
   @Test
@@ -188,11 +274,18 @@ class UsersIT {
         "{\"username\":\"some.body\",\"firstName\":\"\",\"lastName\":\"B\",\"roles\":[\"agent\"]}",
         "{\"username\":\"some.body\",\"firstName\":\"A\",\"lastName\":\"<b>\",\"roles\":[\"agent\"]}",
         "{\"username\":\"some.body\",\"firstName\":\"A\",\"lastName\":\"B\",\"roles\":[]}",
+        "{\"username\":\"some.body\",\"firstName\":7,\"lastName\":\"B\",\"roles\":[\"agent\"]}",
         "{\"username\":\"some.body\",\"firstName\":\"A\",\"lastName\":\"B\"}",
         "{\"firstName\":\"A\",\"lastName\":\"B\",\"roles\":[\"agent\"]}"
       })
   void incompleteOrWrongValuesCreateNothing(String body) {
     problem(HttpMethod.POST, "", LARKFIELD, body, 400);
+    assertThat(keycloak.knows("some.body")).isFalse();
+  }
+
+  @Test
+  void oversizedRequestIsRefusedBeforeItIsRead() {
+    problem(HttpMethod.POST, "", LARKFIELD, body("some.body", "agent") + " ".repeat(100_000), 400);
     assertThat(keycloak.knows("some.body")).isFalse();
   }
 
@@ -395,13 +488,33 @@ class UsersIT {
         .getResponseBody();
   }
 
+  private String tag(String path, UUID tenant) {
+    return call(HttpMethod.GET, path, tenant, null).returnResult().getResponseHeaders().getETag();
+  }
+
+  private RestTestClient.ResponseSpec change(String path, String ifMatch, String body) {
+    RestTestClient.RequestBodySpec request =
+        client
+            .patch()
+            .uri(path)
+            .headers(headers -> headers.setBearerAuth(administrator(LARKFIELD).token()));
+    if (ifMatch != null) {
+      request.header("If-Match", ifMatch);
+    }
+    return request.contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+  }
+
   private RestTestClient.ResponseSpec call(
       HttpMethod method, String path, UUID tenant, String body) {
+    String read = HttpMethod.PATCH.equals(method) ? tag(path, tenant) : null;
     RestTestClient.RequestBodySpec request =
         client
             .method(method)
             .uri(path)
             .headers(headers -> headers.setBearerAuth(administrator(tenant).token()));
+    if (read != null) {
+      request.header("If-Match", read);
+    }
     return body == null
         ? request.exchange()
         : request.contentType(MediaType.APPLICATION_JSON).body(body).exchange();

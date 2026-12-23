@@ -1,10 +1,17 @@
 package dev.chargeline.gateway;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.sun.net.httpserver.HttpServer;
 import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalLogin;
 import dev.chargeline.platform.test.TestBrowser;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +40,27 @@ abstract class GatewayTest {
   @DynamicPropertySource
   static void pointAtTheStub(DynamicPropertyRegistry settings) {
     settings.add("COMMERCE_ADDRESS", StubCommerce::address);
+    for (String service : List.of("charging", "mediation", "billing", "insight")) {
+      settings.add(service.toUpperCase(Locale.ROOT) + "_ADDRESS", () -> stubNamed(service));
+    }
+  }
+
+  private static String stubNamed(String service) {
+    try {
+      HttpServer stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+      stub.createContext(
+          "/",
+          call -> {
+            byte[] answer = (service + " got " + call.getRequestURI()).getBytes(UTF_8);
+            call.sendResponseHeaders(200, answer.length);
+            call.getResponseBody().write(answer);
+            call.close();
+          });
+      stub.start();
+      return "127.0.0.1:" + stub.getAddress().getPort();
+    } catch (IOException noPort) {
+      throw new UncheckedIOException(noPort);
+    }
   }
 
   @BeforeAll

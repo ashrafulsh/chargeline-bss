@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class CsrfIT extends GatewayTest {
 
   @ParameterizedTest
-  @ValueSource(strings = {"/api/commerce/v1/notices", "/auth/logout"})
+  @ValueSource(strings = {"/api/commerce/v1/users", "/auth/logout"})
   void postWithTheCookieAloneIsRefused(String path) {
     try (TestBrowser browser = Staff.signedIn("nadia.agent")) {
       int before = StubCommerce.requests();
@@ -32,7 +32,7 @@ class CsrfIT extends GatewayTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/", "/console", "/login", "/commerce/v1/notices", "/internal/notices"})
+  @ValueSource(strings = {"/", "/console", "/login", "/commerce/v1/users", "/internal/users"})
   void postOutsideTheSignedInPartChangesNothing(String path) {
     try (TestBrowser browser = Staff.signedIn("nadia.agent")) {
       int before = StubCommerce.requests();

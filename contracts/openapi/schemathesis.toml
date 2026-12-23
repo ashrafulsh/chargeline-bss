@@ -1,0 +1,11 @@
+[[operations]]
+include-operation-id = "listUsers"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "changeUser"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 428, 503]
+
+[[operations]]
+include-operation-id = "replayDeadLetter"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 422, 503]

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A message without meaning that proves the way through the brokers",
+  "type": "object",
+  "required": ["label", "failures"],
+  "properties": {
+    "label": { "type": "string" },
+    "failures": { "type": "integer", "minimum": 0, "description": "How often its reader refuses it" }
+  }
+}

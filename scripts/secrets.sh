@@ -7,7 +7,7 @@ secrets_dir=${CHARGELINE_SECRETS_DIR:-$root/.local/secrets}
 password_names=(
   postgres_superuser
   postgres_{commerce,charging,mediation,billing,insight}_{owner,app}
-  rabbitmq_password redis_password keycloak_admin keycloak_gateway_client keycloak_users_client elasticsearch_password grafana_admin
+  rabbitmq_password redis_password keycloak_admin keycloak_gateway_client keycloak_users_client cursor_key elasticsearch_password grafana_admin
 )
 
 write_once() {

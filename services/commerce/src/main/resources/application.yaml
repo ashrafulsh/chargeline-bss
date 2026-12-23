@@ -4,7 +4,7 @@ spring:
   application:
     name: commerce
   config:
-    import: classpath:platform.yaml
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
   jackson:
     default-property-inclusion: non_null
   security:
@@ -19,27 +19,6 @@ spring:
         provider:
           keycloak:
             token-uri: ${chargeline.commerce.keycloak}/realms/chargeline/protocol/openid-connect/token
-  kafka:
-    bootstrap-servers: ${KAFKA_ADDRESS:127.0.0.1:21011}
-    properties:
-      bootstrap.resolve.timeout.ms: 2147483647
-    admin:
-      operation-timeout: 5s
-      close-timeout: 1s
-    producer:
-      acks: all
-      properties:
-        max.block.ms: 2000
-        request.timeout.ms: 2000
-        delivery.timeout.ms: 5000
-    consumer:
-      group-id: commerce
-      auto-offset-reset: earliest
-      properties:
-        session.timeout.ms: 10000
 chargeline:
   commerce:
     keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}
-logging:
-  level:
-    org.apache.kafka.clients.ClientUtils: error

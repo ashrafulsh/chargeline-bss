@@ -18,6 +18,10 @@
     </dependency>
     <dependency>
       <groupId>dev.chargeline</groupId>
+      <artifactId>platform-messaging</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.chargeline</groupId>
       <artifactId>platform-web</artifactId>
     </dependency>
     <dependency>

@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: commerce
+  config:
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
+  kafka:
+    producer:
+      properties:
+        delivery.timeout.ms: 3000
+chargeline:
+  messaging:
+    retries: 100ms, 200ms, 400ms
+    strict-retry: 500ms

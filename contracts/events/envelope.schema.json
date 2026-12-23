@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "What stands around every message. Readers ignore fields they do not know.",
+  "type": "object",
+  "required": ["id", "type", "schemaVersion", "tenantId", "occurredAt", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "description": "The same when the message is sent again" },
+    "type": { "type": "string", "maxLength": 80 },
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "key": { "type": "string", "maxLength": 80, "description": "Messages of one key keep their order" },
+    "data": { "type": "object", "description": "Described by <type>.v<schemaVersion>.schema.json" }
+  }
+}

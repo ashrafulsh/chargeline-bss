@@ -27,12 +27,14 @@ import org.springframework.web.servlet.function.ServerResponse;
 @SpringBootConfiguration
 @EnableAutoConfiguration(
     excludeName = {
+      "dev.chargeline.platform.messaging.MessagingAutoConfiguration",
       "dev.chargeline.platform.web.TenancyAutoConfiguration",
       "dev.chargeline.platform.web.IdentityAutoConfiguration",
       "org.springframework.boot.security.autoconfigure.actuate.web.servlet.ManagementWebSecurityAutoConfiguration",
       "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration",
       "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration",
-      "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"
+      "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+      "org.springframework.boot.rabbitmq.autoconfigure.RabbitAutoConfiguration"
     })
 class NetworkPortApp {
 

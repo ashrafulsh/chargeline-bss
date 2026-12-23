@@ -21,7 +21,7 @@ sequenceDiagram
   K-->>G: access, refresh and ID token
   G->>R: tokens, under a new session id
   G-->>B: 302 to the return page, cookie __Host-cl-session
-  B->>G: GET /api/commerce/v1/notices with the cookie
+  B->>G: GET /api/commerce/v1/users with the cookie
   G->>S: the same call with the access token
   S->>S: check signature, issuer, audience, time and tenant
 ```
@@ -87,13 +87,17 @@ A `tenant-admin` keeps the logins of the own operator under `/api/commerce/v1/us
 - The first password is shown once and must be changed at the first sign-in.
 - Whoever gets a role that needs a one-time code and has none must set it up before the next sign-in ends. This also holds for a sign-in that is half finished when the role is given. The Keycloak console does not do this by itself: give the login the required action "Configure OTP" together with the role.
 - A write asks Keycloak whether the caller still manages users, because an access token lives up to 5 minutes longer than the right. A locked administrator cannot open the own login again with an older token.
-- A change writes only what it names. Saving roles does not unlock a login that somebody locks at the same time. Of two administrators who save roles of the same login, the later one wins.
+- A change writes only what it names. Of two administrators who change the same login, the second is refused and has to read it again (`If-Match`, see [the rules for endpoints](../api-rules.md)). Keycloak cannot compare and write in one step: when both save within the same moment, the later one wins.
 - When Keycloak stops in the middle of a creation, a login without any role can stay behind. Nobody can use it, and creating the same username again after a minute replaces it.
 - A lost first password cannot be shown again. Lock that login and create another one.
 - Every change ends all sessions of the person, so new roles count from the next sign-in.
 - A username is unique over all operators, because they share one realm. "Taken" can therefore mean another operator.
 
 Keycloak cannot limit `chargeline-users` to one operator. The client may change every login of the realm (`manage-users`) and read its settings (`view-realm`, needed to find who holds a role). Commerce makes the difference between operators, and its secret must be kept like an administrator's password.
+
+## Platform administrators
+
+A login with the role `platform-admin` and no operator may use the paths below `/ops/`: at present the dead letters of each service. It cannot read data of an operator there except the content of the messages, in which sensitive fields are shown as `***`. No operator can give this role. It is given in the Keycloak console; the demo stack has `ops.admin`.
 
 ## Limits
 
@@ -117,6 +121,7 @@ The counters live in Redis under `cl:rl:`. The address is the one of the connect
 | 400 | `user.invalid` | a value of a staff login is not possible |
 | 404 | `user.unknown` | the own operator has no such staff login |
 | 409 | `user.name-taken`, `user.last-admin` | the username exists, or nobody would be left who can manage users |
+| 412, 428 | `changed-meanwhile`, `if-match-missing` | a change was sent for an older state, or without saying for which |
 | 403 | `tenant.not-active` | the operator of the person is closed |
 | 429 | `limit.requests` | too many calls, wait as long as `Retry-After` says |
 | 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, a service has no signing keys yet, or the staff list was asked for |
