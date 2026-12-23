@@ -41,11 +41,15 @@
         <artifactId>jacoco-maven-plugin</artifactId>
         <configuration>
           <excludes>
+            <exclude>dev/chargeline/platform/test/ChildJvm*</exclude>
+            <exclude>dev/chargeline/platform/test/ContainerJvm*</exclude>
             <exclude>dev/chargeline/platform/test/HealthContract*</exclude>
             <exclude>dev/chargeline/platform/test/LayerRules*</exclude>
+            <exclude>dev/chargeline/platform/test/LocalPostgres*</exclude>
             <exclude>dev/chargeline/platform/test/LocalServices*</exclude>
             <exclude>dev/chargeline/platform/test/OpenApiContract*</exclude>
             <exclude>dev/chargeline/platform/test/PinnedImages*</exclude>
+            <exclude>dev/chargeline/platform/test/TestCertificates*</exclude>
           </excludes>
         </configuration>
       </plugin>
