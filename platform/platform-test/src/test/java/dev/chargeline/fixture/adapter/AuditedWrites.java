@@ -61,7 +61,7 @@ public class AuditedWrites implements WriteContract {
   @Override
   public String write(String body) {
     direct();
-    return body;
+    return "";
   }
 
   @GetMapping("/read")
