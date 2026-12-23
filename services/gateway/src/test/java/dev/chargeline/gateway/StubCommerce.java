@@ -44,6 +44,7 @@ final class StubCommerce {
       server.createContext("/", StubCommerce::echo);
       server.createContext("/api/commerce/v1/tenant", StubCommerce::tenant);
       server.createContext("/api/commerce/hangs-up", HttpExchange::close);
+      server.createContext("/api/commerce/breaks-off", StubCommerce::half);
       server.createContext("/api/commerce/never-answers", exchange -> {});
       server.start();
       return server;
@@ -71,6 +72,14 @@ final class StubCommerce {
     exchange.sendResponseHeaders(tenantStatus, answer.length);
     exchange.getResponseBody().write(answer);
     exchange.close();
+  }
+
+  private static void half(HttpExchange exchange) throws IOException {
+    exchange.getResponseHeaders().add("Content-Type", "text/csv");
+    exchange.sendResponseHeaders(200, 0);
+    exchange.getResponseBody().write("row\r\n".repeat(50_000).getBytes(UTF_8));
+    exchange.getResponseBody().flush();
+    throw new IOException("stops here");
   }
 
   private static void echo(HttpExchange exchange) throws IOException {
