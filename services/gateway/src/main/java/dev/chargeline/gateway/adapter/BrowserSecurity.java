@@ -29,10 +29,10 @@ import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.firewall.HttpFirewall;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.session.SessionRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -183,7 +183,7 @@ class BrowserSecurity {
         .headers(BrowserSecurity::safe)
         .addFilterAfter(
             new Limits(redis, problems, metrics, settings.loginsPerMinute()),
-            SecurityContextHolderFilter.class)
+            HeaderWriterFilter.class)
         .addFilterAfter(new TokenRelay(tokens, problems), AuthorizationFilter.class)
         .build();
   }

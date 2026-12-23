@@ -57,6 +57,16 @@ final class Limits extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     if (LoginStart.PATH.equals(request.getRequestURI())) {
+      String use = request.getHeader("Sec-Fetch-Dest");
+      if (use != null && !"document".equals(use)) {
+        refuse(
+            request,
+            response,
+            HttpStatus.FORBIDDEN,
+            "request.foreign",
+            "A sign-in starts in its own page, not inside another one.");
+        return;
+      }
       if (toWait("login:" + request.getRemoteAddr(), logins, LOGINS_WITHIN) > 0) {
         metrics.counter("cl.login", "result", "limited").increment();
         response.sendRedirect(

@@ -6,6 +6,7 @@ import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalLogin;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,31 @@ class LoginLimitIT {
     assertThat(start("203.0.113.21"))
         .hasToString("/login?reason=limited&return=%2Fconsole%2Finvoices");
     assertThat(metrics.counter("cl.login", "result", "limited").count()).isEqualTo(1);
+  }
+
+  @Test
+  void pictureOrFrameOnAForeignPageUsesUpNobodysLogins() {
+    for (int call = 1; call <= 21; call++) {
+      for (String use : List.of("image", "iframe", "empty")) {
+        client
+            .get()
+            .uri("/auth/login")
+            .header("Sec-Fetch-Dest", use)
+            .exchange()
+            .expectStatus()
+            .isForbidden();
+      }
+    }
+
+    client
+        .get()
+        .uri("/auth/login")
+        .header("Sec-Fetch-Dest", "document")
+        .exchange()
+        .expectStatus()
+        .isFound()
+        .expectHeader()
+        .value("Location", address -> assertThat(address).startsWith(LocalKeycloak.issuer()));
   }
 
   private URI start(String claimedAddress) {

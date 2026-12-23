@@ -34,6 +34,8 @@ class RequestLimitsIT extends GatewayTest {
 
       assertThat(refused.statusCode()).isEqualTo(429);
       assertThat(refused.body()).contains("urn:chargeline:problem:limit.requests");
+      assertThat(refused.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+      assertThat(refused.headers().firstValue("Content-Security-Policy")).isPresent();
       int wait = Integer.parseInt(refused.headers().firstValue("Retry-After").orElseThrow());
       assertThat(wait).isBetween(1, 10);
       assertThat(StubCommerce.requests()).isEqualTo(before + 100);
