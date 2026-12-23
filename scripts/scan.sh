@@ -19,11 +19,21 @@ secrets() {
   docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image GITLEAKS)" git --redact --no-banner .
 }
 
+semgrep() {
+  docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image SEMGREP)" semgrep scan --metrics=off --error "$@" .
+}
+
 code() {
-  docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image SEMGREP)" \
-    semgrep scan --metrics=off --error --severity ERROR --severity WARNING \
-    --config p/java --config p/typescript --config p/dockerfile --config p/github-actions --config p/secrets \
-    .
+  local rule file rest failed=0 excused=()
+  while IFS='|' read -r rule file rest; do
+    read -r rule <<<"$rule"
+    read -r file <<<"$file"
+    excused+=(--exclude-rule "$rule")
+    semgrep --config "r/$rule" --exclude "/$file" || failed=1
+  done < <(grep -v '^#' config/semgrep/exceptions.txt)
+  semgrep --severity ERROR --severity WARNING "${excused[@]}" \
+    --config p/java --config p/typescript --config p/dockerfile --config p/github-actions --config p/secrets || failed=1
+  return "$failed"
 }
 
 files() {
