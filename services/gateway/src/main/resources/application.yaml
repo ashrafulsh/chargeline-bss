@@ -3,6 +3,27 @@ server:
 spring:
   application:
     name: gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: commerce
+              uri: http://${COMMERCE_ADDRESS:127.0.0.1:21001}
+              predicates:
+                - Path=/api/commerce/**
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 10s
+  mvc:
+    problemdetails:
+      enabled: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
 management:
   endpoints:
     web:
