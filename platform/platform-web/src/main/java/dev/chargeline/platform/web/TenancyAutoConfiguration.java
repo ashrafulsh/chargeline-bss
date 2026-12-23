@@ -1,6 +1,7 @@
 package dev.chargeline.platform.web;
 
 import dev.chargeline.platform.core.SignedLinks;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -14,9 +15,11 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 @AutoConfiguration(
     afterName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
-    beforeName =
-        "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration")
-@Import(Problems.class)
+    beforeName = {
+      "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration",
+      "org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration"
+    })
+@Import({ErrorPage.class, Problems.class})
 class TenancyAutoConfiguration {
 
   @Bean
@@ -36,12 +39,20 @@ class TenancyAutoConfiguration {
   }
 
   @Bean
+  Permissions permissions(MeterRegistry metrics) {
+    return new Permissions(metrics);
+  }
+
+  @Bean
   WebMvcRegistrations tenantScope(
-      TenantDirectory tenants, ObjectProvider<SignedLinks> links, Clock clock) {
+      TenantDirectory tenants,
+      ObjectProvider<SignedLinks> links,
+      Clock clock,
+      Permissions permissions) {
     return new WebMvcRegistrations() {
       @Override
       public RequestMappingHandlerAdapter getRequestMappingHandlerAdapter() {
-        return new TenantScopedHandlerAdapter(tenants, links, clock);
+        return new TenantScopedHandlerAdapter(tenants, links, clock, permissions);
       }
     };
   }

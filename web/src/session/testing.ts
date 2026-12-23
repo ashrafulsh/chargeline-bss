@@ -1,0 +1,11 @@
+import type { Person } from './person'
+
+export const NADIA: Person = {
+  id: 'nadia',
+  name: 'Nadia Brandt',
+  tenant: { slug: 'larkfield', name: 'Larkfield Mobile', currency: 'EUR', zone: 'Europe/Berlin' },
+  roles: ['agent'],
+  permissions: ['dashboard.use'],
+}
+
+export const ADA: Person = { ...NADIA, id: 'ada', name: 'Ada Larkin', roles: ['tenant-admin'], permissions: ['dashboard.use', 'user.manage'] }

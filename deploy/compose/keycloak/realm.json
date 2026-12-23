@@ -198,6 +198,42 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "chargeline-users",
+      "name": "Chargeline user list",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${USERS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "service_account",
+        "kc-admin-api"
+      ],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-chargeline-users",
+      "enabled": true,
+      "serviceAccountClientId": "chargeline-users",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
     }
   ],
   "authenticationFlows": [
@@ -278,6 +314,17 @@
       }
     }
   ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "chargeline-users",
+        "roles": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    ]
+  },
   "scopeMappings": [
     {
       "client": "chargeline-gateway",

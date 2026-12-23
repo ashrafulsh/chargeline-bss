@@ -6,10 +6,12 @@ import { NavLink } from 'react-router'
 export interface Task {
   to: string
   label: string
+  end?: boolean
 }
 
 interface AppFrameProps {
   tasks: Task[]
+  operator?: string | undefined
   search?: ReactNode
   account?: ReactNode
   children: ReactNode
@@ -19,9 +21,9 @@ function Tasks({ tasks, onChoose }: { tasks: Task[]; onChoose?: () => void }) {
   return (
     <nav aria-label="Main">
       <ul className="cl-tasks">
-        {tasks.map(({ to, label }) => (
+        {tasks.map(({ to, label, end = false }) => (
           <li key={to}>
-            <NavLink to={to} onClick={onChoose}>
+            <NavLink to={to} end={end} onClick={onChoose}>
               {label}
             </NavLink>
           </li>
@@ -50,11 +52,12 @@ function Brand() {
   )
 }
 
-export function PublicFrame({ children }: { children: ReactNode }) {
+export function PublicFrame({ account, children }: { account?: ReactNode; children: ReactNode }) {
   return (
     <div className="cl-frame cl-frame-public">
       <header className="cl-head">
         <Brand />
+        {account}
       </header>
       <main className="cl-sheet">
         <div>{children}</div>
@@ -63,7 +66,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
   )
 }
 
-export function AppFrame({ tasks, search, account, children }: AppFrameProps) {
+export function AppFrame({ tasks, operator, search, account, children }: AppFrameProps) {
   const [open, setOpen] = useState(false)
   const close = () => {
     setOpen(false)
@@ -84,6 +87,9 @@ export function AppFrame({ tasks, search, account, children }: AppFrameProps) {
           }}
         />
         <Brand />
+        <span className="cl-operator" title={operator}>
+          {operator}
+        </span>
         <div className="cl-head-search">{search}</div>
         {account}
       </header>

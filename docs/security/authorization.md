@@ -50,6 +50,7 @@ The browser holds two cookies and no token. After a sign-out a third one, `__Hos
 | Reason | What happens |
 |---|---|
 | The person signs out | The session is deleted from Redis and the login at Keycloak ends. The next sign-in in this browser asks for the password, also when Keycloak did not answer during the sign-out |
+| A `tenant-admin` changes roles or locks the login | Every login of the person ends |
 | An administrator ends the login in Keycloak | Keycloak sends a signed logout message to `/auth/backchannel-logout`; every session of that login is deleted |
 | A role is given with `scripts/identity.py` | Every login of the person ends, so a role that needs a one-time code cannot be used without one |
 | Keycloak refuses to renew | The session is deleted, the next call gets 401 and the page leads to the login |
@@ -62,14 +63,63 @@ The access token names the roles of the person and nothing else that Keycloak kn
 
 `tenant_id` and `customer_id` are attributes that only an administrator can change. When a person tries it through the account page the value stays as it was, and a test proves it.
 
+## Permissions
+
+What a role may do is written once, in `contracts/permissions.yaml`. `scripts/permissions.py` makes the Java list and the list of the web pages from it; a check fails when they differ.
+
+- A method that answers a signed-in person names its permission with `@RequiresPermission`, or says with `@SignedInIsEnough` that every person may call it. The build fails when neither is there, and such a method never runs.
+- The check comes after the tenant check and before the body of the request is read.
+- The refusal names the missing permission in the member `permission`.
+- `/auth/me` tells the pages the operator, the roles and the permissions of the person. The menu and the page "You may not open this page" are made from it. That is help for the eye only: the service decides at every call.
+- Some roles hold a permission for a part of the rows only: `own` (a customer) and `sold` (a partner). Such a role is refused by the general check. An endpoint must ask for the part by name before it opens.
+- For every guarded endpoint a test calls without a login and with each role that lacks the permission.
+
+`cl_authz_denied_total` counts the refusals per permission.
+
+## The staff list
+
+A `tenant-admin` keeps the logins of the own operator under `/api/commerce/v1/users`. Keycloak stores them; commerce asks it with the client `chargeline-users`.
+
+- A new login always gets the operator of the caller. A value in the request that names another one is not read.
+- A login of another operator, of a customer or of nobody answers 404, the same as an unknown id.
+- Only the nine staff roles can be given. `platform-admin`, `customer` and `partner-api` cannot.
+- The last open `tenant-admin` can neither lose the role nor be locked. When two of them leave at the same moment, both changes are taken back.
+- The first password is shown once and must be changed at the first sign-in.
+- Whoever gets a role that needs a one-time code and has none must set it up before the next sign-in ends. This also holds for a sign-in that is half finished when the role is given. The Keycloak console does not do this by itself: give the login the required action "Configure OTP" together with the role.
+- A write asks Keycloak whether the caller still manages users, because an access token lives up to 5 minutes longer than the right. A locked administrator cannot open the own login again with an older token.
+- A change writes only what it names. Saving roles does not unlock a login that somebody locks at the same time. Of two administrators who save roles of the same login, the later one wins.
+- When Keycloak stops in the middle of a creation, a login without any role can stay behind. Nobody can use it, and creating the same username again after a minute replaces it.
+- A lost first password cannot be shown again. Lock that login and create another one.
+- Every change ends all sessions of the person, so new roles count from the next sign-in.
+- A username is unique over all operators, because they share one realm. "Taken" can therefore mean another operator.
+
+Keycloak cannot limit `chargeline-users` to one operator. The client may change every login of the realm (`manage-users`) and read its settings (`view-realm`, needed to find who holds a role). Commerce makes the difference between operators, and its secret must be kept like an administrator's password.
+
+## Limits
+
+| What | Limit | Beyond it |
+|---|---|---|
+| Calls of one person | 100 in 10 seconds | 429 `limit.requests` with `Retry-After` |
+| Logins from one address | 20 in a minute (`chargeline.gateway.logins-per-minute`) | the login page says to wait |
+| Body of a request | 1 MiB, and its length must be given | 413 `body.too-large`, 411 `body.length-required` |
+| Headers of a request | 16 KiB | 400 |
+| Answer of a service | 10 seconds | 503 `service-unavailable` |
+
+The counters live in Redis under `cl:rl:`. The address is the one of the connection; a header that claims another address is not read. In the demo stack everybody comes from the address of Docker, so the login limit there is 200.
+
 ## Refusals
 
 | Status | Type | Meaning |
 |---|---|---|
 | 401 | `login.required` | nobody is signed in, or the session has ended |
-| 403 | `request.foreign` | a write without the proof header |
-| 403 | `access.denied` | signed in, but not allowed |
-| 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, or a service has no signing keys yet |
+| 403 | `request.foreign` | a write without the proof header, or a sign-in started from a picture or frame of another page |
+| 403 | `access.denied` | signed in, but not allowed, or not allowed any more |
+| 400 | `user.invalid` | a value of a staff login is not possible |
+| 404 | `user.unknown` | the own operator has no such staff login |
+| 409 | `user.name-taken`, `user.last-admin` | the username exists, or nobody would be left who can manage users |
+| 403 | `tenant.not-active` | the operator of the person is closed |
+| 429 | `limit.requests` | too many calls, wait as long as `Retry-After` says |
+| 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, a service has no signing keys yet, or the staff list was asked for |
 | 503 | `sessions.unavailable` | the session store does not answer |
 
-Every refusal is a problem document whose `type` starts with `urn:chargeline:problem:`.
+Every refusal in these tables is a problem document whose `type` starts with `urn:chargeline:problem:`. A request that no rule of Chargeline refused, such as an unknown path or broken JSON, answers with a plain problem document that has the status only.

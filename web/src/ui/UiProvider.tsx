@@ -3,12 +3,16 @@ import './fonts.css'
 import './ui.css'
 import { App, ConfigProvider } from 'antd'
 import { useState, type ReactNode } from 'react'
-import { UiContext, type UiSettings } from './settings'
+import { UiContext, useSettings, type UiSettings } from './settings'
 import { antTheme, themeVariables } from './theme'
 
 function browserSettings(): UiSettings {
   const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions()
   return { locale, zone: timeZone, user: 'nobody' }
+}
+
+export function UiSettingsOf({ children, ...given }: Partial<UiSettings> & { children: ReactNode }) {
+  return <UiContext value={{ ...useSettings(), ...given }}>{children}</UiContext>
 }
 
 export function UiProvider({ children, ...given }: Partial<UiSettings> & { children: ReactNode }) {

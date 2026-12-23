@@ -1,6 +1,6 @@
 package dev.chargeline.gateway;
 
-import dev.chargeline.platform.test.LocalLogin;
+import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.PinnedImages;
 import dev.chargeline.platform.test.TestBrowser;
 import dev.chargeline.platform.test.TestIdentity;
@@ -28,7 +28,7 @@ final class Staff {
   static TestBrowser signedIn(String username) {
     TestBrowser browser = new TestBrowser();
     HttpResponse<String> landed = signIn(browser, username, "/console");
-    if (!landed.uri().toString().equals(LocalLogin.gatewayAddress() + "/console")) {
+    if (!landed.uri().toString().equals(LocalKeycloak.gatewayAddress() + "/console")) {
       throw new AssertionError(username + " landed on " + landed.uri() + ": " + landed.body());
     }
     return browser;
@@ -36,7 +36,7 @@ final class Staff {
 
   static HttpResponse<String> signIn(TestBrowser browser, String username, String page) {
     HttpResponse<String> form =
-        browser.follow(browser.get(LocalLogin.gatewayAddress() + "/auth/login?return=" + page));
+        browser.follow(browser.get(LocalKeycloak.gatewayAddress() + "/auth/login?return=" + page));
     return givePassword(browser, form, username);
   }
 
@@ -77,7 +77,7 @@ final class Staff {
 
   static HttpResponse<String> post(TestBrowser browser, String path) {
     return browser.post(
-        LocalLogin.gatewayAddress() + path,
+        LocalKeycloak.gatewayAddress() + path,
         Map.of(),
         Map.of("X-XSRF-TOKEN", browser.cookies().get("__Host-cl-csrf")));
   }
@@ -87,8 +87,8 @@ final class Staff {
       ScriptRun run =
           ScriptRun.of(
               Map.of(
-                  "CHARGELINE_SECRETS_DIR", LocalLogin.secretsFolder().toString(),
-                  "CHARGELINE_KEYCLOAK", LocalLogin.keycloakAddress()),
+                  "CHARGELINE_SECRETS_DIR", LocalKeycloak.secretsFolder().toString(),
+                  "CHARGELINE_KEYCLOAK", LocalKeycloak.address()),
               PinnedImages.REPOSITORY.resolve("scripts/identity.py").toString(),
               "demo",
               TestIdentity.LARKFIELD.toString(),
@@ -98,7 +98,7 @@ final class Staff {
       }
       return JsonMapper.shared()
           .readValue(
-              Files.readString(LocalLogin.secretsFolder().resolve("demo_staff.json")),
+              Files.readString(LocalKeycloak.secretsFolder().resolve("demo_staff.json")),
               new TypeReference<>() {});
     } catch (IOException missing) {
       throw new UncheckedIOException(missing);

@@ -6,7 +6,9 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import dev.chargeline.fixture.adapter.ControllerWithoutSource;
 import dev.chargeline.fixture.adapter.EntriesWithSource;
+import dev.chargeline.fixture.adapter.GuardedEndpoints;
 import dev.chargeline.fixture.adapter.ListenersWithoutSource;
+import dev.chargeline.fixture.adapter.PlatformEndpointWithoutGuard;
 import dev.chargeline.fixture.adapter.SomeAdapter;
 import dev.chargeline.fixture.application.ApplicationUsingAdapter;
 import dev.chargeline.fixture.domain.CleanDomain;
@@ -57,6 +59,18 @@ class LayerRulesSelfTest {
   @Test
   void acceptsEntriesWithTenantSource() {
     assertThat(violated(ArchitectureRules.everyEntryHasTenantSource(), EntriesWithSource.class))
+        .isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(classes = {EntriesWithSource.class, PlatformEndpointWithoutGuard.class})
+  void findsEndpointWithoutPermission(Class<?> offender) {
+    assertViolated(ArchitectureRules.everyEndpointIsGuarded(), offender);
+  }
+
+  @Test
+  void acceptsGuardedAndOpenEndpoints() {
+    assertThat(violated(ArchitectureRules.everyEndpointIsGuarded(), GuardedEndpoints.class))
         .isFalse();
   }
 

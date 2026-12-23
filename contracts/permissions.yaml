@@ -1,0 +1,56 @@
+permissions:
+  user.manage: { tenant: [tenant-admin] }
+  catalog.read: { tenant: [tenant-admin, catalog-manager, agent, agent-supervisor, order-operator, billing-operator, finance-controller, ra-analyst, auditor, partner-api], own: [customer] }
+  catalog.write: { tenant: [catalog-manager] }
+  catalog.publish: { tenant: [catalog-manager] }
+  customer.read: { tenant: [agent, agent-supervisor, order-operator, billing-operator, finance-controller, auditor], own: [customer] }
+  note.read: { tenant: [agent, agent-supervisor, order-operator, billing-operator, finance-controller, auditor] }
+  note.write: { tenant: [agent, agent-supervisor, billing-operator] }
+  customer.write: { tenant: [agent, agent-supervisor], own: [customer] }
+  customer.reveal-sensitive: { tenant: [agent-supervisor], own: [customer] }
+  customer.erase: { tenant: [agent-supervisor] }
+  order.create: { tenant: [agent, agent-supervisor, order-operator], own: [customer], sold: [partner-api] }
+  partner.link: { tenant: [agent-supervisor] }
+  order.read: { tenant: [agent, agent-supervisor, order-operator, ra-analyst, auditor], own: [customer], sold: [partner-api] }
+  order.fallout.resolve: { tenant: [order-operator] }
+  subscription.change: { tenant: [agent, agent-supervisor, order-operator], own: [customer] }
+  balance.read: { tenant: [agent, agent-supervisor, billing-operator, finance-controller, ra-analyst, auditor], own: [customer], sold: [partner-api] }
+  balance.adjust.request: { tenant: [agent, agent-supervisor] }
+  balance.adjust.approve: { tenant: [agent-supervisor, finance-controller] }
+  usage.read: { tenant: [agent, agent-supervisor, billing-operator, finance-controller, ra-analyst, auditor], own: [customer] }
+  usage.unfunded.read: { tenant: [billing-operator, finance-controller, ra-analyst, auditor] }
+  usage.correct: { tenant: [billing-operator] }
+  usage.correct.approve: { tenant: [finance-controller] }
+  cap.lift: { tenant: [agent, agent-supervisor], own: [customer] }
+  subscription.fraud-suspend: { tenant: [agent-supervisor] }
+  order.credit.release: { tenant: [agent-supervisor] }
+  resource.import: { tenant: [order-operator] }
+  care.invite: { tenant: [agent, agent-supervisor] }
+  template.manage: { tenant: [tenant-admin] }
+  mediation.operate: { tenant: [billing-operator, ra-analyst] }
+  mediation.discard.approve: { tenant: [finance-controller] }
+  billrun.operate: { tenant: [billing-operator] }
+  billrun.approve: { tenant: [finance-controller] }
+  invoice.read: { tenant: [agent, agent-supervisor, billing-operator, finance-controller, ra-analyst, auditor], own: [customer], sold: [partner-api] }
+  payment.take: { tenant: [agent, agent-supervisor, billing-operator], own: [customer] }
+  payment.refund.request: { tenant: [agent, agent-supervisor, billing-operator] }
+  payment.refund.approve: { tenant: [finance-controller] }
+  settlement.operate: { tenant: [billing-operator] }
+  tax.manage: { tenant: [finance-controller] }
+  dispute.open: { tenant: [agent, agent-supervisor, billing-operator], own: [customer] }
+  dispute.decide: { tenant: [agent-supervisor, billing-operator] }
+  adjustment.request: { tenant: [agent, agent-supervisor, billing-operator] }
+  adjustment.approve: { tenant: [finance-controller] }
+  dunning.operate: { tenant: [billing-operator, finance-controller] }
+  dunning.writeoff.approve: { tenant: [finance-controller] }
+  ledger.read: { tenant: [finance-controller, ra-analyst, auditor] }
+  ledger.close: { tenant: [finance-controller] }
+  assurance.read: { tenant: [finance-controller, ra-analyst, auditor] }
+  assurance.operate: { tenant: [ra-analyst] }
+  audit.read: { tenant: [auditor] }
+  dashboard.use: { tenant: [tenant-admin, catalog-manager, agent, agent-supervisor, order-operator, billing-operator, finance-controller, ra-analyst, auditor] }
+  dashboard.admin: { tenant: [tenant-admin] }
+  webhook.manage: { tenant: [tenant-admin], sold: [partner-api] }
+  customer.export: { tenant: [agent-supervisor], own: [customer] }
+  ops.deadletter: { platform: [platform-admin] }
+  ops.reindex: { platform: [platform-admin] }

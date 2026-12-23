@@ -2,6 +2,7 @@ package dev.chargeline.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.LocalLogin;
 import dev.chargeline.platform.test.TestBrowser;
 import java.util.stream.Collectors;
@@ -20,13 +21,14 @@ import org.springframework.test.context.DynamicPropertySource;
     webEnvironment = WebEnvironment.DEFINED_PORT,
     properties = {
       "spring.http.clients.read-timeout=1s",
-      "chargeline.gateway.hosts=localhost,host.docker.internal"
+      "chargeline.gateway.hosts=localhost,host.docker.internal",
+      "chargeline.gateway.logins-per-minute=1000"
     })
 @ContextConfiguration(initializers = LocalLogin.class)
 @AutoConfigureRestTestClient
 abstract class GatewayTest {
 
-  static final String GATEWAY = LocalLogin.gatewayAddress();
+  static final String GATEWAY = LocalKeycloak.gatewayAddress();
 
   @DynamicPropertySource
   static void pointAtTheStub(DynamicPropertyRegistry settings) {

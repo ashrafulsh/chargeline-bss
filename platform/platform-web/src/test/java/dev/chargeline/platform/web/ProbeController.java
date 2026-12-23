@@ -1,5 +1,8 @@
 package dev.chargeline.platform.web;
 
+import dev.chargeline.platform.core.Permission;
+import dev.chargeline.platform.core.RequiresPermission;
+import dev.chargeline.platform.core.SignedInIsEnough;
 import dev.chargeline.platform.core.TenantContext;
 import dev.chargeline.platform.core.TenantSource;
 import dev.chargeline.platform.core.TenantSource.Kind;
@@ -26,12 +29,14 @@ class ProbeController {
   }
 
   @TenantSource(Kind.TOKEN)
+  @SignedInIsEnough
   @GetMapping("/token")
   Seen token() {
     return seen();
   }
 
   @TenantSource(Kind.TOKEN)
+  @SignedInIsEnough
   @PostMapping("/token")
   Seen add(@RequestBody Map<String, String> body) {
     rows.add(body.get("label"));
@@ -39,6 +44,7 @@ class ProbeController {
   }
 
   @TenantSource(Kind.TOKEN)
+  @SignedInIsEnough
   @GetMapping("/slow")
   Seen slow() {
     return new Seen(
@@ -71,6 +77,7 @@ class ProbeController {
   }
 
   @TenantSource(Kind.PLATFORM)
+  @SignedInIsEnough
   @GetMapping("/platform")
   Seen platform() {
     return seen();
@@ -79,6 +86,33 @@ class ProbeController {
   @TenantSource(Kind.NONE)
   @GetMapping("/open")
   Seen open() {
+    return seen();
+  }
+
+  @TenantSource(Kind.TOKEN)
+  @RequiresPermission(Permission.USER_MANAGE)
+  @PostMapping("/guarded")
+  Seen guarded(@RequestBody Map<String, String> body) {
+    return seen();
+  }
+
+  @TenantSource(Kind.TOKEN)
+  @RequiresPermission(Permission.CUSTOMER_READ)
+  @GetMapping("/guarded/{id}")
+  Seen guardedRow() {
+    return seen();
+  }
+
+  @TenantSource(Kind.PLATFORM)
+  @RequiresPermission(Permission.OPS_REINDEX)
+  @PostMapping("/platform/guarded")
+  Seen guardedPlatform() {
+    return seen();
+  }
+
+  @TenantSource(Kind.TOKEN)
+  @GetMapping("/unguarded")
+  Seen unguarded() {
     return seen();
   }
 

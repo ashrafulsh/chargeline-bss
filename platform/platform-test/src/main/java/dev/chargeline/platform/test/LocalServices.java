@@ -32,6 +32,7 @@ public final class LocalServices
         .and("POSTGRES_ADDRESS=" + POSTGRES.address())
         .and("KAFKA_ADDRESS=" + KAFKA.getBootstrapServers())
         .and("IDENTITY_ISSUER=" + IDENTITY.issuer())
+        .and("keycloak_users_client=unused")
         .and("IDENTITY_KEYS=" + IDENTITY.keysAddress())
         .applyTo(context);
     context.getBeanFactory().registerSingleton("signedInClient", signedIn());

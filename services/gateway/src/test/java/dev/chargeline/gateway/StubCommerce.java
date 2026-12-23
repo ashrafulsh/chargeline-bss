@@ -12,11 +12,15 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 final class StubCommerce {
 
   private static final List<Headers> REQUESTS = new CopyOnWriteArrayList<>();
+  private static final AtomicInteger TENANT_CALLS = new AtomicInteger();
   private static final HttpServer SERVER = start();
+
+  private static volatile int tenantStatus = 200;
 
   private StubCommerce() {}
 
@@ -38,6 +42,7 @@ final class StubCommerce {
           HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
       server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
       server.createContext("/", StubCommerce::echo);
+      server.createContext("/api/commerce/v1/tenant", StubCommerce::tenant);
       server.createContext("/api/commerce/hangs-up", HttpExchange::close);
       server.createContext("/api/commerce/never-answers", exchange -> {});
       server.start();
@@ -45,6 +50,27 @@ final class StubCommerce {
     } catch (IOException noPort) {
       throw new UncheckedIOException(noPort);
     }
+  }
+
+  static void tenantAnswers(int status) {
+    tenantStatus = status;
+  }
+
+  static int tenantCalls() {
+    return TENANT_CALLS.get();
+  }
+
+  private static void tenant(HttpExchange exchange) throws IOException {
+    TENANT_CALLS.incrementAndGet();
+    byte[] answer =
+        """
+        {"slug":"larkfield","name":"Larkfield Mobile","currency":"EUR","zone":"Europe/Berlin"}
+        """
+            .getBytes(UTF_8);
+    exchange.getResponseHeaders().add("Content-Type", "application/json");
+    exchange.sendResponseHeaders(tenantStatus, answer.length);
+    exchange.getResponseBody().write(answer);
+    exchange.close();
   }
 
   private static void echo(HttpExchange exchange) throws IOException {

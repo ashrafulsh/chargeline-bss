@@ -40,15 +40,17 @@ Start the gallery with `npm --prefix web run gallery` and open <http://127.0.0.1
 
 | Part | For |
 |---|---|
-| `AppFrame` | header, menu by task, working area |
-| `PublicFrame` | header and one narrow column, for pages that open without a sign-in |
+| `AppFrame` | header with the operator, menu by task, working area |
+| `PublicFrame` | header and one narrow column, for the login page and self-care |
 | `Account` | who is signed in, and the way out. It says so when signing out failed |
 | `PageHeader` | title and the one main action of a page |
 | `DataTable` | a list with typed columns; sort, page and open row live in the address |
 | `FilterBar` | filters in the address; waits 300 ms after the last key |
 | `StateView` | loading, empty, failed, not allowed, old data |
 | `FormPage`, `FormField` | a form that shows the server's faults at their fields |
-| `ConfirmAction` | only for what cannot be undone |
+| `ConfirmAction` | only for what cannot be undone or interrupts another person |
+| `LinkButton` | a button that leads to a page, and opens in a new tab like every link |
+| `ChoiceList` | several choices, each with one line that explains it |
 | `StatusTag`, `Amount`, `When`, `IdText` | one value, shown the same everywhere |
 | `PartBoundary` | a part that fails does not take the page with it |
 

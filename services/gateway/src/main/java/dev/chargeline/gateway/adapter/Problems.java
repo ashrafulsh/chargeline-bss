@@ -18,7 +18,11 @@ class Problems {
   @ExceptionHandler
   ProblemDetail serviceUnavailable(ResourceAccessException outage) {
     LOG.warn("a service behind the gateway does not answer: {}", outage.getMessage());
-    return of(
+    return serviceUnavailable().getBody();
+  }
+
+  static ErrorResponseException serviceUnavailable() {
+    return refusal(
         HttpStatus.SERVICE_UNAVAILABLE,
         "service-unavailable",
         "This part of Chargeline does not answer. Try again in a moment.");

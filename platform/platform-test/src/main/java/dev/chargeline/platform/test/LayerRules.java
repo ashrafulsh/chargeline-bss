@@ -32,4 +32,9 @@ public abstract class LayerRules {
   void everyEntryHasTenantSource() {
     ArchitectureRules.everyEntryHasTenantSource().check(PRODUCT_CLASSES);
   }
+
+  @Test
+  void everyEndpointIsGuarded() {
+    ArchitectureRules.everyEndpointIsGuarded().check(PRODUCT_CLASSES);
+  }
 }

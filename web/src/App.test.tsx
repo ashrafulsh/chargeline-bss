@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App, routes } from './App'
+import { ADA, NADIA } from './session/testing'
 
 function Broken(): never {
   throw new Error('bug')
@@ -28,7 +29,7 @@ function open(address: string) {
 }
 
 beforeEach(() => {
-  server.mockImplementation((url) => answer(200, url === '/auth/me' ? { id: 'nadia', name: 'Nadia Brandt' } : []))
+  server.mockImplementation((url) => answer(200, url === '/auth/me' ? NADIA : []))
   vi.stubGlobal('fetch', server)
 })
 
@@ -55,15 +56,29 @@ test.each([
   ['does not load', { lazy: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')) }],
 ])('a page that %s keeps the menu, and the next page works', async (_name, broken) => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  const pages = routes.at(-1)?.children?.[0]?.children ?? []
+  const pages = routes.at(-1)?.children?.[0]?.children?.[0]?.children ?? []
   pages.unshift({ path: '/broken', ...broken })
-  const router = createMemoryRouter(routes, { initialEntries: ['/care'] })
+  const router = createMemoryRouter(routes, { initialEntries: ['/console/nowhere'] })
   render(<App router={router} />)
   await act(() => router.navigate('/broken'))
   pages.shift()
   expect(await screen.findByText('This page could not be shown')).toBeTruthy()
-  await userEvent.click(screen.getByRole('link', { name: 'Self-care' }))
-  expect(await screen.findByRole('heading', { level: 1, name: 'Self-care' })).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: 'Service notices' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Service notices' })).toBeTruthy()
+})
+
+test('staff of a closed operator read why and can sign out', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  server.mockImplementation((url) =>
+    url === '/auth/me' ? answer(403, { status: 403, detail: 'This operator is closed.' }) : Promise.resolve(new Response(null, { status: 204 })),
+  )
+  open('/console')
+  expect(await screen.findByText(/This operator is closed/)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+  expect(server.mock.calls.at(-1)?.[0]).toBe('/auth/logout')
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/login?reason=signed-out')
+  })
 })
 
 test('a person who is not signed in goes straight to the login and comes back to the same page', async () => {
@@ -76,7 +91,7 @@ test('a person who is not signed in goes straight to the login and comes back to
 })
 
 test('a session that ends while the page is open says so and keeps the page', async () => {
-  server.mockImplementation((url) => (url === '/auth/me' ? answer(200, { id: 'nadia', name: 'Nadia Brandt' }) : answer(401, { status: 401 })))
+  server.mockImplementation((url) => (url === '/auth/me' ? answer(200, NADIA) : answer(401, { status: 401 })))
   open('/console')
   await waitFor(() => {
     expect(leave).toHaveBeenCalledWith('/login?reason=expired&return=%2Fconsole')
@@ -107,7 +122,7 @@ test('who is signed in is asked once, not again for each filter', async () => {
 })
 
 test('a page of a person who signed out in another tab loads again for the new person', async () => {
-  let person = { id: 'nadia', name: 'Nadia Brandt' }
+  let person = NADIA
   server.mockImplementation((url) => answer(200, url === '/auth/me' ? person : []))
   open('/care')
   await screen.findByText('Nadia Brandt')
@@ -116,7 +131,7 @@ test('a page of a person who signed out in another tab loads again for the new p
     expect(server.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(2)
   })
   expect(location.reload).not.toHaveBeenCalled()
-  person = { id: 'sam', name: 'Sam Quill' }
+  person = { ...NADIA, id: 'sam', name: 'Sam Quill' }
   fireEvent.focus(window)
   await waitFor(() => {
     expect(location.reload).toHaveBeenCalled()
@@ -148,7 +163,7 @@ test('signing out sends the proof that the page is ours and leaves', async () =>
 })
 
 test('a sign-out that fails is not shown as done', async () => {
-  server.mockImplementation((url) => (url === '/auth/me' ? answer(200, { id: 'nadia', name: 'Nadia Brandt' }) : answer(503, { status: 503, detail: 'Sessions cannot be read right now.' })))
+  server.mockImplementation((url) => (url === '/auth/me' ? answer(200, NADIA) : answer(503, { status: 503, detail: 'Sessions cannot be read right now.' })))
   open('/care')
   await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
   expect(await screen.findByText('You are still signed in. Sessions cannot be read right now.')).toBeTruthy()
@@ -162,6 +177,7 @@ test.each([
   ['?reason=failed', 'The sign-in did not finish'],
   ['?reason=unavailable', 'Nobody can sign in right now'],
   ['?reason=sessions', 'Everybody has been signed out'],
+  ['?reason=limited', 'Too many people are signing in'],
   ['?reason=constructor', 'Sign in to Chargeline'],
 ])('/login%s says "%s" and asks nobody who is signed in', async (reason, heading) => {
   open(`/login${reason}`)
@@ -174,4 +190,61 @@ test('the sign-in link keeps the page the person had open', async () => {
   open('/login?reason=expired&return=%2Fconsole%3Fq%3Da%2526b')
   const link = await screen.findByRole('link', { name: 'Sign in' })
   expect(link.getAttribute('href')).toBe(`/auth/login?return=${encodeURIComponent('/console?q=a%26b')}`)
+})
+
+function signedInAs(person: object, list: () => Promise<Response> = () => answer(200, [])) {
+  server.mockImplementation((url) => (url === '/auth/me' ? answer(200, person) : list()))
+}
+
+test.each([
+  ['an agent', NADIA, ['Service notices']],
+  ['an administrator', ADA, ['Service notices', 'Staff logins']],
+])('the menu of %s shows only what the person may open', async (_name, person, tasks) => {
+  signedInAs(person)
+  open('/console')
+  const menu = await screen.findByRole('navigation', { name: 'Main' })
+  expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(tasks)
+})
+
+test.each(['/console/users', '/console/users/new'])('%s without the permission names it and asks the service nothing', async (path) => {
+  open(path)
+  expect(await screen.findByText('You may not open this page')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Service notices' }).getAttribute('aria-current')).toBeNull()
+  expect(screen.getByText('user.manage')).toBeTruthy()
+  expect(server.mock.calls.map(([url]) => url)).toEqual(['/auth/me'])
+})
+
+test('the head names the operator the person works for', async () => {
+  open('/console')
+  expect(await screen.findByText('Larkfield Mobile')).toBeTruthy()
+})
+
+test('a person who works for no operator gets a page that works', async () => {
+  signedInAs({ ...NADIA, tenant: undefined, roles: ['platform-admin'], permissions: ['ops.reindex'] })
+  open('/console')
+  expect(await screen.findByText('dashboard.use')).toBeTruthy()
+  expect(screen.getByText('Nadia Brandt')).toBeTruthy()
+})
+
+test('times are shown in the zone of the operator, not of the browser', async () => {
+  const notice = { id: 'n1', body: 'Planned work', createdAt: '2027-02-28T23:00:00Z', delivered: true }
+  signedInAs({ ...NADIA, tenant: { slug: 'quillon', name: 'Quillon', currency: 'USD', zone: 'Pacific/Auckland' } }, () => answer(200, [notice]))
+  open('/console')
+  await screen.findByText('Planned work')
+  expect(document.querySelector('time')?.textContent).toContain('12:00')
+})
+
+test('self-care has no menu for staff', async () => {
+  signedInAs(ADA)
+  open('/care')
+  await screen.findByRole('heading', { level: 1, name: 'Self-care' })
+  expect(screen.queryByRole('navigation')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+})
+
+test('what the server refuses is not asked again', async () => {
+  signedInAs(NADIA, () => answer(429, { status: 429, detail: 'Wait a few seconds and try again.' }))
+  open('/console')
+  expect(await screen.findByText('Wait a few seconds and try again.')).toBeTruthy()
+  expect(server.mock.calls).toHaveLength(2)
 })

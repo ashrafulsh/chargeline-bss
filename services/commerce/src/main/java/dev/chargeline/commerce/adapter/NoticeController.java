@@ -5,6 +5,8 @@ import dev.chargeline.commerce.adapter.generated.Notice;
 import dev.chargeline.commerce.adapter.generated.NoticeId;
 import dev.chargeline.commerce.adapter.generated.NoticesApi;
 import dev.chargeline.commerce.application.NoticeBoard;
+import dev.chargeline.platform.core.Permission;
+import dev.chargeline.platform.core.RequiresPermission;
 import dev.chargeline.platform.core.TenantSource;
 import dev.chargeline.platform.core.TenantSource.Kind;
 import java.util.List;
@@ -23,6 +25,7 @@ class NoticeController implements NoticesApi {
   }
 
   @Override
+  @RequiresPermission(Permission.DASHBOARD_USE)
   public ResponseEntity<List<Notice>> listNotices() {
     return ResponseEntity.ok(
         board.newest().stream()
@@ -37,6 +40,7 @@ class NoticeController implements NoticesApi {
   }
 
   @Override
+  @RequiresPermission(Permission.DASHBOARD_USE)
   public ResponseEntity<NoticeId> postNotice(NewNotice notice) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(new NoticeId(board.post(notice.getBody())));

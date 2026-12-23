@@ -14,6 +14,7 @@ import org.springframework.boot.web.servlet.AbstractFilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -31,6 +32,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.firewall.HttpFirewall;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.session.SessionRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -91,6 +93,8 @@ class BrowserSecurity {
       AccessTokens tokens,
       LoginSessions sessions,
       MeterRegistry metrics,
+      StringRedisTemplate redis,
+      GatewaySettings settings,
       @Qualifier("handlerExceptionResolver") HandlerExceptionResolver problems) {
     CookieCsrfTokenRepository csrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
     csrf.setCookieName("__Host-cl-csrf");
@@ -177,6 +181,9 @@ class BrowserSecurity {
                                         + " Load the page again."))))
         .requestCache(AbstractHttpConfigurer::disable)
         .headers(BrowserSecurity::safe)
+        .addFilterAfter(
+            new Limits(redis, problems, metrics, settings.loginsPerMinute()),
+            HeaderWriterFilter.class)
         .addFilterAfter(new TokenRelay(tokens, problems), AuthorizationFilter.class)
         .build();
   }

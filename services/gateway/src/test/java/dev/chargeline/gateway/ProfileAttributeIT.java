@@ -2,7 +2,8 @@ package dev.chargeline.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.chargeline.platform.test.LocalLogin;
+import dev.chargeline.platform.test.KeycloakAdmin;
+import dev.chargeline.platform.test.LocalKeycloak;
 import dev.chargeline.platform.test.TestIdentity;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,7 @@ class ProfileAttributeIT extends GatewayTest {
             "clientId", "account-probe",
             "publicClient", true,
             "directAccessGrantsEnabled", true));
-    RestClient keycloak = RestClient.create(LocalLogin.issuer());
+    RestClient keycloak = RestClient.create(LocalKeycloak.issuer());
     String token = Staff.tokenFor(keycloak, "account-probe", "emil.orders");
 
     HttpStatusCode answer =
