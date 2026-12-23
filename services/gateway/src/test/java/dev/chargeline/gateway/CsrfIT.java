@@ -30,4 +30,18 @@ class CsrfIT extends GatewayTest {
       assertThat(Staff.post(browser, path).statusCode()).isIn(201, 303);
     }
   }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/", "/console", "/login", "/commerce/v1/notices", "/internal/notices"})
+  void postOutsideTheSignedInPartChangesNothing(String path) {
+    try (TestBrowser browser = Staff.signedIn("nadia.agent")) {
+      int before = StubCommerce.requests();
+
+      HttpResponse<String> answer = browser.post(GATEWAY + path, Map.of(), Map.of());
+
+      assertThat(answer.statusCode()).isIn(403, 404, 405);
+      assertThat(answer.headers().allValues("Set-Cookie")).isEmpty();
+      assertThat(StubCommerce.requests()).isEqualTo(before);
+    }
+  }
 }

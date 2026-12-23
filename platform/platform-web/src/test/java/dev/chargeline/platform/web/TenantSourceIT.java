@@ -100,6 +100,24 @@ class TenantSourceIT {
   }
 
   @Test
+  void whatABrowserSendsByItselfNeverSignsIn() {
+    String token = IDENTITY.staff(LARKFIELD, "agent");
+    for (String cookie : List.of("access_token", "Authorization", "JSESSIONID", "SESSION")) {
+      refused(
+          withoutToken()
+              .post()
+              .uri("/probe/token")
+              .cookie(cookie, token)
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(Map.of("label", "forged"))
+              .exchange(),
+          401,
+          "login.required");
+    }
+    sees(get("/probe/token", token), LARKFIELD);
+  }
+
+  @Test
   void aNewSigningKeyIsLoadedWithoutARestart() {
     sees(get("/probe/token", IDENTITY.staff(LARKFIELD, "agent")), LARKFIELD);
     IDENTITY.rotateKey();
@@ -214,13 +232,14 @@ class TenantSourceIT {
   }
 
   private ResponseSpec anonymous(String path) {
+    return withoutToken().get().uri(path).exchange();
+  }
+
+  private RestTestClient withoutToken() {
     return client
         .mutate()
         .defaultHeaders(headers -> headers.remove(HttpHeaders.AUTHORIZATION))
-        .build()
-        .get()
-        .uri(path)
-        .exchange();
+        .build();
   }
 
   private static void sees(ResponseSpec answer, UUID tenant) {

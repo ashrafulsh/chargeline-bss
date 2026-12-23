@@ -40,6 +40,7 @@ Why there are six and not one: [ADR-001](docs/adr/ADR-001.md).
 
 - [Sign-in and access](docs/security/authorization.md)
 - [How the rows of the operators are kept apart](docs/security/tenancy.md)
+- [Excused findings of the code scans](docs/security/scan-exceptions.md)
 - Runbook: [nobody can sign in](docs/runbooks/login-down.md)
 
 ## Checks
