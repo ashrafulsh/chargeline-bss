@@ -15,7 +15,8 @@ import org.springframework.test.context.DynamicPropertySource;
     webEnvironment = WebEnvironment.DEFINED_PORT,
     properties = {
       "spring.http.clients.read-timeout=1s",
-      "chargeline.gateway.hosts=localhost,host.docker.internal"
+      "chargeline.gateway.hosts=localhost,host.docker.internal",
+      "chargeline.gateway.logins-per-minute=1000"
     })
 @ContextConfiguration(initializers = LocalLogin.class)
 @AutoConfigureRestTestClient

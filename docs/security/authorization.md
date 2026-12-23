@@ -74,6 +74,18 @@ What a role may do is written once, in `contracts/permissions.yaml`. `scripts/pe
 
 `cl_authz_denied_total` counts the refusals per permission.
 
+## Limits
+
+| What | Limit | Beyond it |
+|---|---|---|
+| Calls of one person | 100 in 10 seconds | 429 `limit.requests` with `Retry-After` |
+| Logins from one address | 20 in a minute (`chargeline.gateway.logins-per-minute`) | the login page says to wait |
+| Body of a request | 1 MiB, and its length must be given | 413 `body.too-large`, 411 `body.length-required` |
+| Headers of a request | 16 KiB | 400 |
+| Answer of a service | 10 seconds | 503 `service-unavailable` |
+
+The counters live in Redis under `cl:rl:`. The address is the one of the connection; a header that claims another address is not read. In the demo stack everybody comes from the address of Docker, so the login limit there is 200.
+
 ## Refusals
 
 | Status | Type | Meaning |
@@ -81,6 +93,8 @@ What a role may do is written once, in `contracts/permissions.yaml`. `scripts/pe
 | 401 | `login.required` | nobody is signed in, or the session has ended |
 | 403 | `request.foreign` | a write without the proof header |
 | 403 | `access.denied` | signed in, but not allowed |
+| 403 | `tenant.not-active` | the operator of the person is closed |
+| 429 | `limit.requests` | too many calls, wait as long as `Retry-After` says |
 | 503 | `login.unavailable` | Keycloak does not answer and is needed: the access token has ended, or a service has no signing keys yet |
 | 503 | `sessions.unavailable` | the session store does not answer |
 

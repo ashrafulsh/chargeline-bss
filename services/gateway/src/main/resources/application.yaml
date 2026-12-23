@@ -1,5 +1,6 @@
 server:
   port: 21000
+  max-http-request-header-size: 16KB
   servlet:
     session:
       cookie:
@@ -21,7 +22,7 @@ spring:
             enabled: false
           routes:
             - id: commerce
-              uri: http://${COMMERCE_ADDRESS:127.0.0.1:21001}
+              uri: ${chargeline.gateway.commerce}
               predicates:
                 - Path=/api/commerce/**
   data:
@@ -53,6 +54,7 @@ chargeline:
     address: http://localhost:21000
     issuer: http://localhost:21016/realms/chargeline
     keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}
+    commerce: http://${COMMERCE_ADDRESS:127.0.0.1:21001}
     client-secret: ${keycloak_gateway_client}
     hosts: [localhost, 127.0.0.1, gateway]
 management:

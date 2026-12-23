@@ -31,6 +31,7 @@ services:
     networks: [inside, outside]
     environment:
       COMMERCE_ADDRESS: commerce:21001
+      CHARGELINE_GATEWAY_LOGINSPERMINUTE: "200"
       KEYCLOAK_ADDRESS: http://keycloak:8080
       REDIS_HOST: redis
       REDIS_PORT: "6379"

@@ -13,7 +13,23 @@ security:
 tags:
   - name: Notices
     description: Short messages from operations to the staff
+  - name: Operator
+    description: The operator a person works for
 paths:
+  /api/commerce/v1/tenant:
+    get:
+      tags: [Operator]
+      operationId: ownOperator
+      summary: Name, currency and time zone of the caller's own operator
+      responses:
+        "200":
+          description: The operator
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operator" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/commerce/v1/notices:
     get:
       tags: [Notices]
@@ -79,6 +95,14 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    Operator:
+      type: object
+      required: [slug, name, currency, zone]
+      properties:
+        slug: { type: string, example: larkfield }
+        name: { type: string, example: Larkfield Mobile }
+        currency: { type: string, example: EUR }
+        zone: { type: string, example: Europe/Berlin }
     NewNotice:
       type: object
       required: [body]
