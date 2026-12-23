@@ -365,7 +365,7 @@ class LoginIT extends GatewayTest {
   @Test
   void endedTokenAndNoKeycloakIsAProblemAndNotASignOut() {
     KeycloakAdmin admin = new KeycloakAdmin();
-    admin.tokensLast(6);
+    admin.tokensLast(12);
     try {
       signIn();
       LocalKeycloak.pause();

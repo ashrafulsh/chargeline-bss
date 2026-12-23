@@ -61,14 +61,14 @@ class AuditSearchIT extends InsightTest {
 
   @Test
   void aDayIsTheDayOfTheOperator() {
-    insert("a", "x", "t", "before midnight", "2026-12-23T22:59:59.999999Z");
-    insert("a", "x", "t", "at midnight", "2026-12-23T23:00:00Z");
-    insert("a", "x", "t", "last moment", "2026-12-24T22:59:59.999999Z");
-    insert("a", "x", "t", "next day", "2026-12-24T23:00:00Z");
+    insert("a", "x", "t", "before midnight", "2026-12-09T22:59:59.999999Z");
+    insert("a", "x", "t", "at midnight", "2026-12-09T23:00:00Z");
+    insert("a", "x", "t", "last moment", "2026-12-10T22:59:59.999999Z");
+    insert("a", "x", "t", "next day", "2026-12-10T23:00:00Z");
 
-    assertThat(subjects(json(AUDIT + "?from=2026-12-24&to=2026-12-24")))
+    assertThat(subjects(json(AUDIT + "?from=2026-12-10&to=2026-12-10")))
         .containsExactly("last moment", "at midnight");
-    assertThat(subjects(json(AUDIT + "?to=2026-12-23"))).containsExactly("before midnight");
+    assertThat(subjects(json(AUDIT + "?to=2026-12-09"))).containsExactly("before midnight");
   }
 
   @Test
