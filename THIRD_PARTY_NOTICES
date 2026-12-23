@@ -12,7 +12,7 @@ Java
   (Apache License, Version 2.0) ClassMate (com.fasterxml:classmate:1.8.0 - https://github.com/FasterXML/java-classmate)
   (Apache License, Version 2.0) flyway-core (org.flywaydb:flyway-core:12.11.0 - https://flywaydb.org/flyway-core)
   (Apache License, Version 2.0) flyway-database-postgresql (org.flywaydb:flyway-database-postgresql:12.11.0 - https://flywaydb.org/flyway-database-postgresql)
-  (Apache License, Version 2.0) LZ4 Java Compression (at.yawk.lz4:lz4-java:1.11.4 - https://github.com/yawkat/lz4-java)
+  (Apache License, Version 2.0) LZ4 Java Compression (at.yawk.lz4:lz4-java:1.16.0 - https://github.com/yawkat/lz4-java)
   (Apache License, Version 2.0) Objenesis (org.objenesis:objenesis:3.3 - http://objenesis.org/objenesis)
   (Apache License, Version 2.0) SnakeYAML (org.yaml:snakeyaml:2.7 - https://codeberg.org/snakeyaml/snakeyaml)
   (Apache License, Version 2.0) Spring AOP (org.springframework:spring-aop:7.1.1 - https://github.com/spring-projects/spring-framework)
@@ -86,7 +86,7 @@ Java
   (Apache-2.0) Apache Log4j API (org.apache.logging.log4j:log4j-api:2.26.1 - https://logging.apache.org/log4j/2.x/)
   (Apache-2.0) AssertJ Core (org.assertj:assertj-core:3.27.7 - https://assertj.github.io/doc/#assertj-core)
   (Apache-2.0) Log4j API to SLF4J Adapter (org.apache.logging.log4j:log4j-to-slf4j:2.26.1 - https://logging.apache.org/log4j/2.x/)
-  (Apache-2.0) snappy-java (org.xerial.snappy:snappy-java:1.1.10.9 - https://github.com/xerial/snappy-java)
+  (Apache-2.0) snappy-java (org.xerial.snappy:snappy-java:1.1.10.12 - https://github.com/xerial/snappy-java)
   (Bouncy Castle Licence) Bouncy Castle Provider (org.bouncycastle:bcprov-jdk18on:1.86 - https://www.bouncycastle.org/download/bouncy-castle-java/)
   (BSD 2-Clause License) zstd-jni (com.github.luben:zstd-jni:1.5.7-17 - https://github.com/luben/zstd-jni)
   (BSD) (The Apache Software License, Version 2.0) ArchUnit (com.tngtech.archunit:archunit:1.5.1 - https://github.com/TNG/ArchUnit)
@@ -220,3 +220,7 @@ Web pages
   (MIT) string-convert (npm:string-convert:0.2.1 - no url)
   (MIT) stylis (npm:stylis:4.4.0 - no url)
   (MIT) throttle-debounce (npm:throttle-debounce:5.0.2 - no url)
+
+Fonts
+
+  (OFL-1.1) IBM Plex Sans, IBM Plex Sans Condensed (web/src/ui/fonts/OFL.txt - https://github.com/IBM/plex)

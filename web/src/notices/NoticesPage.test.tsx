@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { UiProvider } from '../ui'
 import { NoticesPage } from './NoticesPage'
 
 const server = vi.fn<typeof fetch>()
@@ -20,7 +22,11 @@ function answer(status: number, content: unknown) {
 function show() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NoticesPage />
+      <UiProvider>
+        <MemoryRouter>
+          <NoticesPage />
+        </MemoryRouter>
+      </UiProvider>
     </QueryClientProvider>,
   )
 }

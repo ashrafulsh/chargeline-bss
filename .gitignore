@@ -1,6 +1,7 @@
 target/
 node_modules/
 dist/
+dist-gallery/
 .local/
 .flattened-pom.xml
 *.class

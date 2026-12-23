@@ -12,10 +12,25 @@ const noComments = {
   }),
 }
 
+const behindTheDoor = {
+  group: ['antd', 'antd/*', '@ant-design/*', 'echarts', 'echarts/*', '@antv/*', 'ag-grid-*', '@rc-component/*', 'rc-*'],
+  message: 'Take the part from src/ui, or add it there.',
+}
+
+const loadedBehindTheDoor = 'ImportExpression[source.value=/^(antd|@ant-design|echarts|@antv|ag-grid-|@rc-component|rc-)|\\u002Fui\\u002F/]'
+
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'src/generated'] },
+  { ignores: ['dist', 'dist-gallery', 'coverage', 'src/generated'] },
   js.configs.recommended,
   tseslint.configs.strict,
   hooks.configs.flat.recommended,
-  { plugins: { chargeline: { rules: { 'no-comments': noComments } } }, rules: { 'chargeline/no-comments': 'error' } },
+  { plugins: { chargeline: { rules: { 'no-comments': noComments } } }, rules: { 'chargeline/no-comments': 'error', 'no-await-in-loop': 'error' } },
+  {
+    files: ['src/**'],
+    ignores: ['src/ui/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [behindTheDoor, { group: ['**/ui/*'], message: 'Import from the index of src/ui.' }] }],
+      'no-restricted-syntax': ['error', { selector: loadedBehindTheDoor, message: behindTheDoor.message }],
+    },
+  },
 )

@@ -1,13 +1,23 @@
 import type { Problem } from '../generated/commerce'
+import type { Failure, FieldFault } from '../ui'
+
+interface ProblemWithDetails extends Problem {
+  traceId?: string
+  errors?: FieldFault[]
+}
 
 const TIME_LIMIT = 10_000
 
-export class RequestFailed extends Error {
-  readonly problem: Problem | undefined
+export class RequestFailed extends Error implements Failure {
+  readonly status: number | undefined
+  readonly traceId: string | undefined
+  readonly faults: FieldFault[] | undefined
 
-  constructor(message: string, problem?: Problem) {
+  constructor(message: string, problem?: ProblemWithDetails) {
     super(message)
-    this.problem = problem
+    this.status = problem?.status
+    this.traceId = problem?.traceId
+    this.faults = problem?.errors
   }
 }
 
@@ -21,8 +31,8 @@ export async function request<T>(url: string, options: RequestInit): Promise<T> 
   const isJson = response.headers.get('content-type')?.includes('json') ?? false
   const content: unknown = isJson ? await response.json() : undefined
   if (!response.ok) {
-    const problem = content as Problem | undefined
-    throw new RequestFailed(problem?.detail ?? `The server answered ${String(response.status)}.`, problem)
+    const problem = content as ProblemWithDetails | undefined
+    throw new RequestFailed(problem?.detail ?? `The server answered ${String(response.status)}.`, { ...problem, status: response.status })
   }
   return content as T
 }

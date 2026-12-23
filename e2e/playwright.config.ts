@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'tests',
+  testIgnore: 'gallery.spec.ts',
   forbidOnly: Boolean(process.env['CI']),
   fullyParallel: true,
   retries: 0,

@@ -106,6 +106,34 @@ class RoutingIT {
     client.get().uri(path).exchange().expectStatus().isNotFound();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"/elsewhere", "/dev/ui"})
+  void unknownAddressTypedInABrowserShowsThePageNotFound(String path) {
+    client
+        .get()
+        .uri(path)
+        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+        .exchange()
+        .expectStatus()
+        .isNotFound()
+        .expectBody(String.class)
+        .value(page -> assertThat(page).contains("page under test"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/assets/absent.js", "/elsewhere"})
+  void unknownAddressAskedByAProgramGivesAProblem(String path) {
+    client
+        .get()
+        .uri(path)
+        .header("Accept", "*/*")
+        .exchange()
+        .expectStatus()
+        .isNotFound()
+        .expectHeader()
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON);
+  }
+
   private static HttpServer commerce() {
     try {
       HttpServer server =
