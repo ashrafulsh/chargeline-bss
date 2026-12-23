@@ -38,7 +38,7 @@ documents_are_not_ignored() {
 local_word_list() {
   local list=.local/refused-words.txt
   [ -f "$list" ] || { echo "no local word list, nothing to compare"; return 0; }
-  ! git grep --untracked -niwFf "$list" -- ':!package-lock.json' ':!*/package-lock.json' ':!THIRD_PARTY_NOTICES'
+  ! git grep -I --untracked -niwFf "$list" -- ':!package-lock.json' ':!*/package-lock.json' ':!THIRD_PARTY_NOTICES'
 }
 
 shell_lint() {
@@ -70,6 +70,8 @@ web_tests() {
   npm --prefix web run lint
   (cd e2e && ../web/node_modules/.bin/eslint --max-warnings 0 .)
   npm --prefix web test -- --coverage
+  (cd web && node_modules/.bin/vite build --outDir ../target/pages --emptyOutDir --logLevel warn && node guards/check.ts ../target/pages)
+  scripts/gallery.sh
 }
 
 java_tests() {

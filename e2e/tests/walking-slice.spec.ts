@@ -1,6 +1,6 @@
-import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { seriousFindings } from './axe.ts'
 import { count } from './database.ts'
 
 const stored = "select count(*) from service_notice where body = :'value'"
@@ -19,11 +19,6 @@ test.beforeEach(({ page }) => {
 async function post(page: Page, text: string) {
   await page.getByRole('textbox', { name: 'Notice' }).fill(text)
   await page.getByRole('button', { name: 'Post notice' }).click()
-}
-
-async function seriousFindings(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  return violations.filter(({ impact }) => impact === 'serious' || impact === 'critical').flatMap(({ id, nodes }) => nodes.map(({ html }) => ({ id, html })))
 }
 
 test('a posted notice is stored once and becomes delivered', async ({ page }) => {
