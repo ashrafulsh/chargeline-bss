@@ -255,7 +255,16 @@ test('a list of 201 rows draws only the rows in view', () => {
 
 test('a part that throws leaves the rest of the page alone', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  const broken: Column<Bill>[] = [{ name: 'x', title: 'X', type: 'text', value: () => { throw new Error('bug') } }]
+  const broken: Column<Bill>[] = [
+    {
+      name: 'x',
+      title: 'X',
+      type: 'text',
+      value: () => {
+        throw new Error('bug')
+      },
+    },
+  ]
   show(
     <>
       <p>Rest of the page</p>

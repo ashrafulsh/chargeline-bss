@@ -5,7 +5,7 @@ import { useAddress } from './address'
 const SETTLE_MILLIS = 300
 
 export type Filter =
-  | { type: 'search'; name: string; label: string; whole?: string }
+  | { type: 'search'; name: string; label: string; whole?: string; hidden?: boolean }
   | { type: 'date'; name: string; label: string }
   | { type: 'choice'; name: string; label: string; options: { value: string; label: string }[]; initial?: string }
 
@@ -77,19 +77,22 @@ function FilterField({ filter, value, onChange }: { filter: Filter; value: strin
 }
 
 export function FilterBar({ filters }: { filters: Filter[] }) {
-  const { params, change } = useAddress()
+  const { params, hidden, change } = useAddress()
   const [cleared, setCleared] = useState(0)
   const clearable = filters.filter((filter) => filter.type !== 'choice' || filter.initial === undefined)
-  const used = clearable.some(({ name }) => params.has(name))
+  const used = clearable.some(({ name }) => params.has(name) || name in hidden)
+  const keepsHidden = (filter: Filter) => filter.type === 'search' && filter.hidden === true
   return (
     <div role="search" className="cl-filters">
       {filters.map((filter) => (
         <FilterField
           key={`${filter.name} ${String(cleared)}`}
           filter={filter}
-          value={params.get(filter.name) ?? ''}
+          value={(keepsHidden(filter) ? hidden[filter.name] : params.get(filter.name)) ?? ''}
           onChange={(value) => {
-            change({ [filter.name]: value }, { replace: filter.type !== 'choice' })
+            const others = Object.fromEntries(Object.entries(hidden).filter(([name]) => name !== filter.name))
+            if (keepsHidden(filter)) change({}, { replace: true, hidden: value ? { ...others, [filter.name]: value } : others })
+            else change({ [filter.name]: value }, { replace: filter.type !== 'choice' })
           }}
         />
       ))}
@@ -98,7 +101,7 @@ export function FilterBar({ filters }: { filters: Filter[] }) {
           type="link"
           onClick={() => {
             setCleared(cleared + 1)
-            change(Object.fromEntries(clearable.map(({ name }) => [name, undefined])))
+            change(Object.fromEntries(clearable.map(({ name }) => [name, undefined])), { hidden: {} })
           }}
         >
           Clear filters

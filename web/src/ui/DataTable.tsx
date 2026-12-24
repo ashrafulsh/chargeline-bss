@@ -155,7 +155,7 @@ function Pages({ next }: { next: string | undefined }) {
 
 function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly Row[] }) {
   const { name, label, columns, rows, rowId, next, otherLists = [], empty, detail, condensed = false } = props
-  const { params, change } = useAddress()
+  const { params, hidden: typed, change } = useAddress()
   const [hidden, setHidden] = useHiddenColumns(name)
   const sort = params.get('sort') ?? ''
 
@@ -167,7 +167,8 @@ function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly 
       </>
     )
   }
-  if (rows.length === 0 && [...params.keys()].some((name) => ![...OWN_PARAMETERS, ...otherLists].includes(name))) {
+  const filtered = Object.keys(typed).length > 0 || [...params.keys()].some((name) => ![...OWN_PARAMETERS, ...otherLists].includes(name))
+  if (rows.length === 0 && filtered) {
     return (
       <StateView kind="empty" title="Nothing matches these filters">
         <p>Change or clear a filter to see more.</p>

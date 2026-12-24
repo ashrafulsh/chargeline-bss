@@ -156,3 +156,38 @@ test('a day is chosen, kept in the address and cleared', async () => {
   await pass(0)
   expect(address()).toBe('')
 })
+
+function Private() {
+  const { hidden, change } = useAddress()
+  return (
+    <>
+      <FilterBar filters={[{ type: 'search', name: 'who', label: 'Customer', hidden: true }]} />
+      <output>{hidden.who ?? 'everybody'}</output>
+      <button
+        onClick={() => {
+          change({ after: 'mark-2' }, { keepPlace: true })
+        }}
+      >
+        Next page
+      </button>
+    </>
+  )
+}
+
+test('a private search stays out of the address, lives through paging and can be cleared', async () => {
+  const { address } = show(<Private />)
+  type('mira')
+  await pass(300)
+  expect(screen.getByRole('status').textContent).toBe('mira')
+  expect(address()).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  await pass(0)
+  expect(address()).toBe('?after=mark-2')
+  expect(screen.getByRole('status').textContent).toBe('mira')
+  type('mira t')
+  await pass(300)
+  expect(address()).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+  await pass(0)
+  expect(screen.getByRole('status').textContent).toBe('everybody')
+})

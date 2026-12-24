@@ -1,12 +1,21 @@
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 
 const PLACE = 'after'
 
+interface Change {
+  keepPlace?: boolean
+  replace?: boolean
+  hidden?: Record<string, string>
+}
+
 export function useAddress() {
   const [params, setParams] = useSearchParams()
+  const state = useLocation().state as { hidden?: Record<string, string> } | null
+  const known = state?.hidden ?? {}
   return {
     params,
-    change(next: Record<string, string | undefined>, { keepPlace = false, replace = false } = {}) {
+    hidden: known,
+    change(next: Record<string, string | undefined>, { keepPlace = false, replace = false, hidden = known }: Change = {}) {
       setParams(
         (before) => {
           const changed = new URLSearchParams(before)
@@ -17,7 +26,7 @@ export function useAddress() {
           }
           return changed
         },
-        { replace },
+        { replace, state: { hidden } },
       )
     },
   }

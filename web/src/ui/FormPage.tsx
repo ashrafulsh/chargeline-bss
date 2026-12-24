@@ -1,10 +1,17 @@
 import { WarningOutlined } from '@ant-design/icons'
 import { Button, Form } from 'antd'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { asFailure, type Failure } from './failure'
 
 type Values = Record<string, unknown>
 type Check = (value: unknown) => string | undefined
+
+interface Step {
+  title: string
+  names: string[]
+  fields: ReactNode
+}
 
 interface FormPageProps<V extends object> {
   submit: string
@@ -16,7 +23,8 @@ interface FormPageProps<V extends object> {
   failureTitle?: string
   wide?: boolean
   beside?: (state: { changed: boolean; goTo: (pointer: string) => void }) => ReactNode
-  children: ReactNode
+  steps?: Step[]
+  children?: ReactNode
 }
 
 const NEWER_EXISTS = 412
@@ -56,13 +64,16 @@ function isSame(one: unknown, other: unknown) {
 }
 
 export function FormPage<V extends object>(props: FormPageProps<V>) {
-  const { submit, saved, initial, clearAfterSave = false, onSave, onLoadNewer, failureTitle = 'Not saved', wide = false, beside, children } = props
+  const { submit, saved, initial, clearAfterSave = false, onSave, onLoadNewer, failureTitle = 'Not saved', wide = false, beside, steps = [], children } = props
   const [form] = Form.useForm<Values>()
   const busy = useRef(false)
   const [phase, setPhase] = useState<'open' | 'saving' | 'saved'>('open')
   const [changed, setChanged] = useState(false)
   const [failure, setFailure] = useState<Failure>()
+  const [step, setStep] = useState(0)
+  const current = useRef<HTMLLIElement>(null)
   const known = JSON.stringify(initial)
+  const last = steps.length <= step + 1
 
   const shown = useRef(known)
   const sent = useRef<Values>(undefined)
@@ -75,7 +86,7 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
     [form],
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase === 'saving') return
     const before = sent.current
     sent.current = undefined
@@ -87,6 +98,12 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
 
   function showFaults(refused: Failure) {
     const faults = (refused.faults ?? []).map(({ pointer, detail }) => ({ name: pathOf(pointer), errors: [detail] }))
+    const wrong = steps.findIndex(({ names }) => faults.some(({ name }) => names.includes(String(name[0]))))
+    if (wrong >= 0) {
+      flushSync(() => {
+        setStep(wrong)
+      })
+    }
     const shown = faults.filter(({ name }) => form.getFieldInstance(name) !== undefined)
     form.setFields(shown)
     const [first] = shown
@@ -95,8 +112,19 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
     setFailure({ ...refused, message: [refused.message, ...unknown].join(' ') })
   }
 
+  function turnTo(next: number) {
+    flushSync(() => {
+      setStep(next)
+    })
+    current.current?.focus()
+  }
+
   async function save(values: Values) {
     if (busy.current) return
+    if (!last) {
+      turnTo(step + 1)
+      return
+    }
     if (known !== shown.current) {
       setFailure({ status: NEWER_EXISTS, message: 'Your text is still here and was not saved.' })
       return
@@ -152,6 +180,15 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
         setPhase((before) => (before === 'saved' ? 'open' : before))
       }}
     >
+      {steps.length > 0 ? (
+        <ol aria-label="Steps" className="cl-steps">
+          {steps.map(({ title }, place) => (
+            <li key={title} {...(place === step ? { ref: current, tabIndex: -1, 'aria-current': 'step' as const } : {})}>
+              {title}
+            </li>
+          ))}
+        </ol>
+      ) : null}
       {failure ? (
         <div role="alert" className="cl-form-failure">
           <p className="cl-state-title cl-danger">
@@ -162,9 +199,24 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
         </div>
       ) : null}
       {children}
+      {steps.slice(0, step + 1).map(({ title, fields }, place) => (
+        <div key={title} hidden={place !== step}>
+          {fields}
+        </div>
+      ))}
       <div className="cl-form-end">
+        {step > 0 ? (
+          <Button
+            disabled={phase === 'saving'}
+            onClick={() => {
+              turnTo(step - 1)
+            }}
+          >
+            Back
+          </Button>
+        ) : null}
         <Button type="primary" htmlType="submit" loading={phase === 'saving'}>
-          {submit}
+          {last ? submit : 'Continue'}
         </Button>
         {beside?.({
           changed: changed || phase === 'saving',

@@ -1,22 +1,25 @@
 import { Button, Input, Modal } from 'antd'
 import { useId, useState, type ReactNode } from 'react'
 import { asFailure, type Failure } from './failure'
+import { focus } from './focus'
 
 interface ConfirmActionProps {
   action: string
   object: string
+  name?: string
   effect: string | ((close: () => void) => ReactNode)
   askReason?: boolean
   safe?: boolean
   blocked?: boolean
   disabled?: boolean
   keep?: string
+  focused?: boolean
   onClosed?: () => void
   onConfirm: (reason: string) => Promise<unknown>
 }
 
 export function ConfirmAction(props: ConfirmActionProps) {
-  const { action, object, effect, askReason = false, safe = false, blocked = false, disabled = false, keep = 'Keep it', onClosed, onConfirm } = props
+  const { action, object, name, effect, askReason = false, safe = false, blocked = false, disabled = false, keep = 'Keep it', focused = false, onClosed, onConfirm } = props
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [running, setRunning] = useState(false)
@@ -48,8 +51,10 @@ export function ConfirmAction(props: ConfirmActionProps) {
   return (
     <>
       <Button
+        {...(focused ? { ref: focus } : {})}
         danger={!safe}
         disabled={disabled}
+        {...(name ? { 'aria-label': name } : {})}
         onClick={() => {
           setOpen(true)
         }}
