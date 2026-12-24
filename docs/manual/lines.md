@@ -19,6 +19,8 @@ The page of a line shows only what is possible now.
 | End line | now, or after a day you choose |
 | Take back the end | as long as the day has not passed |
 
+While the network has not confirmed a change yet, "being applied" stands beside the state, on the page of the line and in the list.
+
 "Unpaid bill" is set and lifted by billing only.
 
 An extra line can need another one, for example Field 35. When a change would leave it alone, the page names the lines to change or end first.
