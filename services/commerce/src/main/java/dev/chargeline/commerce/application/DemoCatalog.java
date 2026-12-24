@@ -80,12 +80,13 @@ class DemoCatalog {
         "offers", SHOPS.stream().collect(Collectors.toMap(Shop::slug, shop -> () -> fill(shop))));
   }
 
-  private void fill(Shop shop) {
+  private boolean fill(Shop shop) {
     Clock opening =
         Clock.fixed(OPENING.atStartOfDay(ZoneId.of(shop.zone())).toInstant(), ZoneOffset.UTC);
     Catalog catalog = new Catalog(table, shelves, tax, transaction, audit, outbox, opening);
     shop.offers().forEach(offer -> sell(catalog, offer));
     shelves.renew();
+    return true;
   }
 
   private void sell(Catalog catalog, Offer offer) {

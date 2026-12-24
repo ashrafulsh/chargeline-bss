@@ -25,8 +25,9 @@ public final class CustomerRefused extends RuntimeException {
     NAME_DIFFERS("This is not the name of the customer."),
     CONTACT_PRIMARY("Make another contact of this kind the primary one first."),
     ACCOUNT_CLOSED("A closed account stays as it is. Open another one."),
+    ACCOUNT_HAS_LINE("End the lines of this account first."),
     ACCOUNT_NOT_SETTLED(
-        "An account is closed after its final bill. Set it to final billing first."),
+        "An account is closed only after its final bill is settled. Set it to final billing first."),
     ACCOUNT_FIXED("Kind, currency and time zone of an account never change. Open another account."),
     REVEAL_LIMIT("You have read 30 hidden values within the last hour. Try again later.");
 

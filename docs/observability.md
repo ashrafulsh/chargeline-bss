@@ -49,6 +49,12 @@ One line is one JSON object (Elastic Common Schema), whatever a user name contai
 
 Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer, a session or an operator. Those of Chargeline itself begin with `cl_`; the ones for messages are explained in [events.md](events.md).
 
+| Metric of commerce | Says |
+|---|---|
+| `cl_subscriptions` | lines per `state`, over all operators |
+| `cl_numbers` | phone numbers per `state`, over all operators |
+| `cl_numbers_available_least` | free numbers of the operator that has the fewest |
+
 ## Dashboards and alerts
 
 `scripts/stack.sh up full` starts Grafana on <http://localhost:21017>. The user is `admin`, the password is in `.local/secrets/grafana_admin`. The folder "Chargeline" holds:

@@ -82,7 +82,8 @@ class OfferBodies {
             .toList());
   }
 
-  OfferingVersion version(OfferVersion version, List<Fault> faults, Instant now) {
+  OfferingVersion version(Catalog.Checked checked, Instant now) {
+    OfferVersion version = checked.version();
     OfferTerms terms = version.terms();
     return new OfferingVersion(
             version.id(),
@@ -94,8 +95,8 @@ class OfferBodies {
             String.valueOf(version.revision()),
             version.currency(),
             terms(terms, version.currencyDigits()),
-            0,
-            errors(faults))
+            checked.subscribers(),
+            errors(checked.faults()))
         .sale(
             sale(
                 OfferVersion.Sale.of(

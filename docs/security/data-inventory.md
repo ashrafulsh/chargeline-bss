@@ -13,6 +13,10 @@ Every field about a person, why it is there, how long it stays and what an erasu
 | `customer.login_subject` | links a login of self-care to the customer | row level security | the same | removed |
 | `contact_point.value_enc` | bills and messages | encrypted | until it is deleted | removed; the kind stays |
 | `contact_point.token` | to find a customer by email address, to notice a second one | HMAC | until the contact is deleted | removed |
+| `msisdn.number`, `sim_card.supi`, `sim_card.iccid` | to connect a line with the network and to bill it. A person only through a line | row level security | the stock belongs to the operator and stays | stays; the line leads to a customer without a name |
+| `subscription.suspension_reasons`, `restriction` | why a line is blocked: the customer's wish, suspected fraud or an unpaid bill | row level security | while the line exists; each step also in `subscription_status_history` | stays; the same |
+| `msisdn.reserved_by`, `subscription_status_history.actor` | who holds a number, who did a step. The username of a member of staff; empty when the customer did it | row level security | 30 minutes; while the line exists | not a customer |
+| `subscription.access_ref` | the fixed connection of a line | row level security | while the line exists | stays; the same |
 
 Account number, cycle day, terms, limit and risk belong to the account and stay, because bills refer to them.
 
@@ -20,11 +24,12 @@ Account number, cycle day, terms, limit and risk belong to the account and stay,
 
 | Where | What it holds | Kept |
 |---|---|---|
-| audit trail and its archive | who changed which field of which customer. Names, birth dates, document numbers and contacts only as `*** <HMAC>`. The username of the member of staff in clear | for ever; an erasure adds an entry and changes none |
-| topic `commerce.account.v1` | the name of the customer, never a contact, a birth date or a document number | the newest event of each account. An erasure sends a new one for each account; Kafka removes the older ones when it cleans the topic, not at the same moment |
+| audit trail and its archive | who changed which field of which customer. Names, birth dates, document numbers and contacts only as `*** <HMAC>`. The username of the member of staff in clear, of a customer who signed in only the id of the login. An import of numbers or SIM cards is named after its first line | for ever; an erasure adds an entry and changes none |
+| topic `commerce.account.v1` | the name of the customer; the phone number, SUPI or fixed access of a line, its state and whether it is blocked, never the reason. Never a contact, a birth date or a document number | 30 days. An erasure sends a new event for each account; the older ones go when their 30 days are over, not at the same moment |
 | `outbox_event` | the same events | 3 days after sending |
-| `idempotency_record` | the answer to a request that created something: the name in clear, contacts with their private part replaced. Of the request only a hash made with a key that is not in the database, so nobody can test guesses against it | 48 hours |
+| `idempotency_record` | the answer to a request that created something: the name in clear, contacts with their private part replaced; of a line its number, card, access and reasons. Of the request only a hash made with a key that is not in the database, so nobody can test guesses against it | 48 hours |
 | logs and traces | no personal field. The route without its values; email addresses and phone numbers that get into a message are masked | see [observability.md](../observability.md) |
+| `GET /internal/{tenantId}/export/…` | what the topic holds, for charging, mediation, billing and insight. Only the logins of these services can read it | nothing is stored |
 | browser | the pages keep nothing after they are closed. The text of a search is in the history of that tab until it is closed | |
 
 ## Erasure

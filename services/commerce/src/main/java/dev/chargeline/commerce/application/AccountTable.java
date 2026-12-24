@@ -19,6 +19,8 @@ class AccountTable {
 
   record Operator(String currency, String zone) {}
 
+  record Lines(boolean living, boolean everActive) {}
+
   static final String WHOLE_ACCOUNT =
       """
       jsonb_build_object(
@@ -65,6 +67,31 @@ class AccountTable {
         .query(UUID.class)
         .optional()
         .flatMap(this::account);
+  }
+
+  Lines lines(UUID account) {
+    return database
+        .sql(
+            """
+            select coalesce(bool_or(state not in ('TERMINATED', 'CANCELLED')), false) as living,
+                   coalesce(bool_or(activated_at is not null), false) as ever_active
+              from subscription
+             where billing_account_id = ?
+            """)
+        .param(account)
+        .query(Lines.class)
+        .single();
+  }
+
+  List<BillingAccount> page(UUID after, int size) {
+    return database
+        .sql("select " + WHOLE_ACCOUNT + FROM_ACCOUNT + " where a.id > ? order by a.id limit ?")
+        .params(after == null ? new UUID(0, 0) : after, size)
+        .query(String.class)
+        .list()
+        .stream()
+        .map(AccountTable::account)
+        .toList();
   }
 
   void insert(UUID id, UUID customer, AccountTerms terms, Instant now) {

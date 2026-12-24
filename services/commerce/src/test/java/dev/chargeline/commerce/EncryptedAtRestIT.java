@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import tools.jackson.databind.node.ObjectNode;
 
 class EncryptedAtRestIT extends CustomerTest {
 
@@ -14,14 +15,16 @@ class EncryptedAtRestIT extends CustomerTest {
           "mira@example.com",
           "1990-04-12",
           "L01X00T47",
-          "+999 555 0100",
-          "+9995550100",
+          "+999 777 0142",
+          "+9997770142",
           "Harbour Lane",
           "20457");
 
   @Test
   void noTableHoldsAPrivateValueInClear() {
-    Answer mira = customer(mira());
+    ObjectNode wanted = mira();
+    ((ObjectNode) wanted.at("/contacts/1")).put("value", "+999 777 0142");
+    Answer mira = customer(wanted);
     changeCustomer(mira, "{\"documentNumber\":\"L01X00T47-2\",\"birthDate\":\"1990-04-12\"}");
     agent(
         HttpMethod.POST,

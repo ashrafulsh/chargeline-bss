@@ -4,16 +4,21 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import dev.chargeline.commerce.application.Accounts;
 import dev.chargeline.commerce.application.Catalog;
+import dev.chargeline.commerce.application.LineKeeper;
 import dev.chargeline.commerce.application.TaxDisplay;
 import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.web.TenantKeys;
 import java.time.Clock;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.TaskScheduler;
 import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.type.LogicalType;
@@ -30,6 +35,12 @@ class CommerceConfiguration {
   @Bean
   EventTopic accountTopic() {
     return Accounts.TOPIC;
+  }
+
+  @Bean
+  ApplicationRunner linesAreKept(
+      LineKeeper keeper, @Qualifier("messagingScheduler") TaskScheduler scheduler) {
+    return started -> scheduler.scheduleWithFixedDelay(keeper::work, Duration.ofMinutes(1));
   }
 
   @Bean

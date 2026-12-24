@@ -13,7 +13,6 @@ import dev.chargeline.commerce.adapter.generated.TaxCategory;
 import dev.chargeline.commerce.adapter.generated.VersionState;
 import dev.chargeline.commerce.application.Catalog;
 import dev.chargeline.commerce.application.Shelf;
-import dev.chargeline.commerce.domain.Fault;
 import dev.chargeline.commerce.domain.OfferKind;
 import dev.chargeline.commerce.domain.OfferVersion;
 import dev.chargeline.platform.core.Permission;
@@ -116,7 +115,7 @@ class CatalogController implements CatalogApi {
   @Override
   @RequiresPermission(Permission.CATALOG_PUBLISH)
   public ResponseEntity<OfferingVersion> publishOfferingVersion(UUID id, String ifMatch) {
-    return frozen(
+    return version(
         catalog.publish(
             id, EntityTags.version(ifMatch), Caller.current().map(Caller::id).orElseThrow()));
   }
@@ -124,7 +123,7 @@ class CatalogController implements CatalogApi {
   @Override
   @RequiresPermission(Permission.CATALOG_PUBLISH)
   public ResponseEntity<OfferingVersion> retireOfferingVersion(UUID id) {
-    return frozen(catalog.retire(id));
+    return version(catalog.retire(id));
   }
 
   @Override
@@ -179,22 +178,16 @@ class CatalogController implements CatalogApi {
   }
 
   private ResponseEntity<OfferingVersion> created(Catalog.Checked draft) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .eTag(EntityTags.of(draft.version().revision()))
-        .body(bodies.version(draft.version(), draft.faults(), clock.instant()));
+    return answer(HttpStatus.CREATED, draft);
   }
 
   private ResponseEntity<OfferingVersion> version(Catalog.Checked checked) {
-    return answer(checked.version(), checked.faults());
+    return answer(HttpStatus.OK, checked);
   }
 
-  private ResponseEntity<OfferingVersion> frozen(OfferVersion version) {
-    return answer(version, List.of());
-  }
-
-  private ResponseEntity<OfferingVersion> answer(OfferVersion version, List<Fault> faults) {
-    return ResponseEntity.ok()
-        .eTag(EntityTags.of(version.revision()))
-        .body(bodies.version(version, faults, clock.instant()));
+  private ResponseEntity<OfferingVersion> answer(HttpStatus status, Catalog.Checked checked) {
+    return ResponseEntity.status(status)
+        .eTag(EntityTags.of(checked.version().revision()))
+        .body(bodies.version(checked, clock.instant()));
   }
 }

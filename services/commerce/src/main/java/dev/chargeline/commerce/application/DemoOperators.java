@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -26,12 +27,12 @@ class DemoOperators {
     this.operators = operators;
   }
 
-  void fill(String what, Map<String, Runnable> bySlug) {
+  void fill(String what, Map<String, BooleanSupplier> bySlug) {
     Thread.ofVirtual().name("demo-" + what).start(() -> fillWhenTheyAreThere(what, bySlug));
   }
 
-  private void fillWhenTheyAreThere(String what, Map<String, Runnable> bySlug) {
-    Set<Entry<String, Runnable>> waiting = bySlug.entrySet();
+  private void fillWhenTheyAreThere(String what, Map<String, BooleanSupplier> bySlug) {
+    Set<Entry<String, BooleanSupplier>> waiting = bySlug.entrySet();
     while (!waiting.isEmpty()) {
       waiting =
           waiting.stream()
@@ -46,18 +47,11 @@ class DemoOperators {
     }
   }
 
-  private boolean filled(String what, Entry<String, Runnable> operator) {
+  private boolean filled(String what, Entry<String, BooleanSupplier> operator) {
     try {
       return operators
           .activeBySlug(operator.getKey())
-          .map(
-              id ->
-                  TenantContext.call(
-                      id,
-                      () -> {
-                        operator.getValue().run();
-                        return true;
-                      }))
+          .map(id -> TenantContext.call(id, operator.getValue()::getAsBoolean))
           .orElse(false);
     } catch (RuntimeException failed) {
       LOG.warn("The demo {} of {} are tried again", what, operator.getKey(), failed);
