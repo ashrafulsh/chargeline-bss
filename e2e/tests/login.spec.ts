@@ -65,6 +65,7 @@ test('a session that ends in the middle of the work brings the person back to th
 })
 
 test('another site cannot use the login to send a person away', async ({ page }) => {
+  await changeWhatTheServerKnows(page, (person) => ({ ...person, permissions: ['dashboard.use'] }))
   await signIn(page, 'nadia.agent', '/auth/login?return=https://evil.example')
   expect(page.url()).toBe('http://localhost:21000/console')
 })
