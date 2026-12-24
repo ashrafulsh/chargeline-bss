@@ -92,7 +92,9 @@ class StockTable {
         .param("number", number)
         .param("now", Timestamp.from(now))
         .query(StockTable::kept)
-        .list();
+        .optional()
+        .map(List::of)
+        .orElseGet(List::of);
   }
 
   List<Kept> reserve(int count, Instant until, String person, Instant now) {

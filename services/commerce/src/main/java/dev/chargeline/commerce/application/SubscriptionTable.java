@@ -62,7 +62,7 @@ class SubscriptionTable {
   }
 
   Optional<LineRow> line(UUID id, Instant now) {
-    return lines(" where s.id = :id limit 1", Map.of("id", id), now).stream().findFirst();
+    return lines(" where s.id = :id", Map.of("id", id), 1, now).stream().findFirst();
   }
 
   Optional<LineRow> lineToChange(UUID id, Instant now) {
@@ -76,33 +76,33 @@ class SubscriptionTable {
 
   List<LineRow> page(UUID account, UUID after, int size, Instant now) {
     return lines(
-        " where s.billing_account_id = :account and s.id > :after order by s.id limit :size",
-        Map.of("account", account, "after", after == null ? BEFORE_ALL : after, "size", size),
+        " where s.billing_account_id = :account and s.id > :after",
+        Map.of("account", account, "after", after == null ? BEFORE_ALL : after),
+        size,
         now);
   }
 
   List<LineRow> notOver(UUID account, Instant now) {
     return lines(
-        """
-         where s.billing_account_id = :account and s.state not in ('TERMINATED', 'CANCELLED')
-         order by s.id
-         limit :size
-        """,
-        Map.of("account", account, "size", MOST_LINES + 1),
+        " where s.billing_account_id = :account and s.state not in ('TERMINATED', 'CANCELLED')",
+        Map.of("account", account),
+        MOST_LINES + 1,
         now);
   }
 
   List<LineRow> everActive(UUID after, int size, Instant now) {
     return lines(
-        " where s.activated_at is not null and s.id > :after order by s.id limit :size",
-        Map.of("after", after == null ? BEFORE_ALL : after, "size", size),
+        " where s.activated_at is not null and s.id > :after",
+        Map.of("after", after == null ? BEFORE_ALL : after),
+        size,
         now);
   }
 
-  private List<LineRow> lines(String which, Map<String, ?> values, Instant now) {
+  private List<LineRow> lines(String which, Map<String, ?> values, int size, Instant now) {
     return database
-        .sql(LINES + which)
+        .sql(LINES + which + " order by s.id limit :size")
         .param("since", Timestamp.from(now.minus(ITEMS_KEPT)))
+        .param("size", size)
         .params(values)
         .query(String.class)
         .list()
