@@ -65,9 +65,12 @@ services:
       RABBITMQ_ADDRESS: rabbitmq:5672
       KAFKA_ADDRESS: kafka:9092
       KEYCLOAK_ADDRESS: http://keycloak:8080
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_commerce_owner, postgres_commerce_app, keycloak_users_client, cursor_key, audit_key, rabbitmq_password]
+    secrets: [postgres_commerce_owner, postgres_commerce_app, keycloak_users_client, cursor_key, audit_key, rabbitmq_password, redis_password]
     depends_on:
+      redis: { condition: service_healthy }
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }

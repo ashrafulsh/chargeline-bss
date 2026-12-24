@@ -17,3 +17,31 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
 [[operations]]
 include-operation-id = "exportAudit"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "listOfferings"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "createOffering"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "createOfferingVersion"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "saveOfferingVersion"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "deleteOfferingVersion"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 428, 503]
+
+[[operations]]
+include-operation-id = "publishOfferingVersion"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "listSellableOfferings"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
