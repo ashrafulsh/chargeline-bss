@@ -25,7 +25,7 @@ The service logs how many rows wait for which broker, each second while it lasts
 
 ## Repair
 
-**A broker is away.** Start it with `scripts/stack.sh up core --no-build`. The relay finds it again by itself, sends the oldest rows first and declares missing topics and queues.
+**A broker is away.** Start it with `scripts/stack.sh up <profile> --no-build`, with the profile that was running (`core` or `full`). The relay finds it again by itself, sends the oldest rows first and declares missing topics and queues.
 
 **The broker runs, but the rows wait.** One instance of the service holds the lock of the relay. If it hangs, restart it; another one takes over within a second.
 

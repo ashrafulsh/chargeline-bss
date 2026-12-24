@@ -24,13 +24,13 @@ The gateway logs `Keycloak does not answer`, `the session store does not answer`
 
 ## Repair
 
-**Keycloak is away.** Start it again with `scripts/stack.sh up core --no-build`. People who are signed in go on while their access token lasts, up to 5 minutes. Nothing has to be done in the gateway.
+**Keycloak is away.** Start it again with `scripts/stack.sh up <profile> --no-build`, with the profile that was running (`core` or `full`). People who are signed in go on while their access token lasts, up to 5 minutes. Nothing has to be done in the gateway.
 
 **Redis is away.** Start it the same way. The sessions are only in Redis, so people may have to sign in again. Charging does not use Redis and goes on.
 
 **The client secret differs.** The file `.local/secrets/keycloak_gateway_client` is read by both sides at their start. Keycloak takes it over only when it creates the realm. If the file was made again, set the same value in the client `chargeline-gateway` in the Keycloak console, then restart the gateway.
 
-**Only the staff list fails.** The same is true for `.local/secrets/keycloak_users_client` and the client `chargeline-users`. A 401 in the log of commerce means the secret differs, or the client lost the scope `kc-admin-api`; a 403 means its service account lost the roles `manage-users` and `view-realm`. A realm that is older than the staff list has no client `chargeline-users` at all, because Keycloak reads `realm.json` only when it creates the realm: create the client in the console as `realm.json` describes it. In a demo stack without own data it is quicker to remove the volume `chargeline-bss_keycloak-data` and start again.
+**Only the staff list fails.** The same is true for `.local/secrets/keycloak_users_client` and the client `chargeline-users`. The log of commerce says `the login service did not do what was asked` with the reason: `invalid_client` or `unauthorized_client` means the secret differs, `401 UNAUTHORIZED` that the client lost the scope `kc-admin-api`, `403 FORBIDDEN` that its service account lost the roles `manage-users` and `view-realm`. A realm that is older than the staff list has no client `chargeline-users` at all, because Keycloak reads `realm.json` only when it creates the realm: create the client in the console as `realm.json` describes it. In a demo stack without own data it is quicker to remove the volume `chargeline-bss_keycloak-data` and start again.
 
 **Everybody has to sign in again after an update of the gateway.** This is expected. A session that the older version stored may not be readable for the new one; the gateway then ends it.
 

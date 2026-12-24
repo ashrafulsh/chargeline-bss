@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - A second copy of the audit trail in `insight`, hourly anchors of every chain, and `scripts/verify-audit.sh`, which compares all three.
 - Tables that grow by month get their parts by themselves.
 - An administrator can correct the name of a staff login.
+- One trace from the browser through the gateway, the services and the brokers. Error messages name it, and an entry of the audit trail links to it.
+- Logs as JSON with one line per request. Logs and traces carry the route and never the address, and phone numbers, email addresses, SUPIs and card numbers are masked.
+- Three dashboards and ten alerts in the profile `full`, each alert with its runbook. See `docs/observability.md`.
 
 ### Changed
 
