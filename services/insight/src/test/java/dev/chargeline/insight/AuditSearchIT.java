@@ -82,6 +82,9 @@ class AuditSearchIT extends InsightTest {
     assertThat(detail.path("after").path("price").decimalValue()).isEqualByComparingTo("0.000001");
     assertThat(detail.path("sourceIp").asString()).isEqualTo("203.0.113.7");
     assertThat(detail.path("hash").asString()).isEqualTo(entry.hash());
+    assertThat(detail.path("traceId").asString()).isEqualTo(entry.traceId());
+    assertThat(detail.path("traceAddress").asString())
+        .isEqualTo("http://tracing.test/find?id=" + entry.traceId());
     assertThat(detail.path("entry").path("reason").asString()).isEqualTo("asked for");
   }
 

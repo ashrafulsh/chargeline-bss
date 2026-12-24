@@ -220,6 +220,7 @@ components:
         entry: { $ref: "#/components/schemas/AuditItem" }
         sourceIp: { type: string }
         traceId: { type: string }
+        traceAddress: { type: string, description: Opens the trace in the tracing tool. Missing when none is set up. }
         before: { $ref: "#/components/schemas/Values" }
         after: { $ref: "#/components/schemas/Values" }
         hash: { type: string, pattern: "^[0-9a-f]{64}$" }
@@ -258,4 +259,5 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
+        traceId: { type: string, description: Names this request in the logs and traces, example: 4bf92f3577b34da6a3ce929d0e0e4736 }
         permission: { type: string, description: The permission the caller lacks, example: audit.read }

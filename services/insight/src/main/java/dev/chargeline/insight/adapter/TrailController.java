@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -44,12 +45,19 @@ class TrailController implements TrailApi {
   private final Table table;
   private final Verifications verifications;
   private final Cursors cursors;
+  private final String traceAddress;
 
-  TrailController(Trail trail, Table table, Verifications verifications, Cursors cursors) {
+  TrailController(
+      Trail trail,
+      Table table,
+      Verifications verifications,
+      Cursors cursors,
+      @Value("${chargeline.insight.trace-address}") String traceAddress) {
     this.trail = trail;
     this.table = table;
     this.verifications = verifications;
     this.cursors = cursors;
+    this.traceAddress = traceAddress;
   }
 
   @Override
@@ -104,7 +112,14 @@ class TrailController implements TrailApi {
     return ResponseEntity.ok(
         new AuditDetail(item(entry), orEmpty(entry.before()), orEmpty(entry.after()), entry.hash())
             .sourceIp(entry.sourceIp())
-            .traceId(entry.traceId()));
+            .traceId(entry.traceId())
+            .traceAddress(traceAddress(entry.traceId())));
+  }
+
+  private String traceAddress(String trace) {
+    return trace == null || traceAddress.isEmpty()
+        ? null
+        : traceAddress.replace("{traceId}", trace);
   }
 
   @Override

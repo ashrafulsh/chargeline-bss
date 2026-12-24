@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import dev.chargeline.insight.domain.Recorded;
 import dev.chargeline.platform.messaging.Change;
 import dev.chargeline.platform.messaging.EventConsumer;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.dao.DataAccessException;
 class ArchiveIT extends InsightTest {
 
   @Autowired private EventConsumer consumer;
+  @Autowired private MeterRegistry metrics;
 
   @Test
   void anEntryOfAServiceArrivesWithItsHashAndEveryField() {
@@ -59,10 +61,12 @@ class ArchiveIT extends InsightTest {
   void anEntryThatNeverArrivedIsFound() {
     List<Recorded> chain = Chains.of(operator, "commerce", 5);
 
+    double before = found("GAP");
     keep(operator, chain.subList(0, 2));
     keep(operator, chain.subList(3, 5));
 
     assertThat(findings()).containsExactly("commerce 3 GAP");
+    assertThat(found("GAP")).isEqualTo(before + 1);
     assertThat(archived(operator, "commerce")).isEqualTo(4);
   }
 
@@ -134,6 +138,10 @@ class ArchiveIT extends InsightTest {
       assertThatThrownBy(() -> inside(operator, () -> database.sql(change).update()))
           .hasStackTraceContaining("permission denied");
     }
+  }
+
+  private double found(String fault) {
+    return metrics.get("cl.audit.findings").tag("fault", fault).counter().count();
   }
 
   private List<String> findings() {

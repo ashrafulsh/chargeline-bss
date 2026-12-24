@@ -97,6 +97,24 @@ test('an entry shows the values before and after, and is read once', async () =>
   expect(asked(API)).toHaveLength(2)
 })
 
+test('an entry leads to its trace when there is a tool for it', async () => {
+  const traceId = '4bf92f3577b34da6a3ce929d0e0e4736'
+  answers[`GET ${API}/entries/${ID}`] = [200, { ...DETAIL, traceId, traceAddress: `http://tracing.test/${traceId}` }]
+  open()
+  await userEvent.click(await screen.findByRole('row', { name: /nadia\.agent/ }))
+  const link = await screen.findByRole('link', { name: 'Open the trace' })
+  expect(link.getAttribute('href')).toBe(`http://tracing.test/${traceId}`)
+  expect(link.getAttribute('rel')).toBe('noreferrer')
+})
+
+test('an entry without a tool for traces has no link', async () => {
+  answers[`GET ${API}/entries/${ID}`] = [200, { ...DETAIL, traceId: '4bf92f3577b34da6a3ce929d0e0e4736' }]
+  open()
+  await userEvent.click(await screen.findByRole('row', { name: /nadia\.agent/ }))
+  expect(await screen.findByText('She married')).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Open the trace' })).toBeNull()
+})
+
 test('an entry without values says so, and one that cannot be read says why', async () => {
   answers[`GET ${API}/entries/${ID}`] = [200, { ...DETAIL, before: {}, after: {} }]
   open(`${PAGE}?open=${ID}`)

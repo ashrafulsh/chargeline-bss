@@ -75,7 +75,7 @@ function Entry({ id }: { id: string }) {
       <StateView kind="loading" shape="text" label="Loading the entry" />
     )
   }
-  const { entry, before, after, sourceIp, traceId } = data
+  const { entry, before, after, sourceIp, traceId, traceAddress } = data
   return (
     <>
       <Changes before={before} after={after} />
@@ -117,6 +117,11 @@ function Entry({ id }: { id: string }) {
             <dt>Trace</dt>
             <dd>
               <IdText id={traceId} />
+              {traceAddress ? (
+                <a href={traceAddress} target="_blank" rel="noreferrer">
+                  Open the trace
+                </a>
+              ) : null}
             </dd>
           </>
         ) : null}

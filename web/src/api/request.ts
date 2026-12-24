@@ -3,7 +3,6 @@ import { wayToLogin } from '../session/address'
 import type { Failure, FieldFault } from '../ui'
 
 interface ProblemWithDetails extends Problem {
-  traceId?: string
   errors?: FieldFault[]
 }
 
@@ -23,9 +22,15 @@ export class RequestFailed extends Error implements Failure {
   }
 }
 
-function withProof({ method = 'GET', headers }: RequestInit) {
+function newTrace() {
+  const hex = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `00-${hex.slice(0, 32)}-${hex.slice(32)}-01`
+}
+
+function headersOf({ method = 'GET', headers }: RequestInit) {
   const sent = new Headers(headers)
   const proof = document.cookie.split('; ').find((cookie) => cookie.startsWith(PROOF))
+  sent.set('traceparent', newTrace())
   if (proof && method !== 'GET') sent.set('X-XSRF-TOKEN', proof.slice(PROOF.length))
   return sent
 }
@@ -38,7 +43,7 @@ async function contentOf(response: Response): Promise<unknown> {
 export async function request<T>(url: string, options: RequestInit): Promise<T> {
   const timeLimit = AbortSignal.timeout(TIME_LIMIT)
   const signal = options.signal ? AbortSignal.any([options.signal, timeLimit]) : timeLimit
-  const response = await fetch(url, { ...options, headers: withProof(options), signal }).catch((failure: unknown) => {
+  const response = await fetch(url, { ...options, headers: headersOf(options), signal }).catch((failure: unknown) => {
     if (options.signal?.aborted) throw failure
     throw new RequestFailed('The server cannot be reached. Try again in a moment.')
   })

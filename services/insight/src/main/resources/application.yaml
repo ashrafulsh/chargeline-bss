@@ -10,3 +10,4 @@ spring:
 chargeline:
   insight:
     anchors: ${AUDIT_ANCHORS:.local/audit-anchors}
+    trace-address: ${TRACE_ADDRESS:}
