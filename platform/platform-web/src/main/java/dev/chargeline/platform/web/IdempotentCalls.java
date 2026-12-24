@@ -1,12 +1,11 @@
 package dev.chargeline.platform.web;
 
+import dev.chargeline.platform.core.Signatures;
 import dev.chargeline.platform.core.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -47,11 +46,14 @@ final class IdempotentCalls {
   private final JdbcClient database;
   private final PlatformTransactionManager transactions;
   private final Clock clock;
+  private final Signatures signatures;
 
-  IdempotentCalls(JdbcClient database, PlatformTransactionManager transactions, Clock clock) {
+  IdempotentCalls(
+      JdbcClient database, PlatformTransactionManager transactions, Clock clock, String key) {
     this.database = database;
     this.transactions = transactions;
     this.clock = clock;
+    this.signatures = new Signatures(key.getBytes(StandardCharsets.UTF_8));
   }
 
   ModelAndView handle(HttpServletRequest request, HttpServletResponse response, Handling handling)
@@ -194,16 +196,14 @@ final class IdempotentCalls {
         "The same request is still running. Ask again in a moment.");
   }
 
-  private static byte[] hash(HttpServletRequest request, byte[] body) {
-    try {
-      MessageDigest digest = MessageDigest.getInstance("SHA-256");
-      String target =
-          request.getMethod() + " " + request.getRequestURI() + "?" + request.getQueryString();
-      digest.update(target.getBytes(StandardCharsets.UTF_8));
-      digest.update((byte) 0);
-      return digest.digest(body);
-    } catch (NoSuchAlgorithmException missing) {
-      throw new IllegalStateException(missing);
-    }
+  private byte[] hash(HttpServletRequest request, byte[] body) {
+    return signatures.mac(
+        "idempotency "
+            + request.getMethod()
+            + " "
+            + request.getRequestURI()
+            + "?"
+            + request.getQueryString(),
+        body);
   }
 }

@@ -57,6 +57,7 @@ public final class LocalServices
         .and("keycloak_users_client=unused")
         .and("cursor_key=a signing key that only the tests have")
         .and("audit_key=a masking key that only the tests have")
+        .and("customer_master_key=" + "5e".repeat(32))
         .and("IDENTITY_KEYS=" + IDENTITY.keysAddress())
         .applyTo(context);
     LocalRedis.properties().applyTo(context);
