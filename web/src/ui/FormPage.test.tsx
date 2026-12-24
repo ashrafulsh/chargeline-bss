@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Failure } from './failure'
 import { FormField, FormPage, Input } from './index'
@@ -164,4 +165,95 @@ test('a fault found in the browser sends nothing and moves the focus there', asy
     expect(document.activeElement).toBe(field('City'))
   })
   expect(save).not.toHaveBeenCalled()
+})
+
+function Stored({ answer }: { answer: (values: Address) => Address }) {
+  const [known, setKnown] = useState<Address>({ street: 'Long Lane 5', city: 'Bergen' })
+  const store = async (values: Address) => {
+    await save(values)
+    setKnown(answer(values))
+    await new Promise((shown) => setTimeout(shown, 20))
+  }
+  return (
+    <>
+      <button
+        onClick={() => {
+          setKnown({ street: 'New Lane 6', city: 'Oslo' })
+        }}
+      >
+        Somebody else saves
+      </button>
+      <FormPage<Address>
+        submit="Save address"
+        saved="Address saved."
+        initial={known}
+        onSave={store}
+        onLoadNewer={loadNewer}
+        beside={({ changed }) => <output>{changed ? 'not saved yet' : 'all saved'}</output>}
+      >
+        <FormField name="street" label="Street">
+          <Input />
+        </FormField>
+        <FormField name="city" label="City">
+          <Input />
+        </FormField>
+      </FormPage>
+    </>
+  )
+}
+
+const asSent = (values: Address) => values
+
+test('what somebody else saved is shown at once in a form nobody typed in', async () => {
+  show(<Stored answer={asSent} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Somebody else saves' }))
+  expect([field('Street').value, field('City').value]).toEqual(['New Lane 6', 'Oslo'])
+})
+
+test('what somebody else saved replaces no typed text and is not overwritten by it', async () => {
+  loadNewer.mockResolvedValue({ street: 'New Lane 6', city: 'Oslo' })
+  show(<Stored answer={asSent} />)
+  await userEvent.type(field('City'), ' West')
+  await userEvent.click(screen.getByRole('button', { name: 'Somebody else saves' }))
+  expect([field('Street').value, field('City').value]).toEqual(['Long Lane 5', 'Bergen West'])
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  expect(await screen.findByText('Somebody changed this in the meantime')).toBeTruthy()
+  expect(save).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Load the newer version' }))
+  await vi.waitFor(() => {
+    expect([field('Street').value, field('City').value]).toEqual(['New Lane 6', 'Oslo'])
+  })
+  await userEvent.type(field('City'), ' West')
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  expect(await screen.findByText('Address saved.')).toBeTruthy()
+  expect(save).toHaveBeenCalledWith({ street: 'New Lane 6', city: 'Oslo West' })
+})
+
+test('a value that the server writes in another way counts as saved', async () => {
+  save.mockResolvedValue(undefined)
+  show(<Stored answer={({ street, city }) => ({ street, city: city.trim() })} />)
+  await userEvent.type(field('City'), ' West  ')
+  expect(screen.getByText('not saved yet')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  expect(await screen.findByText('Address saved.')).toBeTruthy()
+  expect(field('City').value).toBe('Bergen West')
+  expect(screen.getByText('all saved')).toBeTruthy()
+})
+
+test('the answer to a save leaves alone what was typed after it', async () => {
+  let finish: (value: unknown) => void = () => undefined
+  save.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+  show(<Stored answer={({ street, city }) => ({ street: `${street} A`, city })} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  await userEvent.type(field('City'), ' West')
+  finish(undefined)
+  await vi.waitFor(() => {
+    expect(field('Street').value).toBe('Long Lane 5 A')
+  })
+  expect(field('City').value).toBe('Bergen West')
+  expect(screen.getByText('not saved yet')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: /Save address$/ }))
+  await vi.waitFor(() => {
+    expect(save).toHaveBeenLastCalledWith({ street: 'Long Lane 5 A', city: 'Bergen West' })
+  })
 })

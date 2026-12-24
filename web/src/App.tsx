@@ -60,6 +60,17 @@ export const routes: RouteObject[] = [
               { path: '/', element: <Navigate to="/console" replace /> },
               { path: '/console', element: <Home /> },
               {
+                element: <Needs permission="catalog.read" />,
+                children: [
+                  { path: '/console/catalog', lazy: async () => ({ Component: (await import('./catalog/CatalogPage')).CatalogPage }) },
+                  { path: '/console/catalog/:id', lazy: async () => ({ Component: (await import('./catalog/OfferPage')).OfferPage }) },
+                ],
+              },
+              {
+                element: <Needs permission="catalog.write" />,
+                children: [{ path: '/console/catalog/new', lazy: async () => ({ Component: (await import('./catalog/NewOfferPage')).NewOfferPage }) }],
+              },
+              {
                 element: <Needs permission="user.manage" />,
                 children: [
                   { path: '/console/users', lazy: async () => ({ Component: (await import('./users/UsersPage')).UsersPage }) },

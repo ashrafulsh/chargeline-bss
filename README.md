@@ -36,6 +36,10 @@ There are two demo operators, Larkfield and Quillon. Roles that handle money or 
 
 Why there are six and not one: [ADR-001](docs/adr/ADR-001.md).
 
+## Manual
+
+- [Catalog](docs/manual/catalog.md): write, publish and compare offers
+
 ## Security
 
 - [Sign-in and access](docs/security/authorization.md)

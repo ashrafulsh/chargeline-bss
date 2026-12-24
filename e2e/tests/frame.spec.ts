@@ -27,6 +27,8 @@ test('a direct link opens the self-care page', async ({ page }) => {
 })
 
 test('a role without a page of its own is told so', async ({ page }) => {
+  await changeWhatTheServerKnows(page, (person) => ({ ...person, permissions: ['dashboard.use'] }))
+  await page.goto('/console')
   await expect(page.getByRole('heading', { level: 1, name: 'Nothing here for you yet' })).toBeVisible()
   expect(await seriousFindings(page)).toEqual([])
 })

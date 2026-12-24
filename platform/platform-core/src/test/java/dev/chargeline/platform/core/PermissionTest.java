@@ -25,6 +25,15 @@ class PermissionTest {
   void aCustomerAndAPartnerNeverHoldAPermissionForTheWholeTenant() {
     assertThat(Permission.CUSTOMER_READ.isHeldBy(List.of("customer"))).isFalse();
     assertThat(Permission.ORDER_READ.isHeldBy(List.of("partner-api"))).isFalse();
+    assertThat(Permission.CATALOG_READ.isHeldBy(List.of("partner-api"))).isFalse();
+  }
+
+  @Test
+  void aPartIsHeldOnlyByTheRolesTheContractNamesForIt() {
+    assertThat(Permission.CATALOG_READ.isHeldForAPartBy(List.of("partner-api"))).isTrue();
+    assertThat(Permission.CATALOG_READ.isHeldForAPartBy(List.of("customer"))).isTrue();
+    assertThat(Permission.CATALOG_READ.isHeldForAPartBy(List.of("agent"))).isFalse();
+    assertThat(Permission.CATALOG_WRITE.isHeldForAPartBy(List.of("customer"))).isFalse();
   }
 
   @Test

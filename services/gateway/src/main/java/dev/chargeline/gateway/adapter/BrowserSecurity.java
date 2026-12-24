@@ -123,6 +123,7 @@ class BrowserSecurity {
                           sessions.remember((OAuth2AuthenticationToken) person, session.getId());
                           Object page = session.getAttribute(LoginStart.RETURN_PATH);
                           session.removeAttribute(LoginStart.RETURN_PATH);
+                          session.removeAttribute(Operators.OPERATOR);
                           response.addHeader(
                               HttpHeaders.SET_COOKIE, LoginStart.askForPassword(Duration.ZERO));
                           metrics.counter("cl.login", "result", "success").increment();

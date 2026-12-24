@@ -42,6 +42,15 @@ Inside one version only optional fields may be added. `scripts/check-event-schem
 
 A field with `"x-sensitive": true` is shown as `***` in the list of dead letters.
 
+## Which events there are
+
+| Topic | Event | Key | Says | Kept |
+|---|---|---|---|---|
+| `commerce.catalog.v1` | `offering.published` | version | a version of an offer is published, with all its prices and allowances | the newest event of each version, for ever |
+| `commerce.catalog.v1` | `offering.retired` | version | its sale was stopped; the whole version again, because it replaces the event before | the same |
+
+Prices are net, as text. Quantities are in the smallest unit: bytes, seconds, messages. A reader never has to call commerce to understand an event.
+
 ## Reading events
 
 A reader is a bean of the type `EventConsumer`.

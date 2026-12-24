@@ -5,6 +5,13 @@ spring:
     name: commerce
   config:
     import: [classpath:platform.yaml, classpath:messaging.yaml]
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:21014}
+      password: ${redis_password}
+      connect-timeout: 1s
+      timeout: 1s
   jackson:
     default-property-inclusion: non_null
   security:
@@ -20,5 +27,9 @@ spring:
           keycloak:
             token-uri: ${chargeline.commerce.keycloak}/realms/chargeline/protocol/openid-connect/token
 chargeline:
+  tax:
+    display-rate:
+      "[DEMO-STD]": 0.20
+      "[DEMO-STATE]": 0.07
   commerce:
     keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}

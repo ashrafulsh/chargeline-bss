@@ -9,6 +9,7 @@ import { usePerson, type Person } from './person'
 const TASKS: (Task & { permission: Permission })[] = [
   { to: '/console/users', label: 'Staff logins', permission: 'user.manage' },
   { to: '/console/audit', label: 'Audit trail', permission: 'audit.read' },
+  { to: '/console/catalog', label: 'Catalog', permission: 'catalog.read' },
   { to: '/console/ops/dead-letters', label: 'Dead letters', permission: 'ops.deadletter' },
 ]
 

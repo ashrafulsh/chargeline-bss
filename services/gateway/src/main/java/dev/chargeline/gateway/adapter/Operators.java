@@ -15,7 +15,7 @@ import org.springframework.web.client.RestClientException;
 class Operators {
 
   private static final Logger LOG = LoggerFactory.getLogger(Operators.class);
-  private static final String OPERATOR = "cl.operator";
+  static final String OPERATOR = "cl.operator";
 
   private final RestClient commerce;
 

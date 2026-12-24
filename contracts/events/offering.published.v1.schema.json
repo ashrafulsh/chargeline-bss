@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A version of an offer that can be sold from its start on. Its terms never change after this",
+  "type": "object",
+  "required": [
+    "versionId", "offeringId", "code", "kind", "number", "revision", "state", "name", "description",
+    "sellableFrom", "channels", "segments", "requiresCodes", "currency", "prices", "allowances", "publishedAt"
+  ],
+  "properties": {
+    "versionId": { "type": "string", "format": "uuid", "description": "Also the key of the message" },
+    "offeringId": { "type": "string", "format": "uuid" },
+    "code": { "type": "string" },
+    "kind": { "enum": ["POSTPAID", "PREPAID", "ADDON", "BROADBAND"] },
+    "number": { "type": "integer", "minimum": 1, "description": "Counts the versions of one offer" },
+    "revision": { "type": "integer", "minimum": 1, "description": "Grows with every change of this version. A reader ignores an older one" },
+    "state": { "enum": ["PUBLISHED"] },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "speedProfile": { "type": "string", "description": "Missing for an add-on without its own speed" },
+    "sellableFrom": { "type": "string", "format": "date-time" },
+    "channels": { "type": "array", "items": { "enum": ["STAFF", "SELF_CARE", "PARTNER"] } },
+    "segments": { "type": "array", "items": { "enum": ["CONSUMER", "BUSINESS"] } },
+    "requiresCodes": { "type": "array", "items": { "type": "string" }, "description": "Codes of offers of which the customer needs one" },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "prices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "pricePerStep", "taxCategory"],
+        "properties": {
+          "kind": { "enum": ["RECURRING", "ONE_TIME", "USAGE"], "description": "RECURRING is for a month. Only USAGE has a rating group, a unit, a step and a minimum" },
+          "ratingGroup": { "type": "integer" },
+          "unit": { "enum": ["BYTE", "SECOND", "MESSAGE"] },
+          "pricePerStep": { "type": "string", "pattern": "^[0-9]{1,9}(\\.[0-9]{1,6})?$", "description": "Net" },
+          "stepUnits": { "type": "integer", "minimum": 1 },
+          "minimumUnits": { "type": "integer", "minimum": 0, "description": "Zero or a whole number of steps" },
+          "taxCategory": { "type": "string" }
+        }
+      }
+    },
+    "allowances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ratingGroups", "unit", "amount", "validity", "priority", "shareable", "stopWhenEmpty"],
+        "properties": {
+          "ratingGroups": { "type": "array", "minItems": 1, "items": { "type": "integer" } },
+          "unit": { "enum": ["BYTE", "SECOND", "MESSAGE"] },
+          "amount": { "type": "integer", "minimum": 1 },
+          "validity": { "enum": ["CYCLE", "ADDON_CYCLE"] },
+          "priority": { "type": "integer", "description": "The lowest number is used first" },
+          "shareable": { "type": "boolean" },
+          "stopWhenEmpty": { "type": "boolean", "description": "This offer has no price for the usage afterwards" }
+        }
+      }
+    },
+    "publishedAt": { "type": "string", "format": "date-time" }
+  }
+}

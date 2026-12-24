@@ -6,7 +6,13 @@ function spelled(value: unknown): string {
 
 type Values = Record<string, unknown>
 
-export function Changes({ before, after }: { before: Values; after: Values }) {
+interface ChangesProps {
+  before: Values
+  after: Values
+  heads?: [before: string, after: string]
+}
+
+export function Changes({ before, after, heads: [old, now] = ['Before', 'After'] }: ChangesProps) {
   const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()
   if (fields.length === 0) return <p>This entry holds no values.</p>
   return (
@@ -14,8 +20,8 @@ export function Changes({ before, after }: { before: Values; after: Values }) {
       <thead>
         <tr>
           <th scope="col">Field</th>
-          <th scope="col">Before</th>
-          <th scope="col">After</th>
+          <th scope="col">{old}</th>
+          <th scope="col">{now}</th>
         </tr>
       </thead>
       <tbody>

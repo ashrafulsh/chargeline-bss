@@ -71,7 +71,7 @@ What a role may do is written once, in `contracts/permissions.yaml`. `scripts/pe
 - The check comes after the tenant check and before the body of the request is read.
 - The refusal names the missing permission in the member `permission`.
 - `/auth/me` tells the pages the operator, the roles and the permissions of the person. The menu and the page "You may not open this page" are made from it. That is help for the eye only: the service decides at every call.
-- Some roles hold a permission for a part of the rows only: `own` (a customer) and `sold` (a partner). Such a role is refused by the general check. An endpoint must ask for the part by name before it opens.
+- Some roles hold a permission for a part of the rows only: `own` (a customer) and `sold` (a partner). Such a role is refused by the general check. An endpoint must ask for the part by name before it opens (`partToo = true`), and then it narrows the answer itself. The list of sellable offers is the first one: a customer gets the offers of self-care, a partner those of its own channel, whatever the request says.
 - For every guarded endpoint a test calls without a login and with each role that lacks the permission.
 
 `cl_authz_denied_total` counts the refusals per permission.

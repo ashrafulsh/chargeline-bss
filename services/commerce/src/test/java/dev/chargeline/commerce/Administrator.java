@@ -17,6 +17,13 @@ record Administrator(String username, String id, UUID tenant) {
 
   String token() {
     return LocalServices.identity()
-        .token(Map.of("sub", id, "tenant_id", tenant.toString(), "roles", List.of("tenant-admin")));
+        .token(
+            Map.of(
+                "sub",
+                id,
+                "tenant_id",
+                tenant.toString(),
+                "roles",
+                List.of("tenant-admin", "catalog-manager")));
   }
 }

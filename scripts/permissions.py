@@ -38,11 +38,14 @@ public enum Permission {
     return roles.stream().anyMatch(wholeTenant::contains);
   }
 
+  public boolean isHeldForAPartBy(Collection<String> roles) {
+    return roles.stream().anyMatch(partOnly::contains);
+  }
+
   public static List<String> codesOf(Collection<String> roles) {
     return Arrays.stream(values())
         .filter(
-            permission ->
-                permission.isHeldBy(roles) || roles.stream().anyMatch(permission.partOnly::contains))
+            permission -> permission.isHeldBy(roles) || permission.isHeldForAPartBy(roles))
         .map(Permission::code)
         .toList();
   }

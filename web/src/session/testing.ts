@@ -13,3 +13,11 @@ export const ADA: Person = { ...NADIA, id: 'ada', name: 'Ada Larkin', roles: ['t
 export const INES: Person = { ...NADIA, id: 'ines', name: 'Ines Holt', roles: ['auditor'], permissions: ['audit.read'] }
 
 export const PAT: Person = { id: 'pat', name: 'Pat Quill', roles: ['platform-admin'], permissions: ['ops.deadletter'] }
+
+export const LENA: Person = {
+  ...NADIA,
+  id: 'lena',
+  name: 'Lena Voss',
+  roles: ['catalog-manager'],
+  permissions: ['dashboard.use', 'catalog.read', 'catalog.write', 'catalog.publish'],
+}

@@ -6,6 +6,7 @@ import {
   AppFrame,
   Button,
   Changes,
+  Checkbox,
   ChoiceList,
   ConfirmAction,
   DataTable,
@@ -13,10 +14,13 @@ import {
   Flex,
   FormField,
   FormPage,
+  FormRows,
   IdText,
   Input,
+  OneOf,
   PageHeader,
   PartBoundary,
+  QuantityInput,
   StateView,
   StatusTag,
   UiProvider,
@@ -209,6 +213,57 @@ function AddressForm({ onSave }: { onSave: () => Promise<unknown> }) {
   )
 }
 
+function RowsForm() {
+  return (
+    <FormPage
+      wide
+      submit="Save parcels"
+      saved="Parcels saved."
+      initial={{
+        parcels: [
+          { price: '0.045', data: 5 * 1024 ** 3, time: 90, texts: 1, fragile: true },
+          { price: '999999999.999999', data: 1_000_000_000_000_001, time: 3600, texts: 100_000 },
+        ],
+      }}
+      onSave={() => Promise.resolve()}
+      beside={({ changed }) => (
+        <ConfirmAction
+          safe
+          action="Send parcels"
+          object="2 parcels"
+          disabled={changed}
+          blocked
+          keep="Not yet"
+          effect={() => <p>Parcel 2 has no address.</p>}
+          onConfirm={() => Promise.resolve()}
+        />
+      )}
+    >
+      <FormRows name="parcels" label="Parcel" add="Add a parcel" blank={{}}>
+        {(row) => (
+          <>
+            <FormField name={[row, 'price']} label="Price" hint="EUR 0.054 with tax">
+              <Input suffix="EUR" />
+            </FormField>
+            <FormField name={[row, 'data']} label="Data">
+              <QuantityInput label="Data" measure="BYTE" />
+            </FormField>
+            <FormField name={[row, 'time']} label="Time">
+              <QuantityInput label="Time" measure="SECOND" />
+            </FormField>
+            <FormField name={[row, 'texts']} label="Texts">
+              <QuantityInput label="Texts" measure="MESSAGE" />
+            </FormField>
+            <FormField name={[row, 'fragile']} label="Handling" tick>
+              <Checkbox>Fragile</Checkbox>
+            </FormField>
+          </>
+        )}
+      </FormRows>
+    </FormPage>
+  )
+}
+
 function Forms() {
   return (
     <>
@@ -244,6 +299,19 @@ function Forms() {
             },
           ]}
         />
+      </Case>
+      <Case title="One of several">
+        <OneOf
+          label="Delivery"
+          value="post"
+          choices={[
+            { value: 'post', label: 'By post', text: 'Arrives after two or three days.' },
+            { value: 'shop', label: 'In a shop', text: 'The customer brings an identity card.' },
+          ]}
+        />
+      </Case>
+      <Case title="Rows and quantities">
+        <RowsForm />
       </Case>
     </>
   )

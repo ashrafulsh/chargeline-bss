@@ -29,7 +29,7 @@ for (const { username, name, withCode } of STAFF) {
       await expect(codeField(page)).toBeVisible()
       await giveCode(page, username)
     }
-    await expect(page.getByRole('heading', { level: 1, name: FIRST_PAGE[username] ?? 'Nothing here for you yet' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: FIRST_PAGE[username] ?? 'Catalog' })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
   })
 }
@@ -65,6 +65,7 @@ test('a session that ends in the middle of the work brings the person back to th
 })
 
 test('another site cannot use the login to send a person away', async ({ page }) => {
+  await changeWhatTheServerKnows(page, (person) => ({ ...person, permissions: ['dashboard.use'] }))
   await signIn(page, 'nadia.agent', '/auth/login?return=https://evil.example')
   expect(page.url()).toBe('http://localhost:21000/console')
 })

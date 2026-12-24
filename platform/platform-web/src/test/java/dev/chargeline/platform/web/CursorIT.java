@@ -60,6 +60,13 @@ class CursorIT extends RulesTest {
     assertThat(list(LARKFIELD, prefix, "100", null).getStatus().value()).isEqualTo(200);
   }
 
+  @Test
+  void anEmptyOrPaddedNumberIsNotTheUsualSize() {
+    for (String limit : new String[] {"", "%20", "%205"}) {
+      assertThat(list(LARKFIELD, prefix, limit, null).getStatus().value()).as(limit).isEqualTo(400);
+    }
+  }
+
   private void fill(int count) {
     TenantContext.call(
         LARKFIELD,

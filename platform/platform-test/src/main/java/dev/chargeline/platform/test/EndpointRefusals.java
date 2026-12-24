@@ -3,6 +3,7 @@ package dev.chargeline.platform.test;
 import static dev.chargeline.platform.test.TestIdentity.LARKFIELD;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.platform.core.RequiresPermission;
 import dev.chargeline.platform.core.TenantSource;
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +65,7 @@ public abstract class EndpointRefusals {
         .allSatisfy(
             endpoint ->
                 assertThat(ROLES)
-                    .filteredOn(role -> !endpoint.guard().value().isHeldBy(List.of(role)))
+                    .filteredOn(role -> !opens(endpoint.guard(), List.of(role)))
                     .isNotEmpty()
                     .allSatisfy(role -> refusedFor(endpoint, role)));
   }
@@ -84,6 +85,11 @@ public abstract class EndpointRefusals {
                                             LocalServices.identity().staff(LARKFIELD, role))
                                         .getStatus())
                                 .isEqualTo(403)));
+  }
+
+  private static boolean opens(RequiresPermission guard, List<String> roles) {
+    return guard.value().isHeldBy(roles)
+        || (guard.partToo() && guard.value().isHeldForAPartBy(roles));
   }
 
   private void refusedFor(Endpoint endpoint, String role) {
