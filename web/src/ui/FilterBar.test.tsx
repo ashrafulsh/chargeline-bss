@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { createMemoryRouter, Link, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { FilterBar, type Filter } from './FilterBar'
 import { useAddress } from './address'
@@ -190,4 +191,33 @@ test('a private search stays out of the address, lives through paging and can be
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
   await pass(0)
   expect(screen.getByRole('status').textContent).toBe('everybody')
+})
+
+test('a link that is followed right after typing is not taken back', async () => {
+  let arrive: (page: { Component: () => string }) => void = () => undefined
+  const router = createMemoryRouter([
+    {
+      path: '/',
+      element: (
+        <>
+          <FilterBar filters={FILTERS} />
+          <Link to="/other">Mira</Link>
+        </>
+      ),
+    },
+    {
+      path: '/other',
+      lazy: () =>
+        new Promise<{ Component: () => string }>((resolve) => {
+          arrive = resolve
+        }),
+    },
+  ])
+  render(<RouterProvider router={router} />)
+  type('mira')
+  fireEvent.click(screen.getByRole('link', { name: 'Mira' }))
+  await pass(400)
+  arrive({ Component: () => 'The other page' })
+  await pass(0)
+  expect(router.state.location.pathname).toBe('/other')
 })
