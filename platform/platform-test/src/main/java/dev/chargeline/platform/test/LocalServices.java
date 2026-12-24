@@ -43,7 +43,7 @@ public final class LocalServices
   static {
     KAFKA.setPortBindings(List.of("127.0.0.1::9092"));
     RABBIT.setPortBindings(List.of("127.0.0.1::5672"));
-    Startables.deepStart(POSTGRES.container(), KAFKA, RABBIT).join();
+    Startables.deepStart(POSTGRES.container(), KAFKA, RABBIT, LocalRedis.CONTAINER).join();
   }
 
   @Override
@@ -59,6 +59,7 @@ public final class LocalServices
         .and("audit_key=a masking key that only the tests have")
         .and("IDENTITY_KEYS=" + IDENTITY.keysAddress())
         .applyTo(context);
+    LocalRedis.properties().applyTo(context);
     context.getBeanFactory().registerSingleton("signedInClient", signedIn());
   }
 
@@ -89,12 +90,16 @@ public final class LocalServices
     Pauses.pause(RABBIT);
   }
 
+  public static void pauseRedis() {
+    Pauses.pause(LocalRedis.CONTAINER);
+  }
+
   public static void pausePostgres() {
     Pauses.pause(POSTGRES.container());
   }
 
   public static void resumeAll() {
-    Pauses.resume(POSTGRES.container(), KAFKA, RABBIT);
+    Pauses.resume(POSTGRES.container(), KAFKA, RABBIT, LocalRedis.CONTAINER);
   }
 
   public static void deleteTopic(KafkaAdmin kafkaAdmin, String topic) {

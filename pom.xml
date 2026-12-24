@@ -42,6 +42,7 @@
     <maven.required.version>3.10.3</maven.required.version>
     <spring-cloud.version>2026.0.1</spring-cloud.version>
     <archunit.version>1.5.1</archunit.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <spotless.version>3.12.0</spotless.version>
     <google-java-format.version>1.36.1</google-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
@@ -117,6 +118,11 @@
         <artifactId>archunit</artifactId>
         <version>${archunit.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.networknt</groupId>
+        <artifactId>json-schema-validator</artifactId>
+        <version>${json-schema-validator.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -183,6 +189,7 @@
                 </typeMappings>
                 <importMappings>
                   <importMapping>java.time.OffsetDateTime=java.time.Instant</importMapping>
+                  <importMapping>OffsetDateTime=java.time.Instant</importMapping>
                 </importMappings>
               </configuration>
             </execution>
