@@ -56,12 +56,17 @@ class TenancyAutoConfiguration {
       TenantDirectory tenants,
       ObjectProvider<SignedLinks> links,
       Clock clock,
-      Permissions permissions) {
+      Permissions permissions,
+      @Value("${chargeline.cursor-key}") String key) {
     return new WebMvcRegistrations() {
       @Override
       public RequestMappingHandlerAdapter getRequestMappingHandlerAdapter() {
         return new TenantScopedHandlerAdapter(
-            tenants, links, clock, permissions, new IdempotentCalls(database, transactions, clock));
+            tenants,
+            links,
+            clock,
+            permissions,
+            new IdempotentCalls(database, transactions, clock, key));
       }
     };
   }

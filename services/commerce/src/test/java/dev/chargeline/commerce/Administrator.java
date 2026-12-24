@@ -24,6 +24,6 @@ record Administrator(String username, String id, UUID tenant) {
                 "tenant_id",
                 tenant.toString(),
                 "roles",
-                List.of("tenant-admin", "catalog-manager")));
+                List.of("tenant-admin", "catalog-manager", "agent-supervisor")));
   }
 }

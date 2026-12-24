@@ -48,6 +48,7 @@ A field with `"x-sensitive": true` is shown as `***` in the list of dead letters
 |---|---|---|---|---|
 | `commerce.catalog.v1` | `offering.published` | version | a version of an offer is published, with all its prices and allowances | the newest event of each version, for ever |
 | `commerce.catalog.v1` | `offering.retired` | version | its sale was stopped; the whole version again, because it replaces the event before | the same |
+| `commerce.account.v1` | `account.created`, `account.changed` | account | the whole account with number, terms, state and the name of its customer. Never a contact, a birth date or a document number | the newest event of each account, for ever |
 
 Prices are net, as text. Quantities are in the smallest unit: bytes, seconds, messages. A reader never has to call commerce to understand an event.
 

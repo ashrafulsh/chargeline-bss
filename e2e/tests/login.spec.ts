@@ -18,7 +18,13 @@ const STAFF = [
   { username: 'ops.admin', name: 'Petra Stein', withCode: true },
 ]
 
-const FIRST_PAGE: Record<string, string> = { 'admin.larkfield': 'Staff logins', 'ines.auditor': 'Audit trail', 'ops.admin': 'Dead letters' }
+const FIRST_PAGE: Record<string, string> = {
+  'admin.larkfield': 'Staff logins',
+  'ines.auditor': 'Audit trail',
+  'ops.admin': 'Dead letters',
+  'lena.catalog': 'Catalog',
+  'ravi.assurance': 'Catalog',
+}
 
 for (const { username, name, withCode } of STAFF) {
   test(`${username} signs in ${withCode ? 'with a one-time code' : 'with a password'}`, async ({ page }) => {
@@ -29,7 +35,7 @@ for (const { username, name, withCode } of STAFF) {
       await expect(codeField(page)).toBeVisible()
       await giveCode(page, username)
     }
-    await expect(page.getByRole('heading', { level: 1, name: FIRST_PAGE[username] ?? 'Catalog' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: FIRST_PAGE[username] ?? 'Customers' })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
   })
 }

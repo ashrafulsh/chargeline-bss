@@ -21,3 +21,13 @@ export const LENA: Person = {
   roles: ['catalog-manager'],
   permissions: ['dashboard.use', 'catalog.read', 'catalog.write', 'catalog.publish'],
 }
+
+export const AMIR: Person = { ...NADIA, id: 'amir', name: 'Amir Sand', permissions: ['dashboard.use', 'customer.read', 'customer.write'] }
+
+export const OTTO: Person = {
+  ...AMIR,
+  id: 'otto',
+  name: 'Otto Reeve',
+  roles: ['agent-supervisor'],
+  permissions: [...AMIR.permissions, 'customer.reveal-sensitive', 'customer.erase'],
+}

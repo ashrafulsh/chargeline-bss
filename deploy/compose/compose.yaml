@@ -68,7 +68,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_commerce_owner, postgres_commerce_app, keycloak_users_client, cursor_key, audit_key, rabbitmq_password, redis_password]
+    secrets: [postgres_commerce_owner, postgres_commerce_app, keycloak_users_client, cursor_key, audit_key, customer_master_key, rabbitmq_password, redis_password]
     depends_on:
       redis: { condition: service_healthy }
       postgres: { condition: service_healthy }
@@ -413,6 +413,7 @@ secrets:
   postgres_insight_app: { file: ../../.local/secrets/postgres_insight_app }
   cursor_key: { file: ../../.local/secrets/cursor_key }
   audit_key: { file: ../../.local/secrets/audit_key }
+  customer_master_key: { file: ../../.local/secrets/customer_master_key }
   rabbitmq_password: { file: ../../.local/secrets/rabbitmq_password }
   rabbitmq_conf: { file: ../../.local/secrets/rabbitmq_conf }
   redis_conf: { file: ../../.local/secrets/redis_conf }

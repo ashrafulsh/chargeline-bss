@@ -23,6 +23,10 @@ for name in postgres_superuser postgres_billing_app keycloak_admin redis_passwor
 done
 echo "PASS passwords have 32 characters"
 
+grep -qxE '[0-9a-f]{64}' "$CHARGELINE_SECRETS_DIR/customer_master_key" ||
+  { echo "FAIL the master key is not 64 hexadecimal digits"; exit 1; }
+echo "PASS the master key has 256 bits"
+
 [ "$(stat -c %a "$CHARGELINE_SECRETS_DIR")" = 700 ] || { echo "FAIL the folder is open to others"; exit 1; }
 [ "$(stat -c %a "$CHARGELINE_SECRETS_DIR/ca.key")" = 600 ] || { echo "FAIL the authority key is open to others"; exit 1; }
 grep -q CA:TRUE < <(openssl x509 -in "$CHARGELINE_SECRETS_DIR/ca.pem" -noout -ext basicConstraints) ||

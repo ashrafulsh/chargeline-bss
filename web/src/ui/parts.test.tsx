@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { Amount, AppFrame, Changes, ChoiceList, ConfirmAction, FormField, FormPage, IdText, LinkButton, StateView, StatusTag, When } from './index'
+import { Amount, AppFrame, Changes, ChoiceList, ConfirmAction, FormField, FormPage, IdText, LinkButton, PageTabs, StateView, StatusTag, When } from './index'
 import { show } from './testing'
 
 afterEach(() => {
@@ -17,10 +17,24 @@ function textOf(part: ReactNode) {
 const LONG_ID = '019430c2-7a00-7000-8000-00000000beef'
 
 test.each<[string, ReactNode, string[]]>([
-  ['empty', <StateView kind="empty" title="No bills yet"><p>Start a bill run.</p></StateView>, ['No bills yet', 'Start a bill run.']],
-  ['error', <StateView kind="error" title="Not loaded" failure={{ message: 'The database is away.', traceId: 'abc123' }} onRetry={vi.fn()} />, ['Not loaded', 'The database is away.', 'Try again', 'abc123']],
+  [
+    'empty',
+    <StateView kind="empty" title="No bills yet">
+      <p>Start a bill run.</p>
+    </StateView>,
+    ['No bills yet', 'Start a bill run.'],
+  ],
+  [
+    'error',
+    <StateView kind="error" title="Not loaded" failure={{ message: 'The database is away.', traceId: 'abc123' }} onRetry={vi.fn()} />,
+    ['Not loaded', 'The database is away.', 'Try again', 'abc123'],
+  ],
   ['forbidden', <StateView kind="forbidden" permission="invoice.read" />, ['You may not open this page', 'invoice.read']],
-  ['old', <StateView kind="old" since="2026-12-23T08:00:00Z" failure={{ message: 'The server is away.' }} onRetry={vi.fn()} />, ['Shown as of 23 Dec 2026, 09:00 CET', 'The server is away.']],
+  [
+    'old',
+    <StateView kind="old" since="2026-12-23T08:00:00Z" failure={{ message: 'The server is away.' }} onRetry={vi.fn()} />,
+    ['Shown as of 23 Dec 2026, 09:00 CET', 'The server is away.'],
+  ],
 ])('the state "%s" says its words', (_name, part, words) => {
   const text = textOf(part)
   for (const word of words) expect(text).toContain(word)
@@ -110,13 +124,33 @@ test('a confirmation asks for the reason, shows a refusal and runs once per clic
 })
 
 test('the menu marks the task in the address', () => {
-  show(<AppFrame tasks={[{ to: '/bills', label: 'Bills' }, { to: '/orders', label: 'Orders' }]}>Text</AppFrame>, '/bills/INV-1')
+  show(
+    <AppFrame
+      tasks={[
+        { to: '/bills', label: 'Bills' },
+        { to: '/orders', label: 'Orders' },
+      ]}
+    >
+      Text
+    </AppFrame>,
+    '/bills/INV-1',
+  )
   expect(screen.getByRole('link', { name: 'Bills' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('link', { name: 'Orders' }).getAttribute('aria-current')).toBeNull()
 })
 
 test('a page below another task marks only its own task', () => {
-  show(<AppFrame tasks={[{ to: '/console', label: 'Overview', end: true }, { to: '/console/users', label: 'Staff' }]}>Text</AppFrame>, '/console/users/new')
+  show(
+    <AppFrame
+      tasks={[
+        { to: '/console', label: 'Overview', end: true },
+        { to: '/console/users', label: 'Staff' },
+      ]}
+    >
+      Text
+    </AppFrame>,
+    '/console/users/new',
+  )
   expect(screen.getByRole('link', { name: 'Staff' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull()
 })
@@ -165,4 +199,17 @@ test('a change shows lists as words and tells an empty list from a missing value
   show(<Changes before={{ roles: ['agent', 'supervisor'], limit: { amount: '5.00' } }} after={{ roles: [], limit: undefined }} />)
   expect(screen.getByRole('row', { name: 'roles agent, supervisor none' })).toBeTruthy()
   expect(screen.getByRole('row', { name: 'limit {"amount":"5.00"} –' })).toBeTruthy()
+})
+
+test('the tabs of a page are links and the one in the address is marked', () => {
+  const tabs = [
+    { name: 'overview', label: 'Overview' },
+    { name: 'accounts', label: 'Accounts' },
+  ]
+  const { unmount } = show(<PageTabs label="About" tabs={tabs} />, '/one?tab=accounts')
+  expect(screen.getByRole('link', { name: 'Accounts' }).getAttribute('aria-current')).toBe('page')
+  expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('/one')
+  unmount()
+  show(<PageTabs label="About" tabs={tabs} />, '/one?tab=nowhere')
+  expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page')
 })

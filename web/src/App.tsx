@@ -60,6 +60,19 @@ export const routes: RouteObject[] = [
               { path: '/', element: <Navigate to="/console" replace /> },
               { path: '/console', element: <Home /> },
               {
+                element: <Needs permission="customer.read" />,
+                children: [
+                  { path: '/console/customers', lazy: async () => ({ Component: (await import('./customers/CustomersPage')).CustomersPage }) },
+                  { path: '/console/customers/:id', lazy: async () => ({ Component: (await import('./customers/CustomerPage')).CustomerPage }) },
+                ],
+              },
+              {
+                element: <Needs permission="customer.write" />,
+                children: [
+                  { path: '/console/customers/new', lazy: async () => ({ Component: (await import('./customers/NewCustomerPage')).NewCustomerPage }) },
+                ],
+              },
+              {
                 element: <Needs permission="catalog.read" />,
                 children: [
                   { path: '/console/catalog', lazy: async () => ({ Component: (await import('./catalog/CatalogPage')).CatalogPage }) },
@@ -83,9 +96,7 @@ export const routes: RouteObject[] = [
               },
               {
                 element: <Needs permission="ops.deadletter" />,
-                children: [
-                  { path: '/console/ops/dead-letters', lazy: async () => ({ Component: (await import('./ops/DeadLettersPage')).DeadLettersPage }) },
-                ],
+                children: [{ path: '/console/ops/dead-letters', lazy: async () => ({ Component: (await import('./ops/DeadLettersPage')).DeadLettersPage }) }],
               },
               { path: '*', element: <PlainPage title="Page not found" text="Check the address, or pick a page from the menu." /> },
             ],

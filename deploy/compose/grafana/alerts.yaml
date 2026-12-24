@@ -175,3 +175,37 @@ groups:
         labels: { severity: critical, runbook: docs/runbooks/login-down.md }
         annotations:
           summary: 'Sign-ins end with {{ $labels.result }}.'
+      - uid: many-reveals
+        title: Somebody looks at many private values
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum(increase(cl_reveal_many_total[1h]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/many-reveals.md }
+        annotations:
+          summary: 'One person showed more than 20 hidden values within an hour. The audit trail names the person.'
+      - uid: field-unreadable
+        title: A private value cannot be read
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum(increase(cl_field_unreadable_total[1h]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/field-unreadable.md }
+        annotations:
+          summary: 'Stored private values do not open. A key is missing, or a value was changed outside Chargeline.'

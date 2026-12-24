@@ -39,11 +39,14 @@ Why there are six and not one: [ADR-001](docs/adr/ADR-001.md).
 ## Manual
 
 - [Catalog](docs/manual/catalog.md): write, publish and compare offers
+- [Customers](docs/manual/customers.md): find, create, close and erase customers, and their accounts
 
 ## Security
 
 - [Sign-in and access](docs/security/authorization.md)
 - [How the rows of the operators are kept apart](docs/security/tenancy.md)
+- [Personal data: every field, its purpose, how long it stays](docs/security/data-inventory.md)
+- [How personal fields are encrypted](docs/security/encryption.md)
 - [Excused findings of the code scans](docs/security/scan-exceptions.md)
 - Runbook: [nobody can sign in](docs/runbooks/login-down.md)
 

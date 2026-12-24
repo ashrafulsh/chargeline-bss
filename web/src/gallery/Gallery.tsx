@@ -19,6 +19,7 @@ import {
   Input,
   OneOf,
   PageHeader,
+  PageTabs,
   PartBoundary,
   QuantityInput,
   StateView,
@@ -264,6 +265,32 @@ function RowsForm() {
   )
 }
 
+const STREET = (
+  <FormField name="street" label="Street and number">
+    <Input />
+  </FormField>
+)
+const CITY = (
+  <FormField name="city" label="City" check={(city) => (city ? undefined : 'Write the city.')}>
+    <Input />
+  </FormField>
+)
+
+function StepsForm() {
+  return (
+    <FormPage<Address>
+      submit="Save address"
+      saved="Address saved."
+      initial={{ street: 'Lange Strasse 5' }}
+      onSave={() => Promise.resolve()}
+      steps={[
+        { title: 'Street', names: ['street'], fields: STREET },
+        { title: 'City', names: ['city'], fields: CITY },
+      ]}
+    />
+  )
+}
+
 function Forms() {
   return (
     <>
@@ -313,6 +340,9 @@ function Forms() {
       <Case title="Rows and quantities">
         <RowsForm />
       </Case>
+      <Case title="In steps">
+        <StepsForm />
+      </Case>
     </>
   )
 }
@@ -321,6 +351,14 @@ function Values() {
   return (
     <>
       <PageHeader title="Values" />
+      <PageTabs
+        label="About the values"
+        tabs={[
+          { name: 'overview', label: 'Overview' },
+          { name: 'accounts', label: 'Accounts' },
+          { name: 'history', label: 'History of all changes' },
+        ]}
+      />
       <Case title="Amounts">
         <Flex vertical align="end" style={{ width: 200 }}>
           {['1111.11', '8888.88', '-52.58', '-0.00', '99999999999999.99'].map((amount) => (

@@ -5,6 +5,8 @@ import static dev.chargeline.platform.test.TestIdentity.QUILLON;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.chargeline.platform.core.TenantContext;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -68,6 +70,31 @@ class IdempotencyIT extends RulesTest {
         .isNotEmpty()
         .extracting(EntityExchangeResult::getResponseBody)
         .containsOnly(post(key, label(name)).getResponseBody());
+  }
+
+  @Test
+  void whoReadsTheTableCannotTestAGuessOfTheRequest() throws Exception {
+    String key = fresh();
+    String body = label(fresh());
+    post(key, body);
+
+    byte[] stored =
+        TenantContext.call(
+            LARKFIELD,
+            () ->
+                transaction.execute(
+                    status ->
+                        database
+                            .sql("select request_hash from idempotency_record where key = ?")
+                            .param(key)
+                            .query(byte[].class)
+                            .single()));
+
+    assertThat(stored)
+        .hasSize(32)
+        .isNotEqualTo(
+            MessageDigest.getInstance("SHA-256")
+                .digest(("POST /rules?null\0" + body).getBytes(StandardCharsets.UTF_8)));
   }
 
   @Test

@@ -9,6 +9,7 @@ import { usePerson, type Person } from './person'
 const TASKS: (Task & { permission: Permission })[] = [
   { to: '/console/users', label: 'Staff logins', permission: 'user.manage' },
   { to: '/console/audit', label: 'Audit trail', permission: 'audit.read' },
+  { to: '/console/customers', label: 'Customers', permission: 'customer.read' },
   { to: '/console/catalog', label: 'Catalog', permission: 'catalog.read' },
   { to: '/console/ops/dead-letters', label: 'Dead letters', permission: 'ops.deadletter' },
 ]
@@ -64,11 +65,7 @@ export function Home() {
 export function StaffShell() {
   const { name, tenant } = usePerson()
   return (
-    <AppFrame
-      tasks={useTasks()}
-      operator={tenant?.name}
-      account={<Account name={name} onSignOut={signOut} />}
-    >
+    <AppFrame tasks={useTasks()} operator={tenant?.name} account={<Account name={name} onSignOut={signOut} />}>
       <Outlet />
     </AppFrame>
   )

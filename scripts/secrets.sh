@@ -37,6 +37,7 @@ init() {
     password=$(openssl rand -hex 16)
     write_once "$name" "$password"
   done
+  write_once customer_master_key "$(openssl rand -hex 32)"
   write_derived rabbitmq_conf "default_user = chargeline
 default_pass = $(<"$secrets_dir/rabbitmq_password")
 "

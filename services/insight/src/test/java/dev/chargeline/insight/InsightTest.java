@@ -56,7 +56,8 @@ abstract class InsightTest {
     UUID id = UUID.randomUUID();
     owner()
         .update(
-            "insert into tenant (id, slug, name, currency, zone) values (?, ?, 'Test', 'EUR', ?)",
+            "insert into tenant (id, slug, name, currency, zone, number_prefix)"
+                + " values (?, ?, 'Test', 'EUR', ?, 'TT')",
             id,
             slugOf(id),
             zone);

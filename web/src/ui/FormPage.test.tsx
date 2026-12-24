@@ -240,6 +240,22 @@ test('a value that the server writes in another way counts as saved', async () =
   expect(screen.getByText('all saved')).toBeTruthy()
 })
 
+test('no picture says saved beside a value that is not the stored one', async () => {
+  save.mockResolvedValue(undefined)
+  const { container } = show(<Stored answer={({ street, city }) => ({ street, city: city.trim() })} />)
+  await userEvent.type(field('City'), ' West  ')
+  const besideSaved: string[] = []
+  new MutationObserver(() => {
+    if (screen.queryByText('Address saved.')) besideSaved.push(field('City').value)
+  }).observe(container, { subtree: true, childList: true, characterData: true, attributes: true })
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  await screen.findByText('Address saved.')
+  await vi.waitFor(() => {
+    expect(field('City').value).toBe('Bergen West')
+  })
+  expect(new Set(besideSaved)).toEqual(new Set(['Bergen West']))
+})
+
 test('the answer to a save leaves alone what was typed after it', async () => {
   let finish: (value: unknown) => void = () => undefined
   save.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
@@ -256,4 +272,63 @@ test('the answer to a save leaves alone what was typed after it', async () => {
   await vi.waitFor(() => {
     expect(save).toHaveBeenLastCalledWith({ street: 'Long Lane 5 A', city: 'Bergen West' })
   })
+})
+
+const inSteps = (
+  <FormPage<Address>
+    submit="Save address"
+    saved="Address saved."
+    onSave={save}
+    steps={[
+      {
+        title: 'Street',
+        names: ['street'],
+        fields: (
+          <FormField name="street" label="Street name" check={(street) => (street ? undefined : 'Write the street.')}>
+            <Input />
+          </FormField>
+        ),
+      },
+      {
+        title: 'City',
+        names: ['city'],
+        fields: (
+          <FormField name="city" label="City name">
+            <Input />
+          </FormField>
+        ),
+      },
+    ]}
+  />
+)
+
+const stepNow = () => document.querySelector('[aria-current=step]')?.textContent
+
+test('a step is left only when it is right, and going back loses nothing', async () => {
+  save.mockResolvedValue(undefined)
+  show(inSteps)
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(await screen.findByText('Write the street.')).toBeTruthy()
+  expect(stepNow()).toBe('Street')
+  await userEvent.type(field('Street name'), 'Long Lane 5')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await userEvent.type(await screen.findByLabelText('City name'), 'Bergen')
+  expect(stepNow()).toBe('City')
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(field('Street name').value).toBe('Long Lane 5')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Save address' }))
+  await screen.findByText('Address saved.')
+  expect(save.mock.calls).toEqual([[{ street: 'Long Lane 5', city: 'Bergen' }]])
+})
+
+test('a refused field opens its step', async () => {
+  save.mockRejectedValue(new Refused(422, [{ pointer: '/street', detail: 'No such street.' }]))
+  show(inSteps)
+  await userEvent.type(field('Street name'), 'Long Lane 5')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Save address' }))
+  expect(await screen.findByText('No such street.')).toBeTruthy()
+  expect(stepNow()).toBe('Street')
+  expect(document.activeElement).toBe(field('Street name'))
 })

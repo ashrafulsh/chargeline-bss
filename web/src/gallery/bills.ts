@@ -43,7 +43,12 @@ const NAMES = ['Maria Lindqvist', 'Kwame Mensah', 'Zoë Đặng', 'Ravi Menon', 
 const TURNS = ['paid', 'sent', 'paid', 'overdue']
 
 export const MANY_BILLS: Bill[] = Array.from({ length: 1000 }, (_, serial) =>
-  bill(serial + 1, NAMES[serial % NAMES.length] ?? '', `${String((serial * 737) % 9000)}.${String(serial % 100).padStart(2, '0')}`, TURNS[serial % TURNS.length] ?? ''),
+  bill(
+    serial + 1,
+    NAMES[serial % NAMES.length] ?? '',
+    `${String((serial * 737) % 9000)}.${String(serial % 100).padStart(2, '0')}`,
+    TURNS[serial % TURNS.length] ?? '',
+  ),
 )
 
 function money(name: 'total' | 'net' | 'tax' | 'open', title: string): Column<Bill> {
@@ -57,4 +62,13 @@ const SENT: Column<Bill> = { name: 'sent', title: 'Sent', type: 'time', value: (
 
 export const BILL_COLUMNS: Column<Bill>[] = [CUSTOMER, NUMBER, STATE, SENT, money('total', 'Total')]
 
-export const WIDE_COLUMNS: Column<Bill>[] = [NUMBER, CUSTOMER, STATE, SENT, money('net', 'Net'), money('tax', 'Tax'), money('total', 'Total'), money('open', 'Open')]
+export const WIDE_COLUMNS: Column<Bill>[] = [
+  NUMBER,
+  CUSTOMER,
+  STATE,
+  SENT,
+  money('net', 'Net'),
+  money('tax', 'Tax'),
+  money('total', 'Total'),
+  money('open', 'Open'),
+]

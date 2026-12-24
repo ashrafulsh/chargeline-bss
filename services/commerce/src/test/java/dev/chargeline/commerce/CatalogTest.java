@@ -127,7 +127,8 @@ abstract class CatalogTest {
     UUID id = UUID.randomUUID();
     owner()
         .update(
-            "insert into tenant (id, slug, name, currency, zone) values (?, ?, 'Test', 'EUR', ?)",
+            "insert into tenant (id, slug, name, currency, zone, number_prefix)"
+                + " values (?, ?, 'Test', 'EUR', ?, 'TT')",
             id,
             "t" + id.toString().substring(0, 13),
             "Europe/Berlin");

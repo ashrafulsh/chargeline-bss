@@ -46,7 +46,7 @@ public final class Signatures {
         : Optional.empty();
   }
 
-  private byte[] mac(String kind, byte[] content) {
+  public byte[] mac(String kind, byte[] content) {
     try {
       Mac mac = Mac.getInstance(ALGORITHM);
       mac.init(key);
