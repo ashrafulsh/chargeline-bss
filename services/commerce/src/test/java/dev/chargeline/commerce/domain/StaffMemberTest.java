@@ -4,6 +4,7 @@ import static dev.chargeline.commerce.domain.StaffMember.Change.ofAccess;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.chargeline.commerce.domain.StaffMember.Change;
 import dev.chargeline.commerce.domain.UserRefused.Reason;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,24 @@ import org.junit.jupiter.params.provider.ValueSource;
 class StaffMemberTest {
 
   private static final Set<String> AGENT = Set.of("agent");
+
+  @Test
+  void undoingAChangeBringsBackOnlyWhatItTouched() {
+    StaffMember mara = StaffMember.hire("mara", "Mara", "Voss", AGENT);
+    Change all = new Change("Mia", "Vale", false, Set.of("supervisor"));
+
+    assertThat(mara.changed(all).changed(mara.undoing(all))).isEqualTo(mara);
+    assertThat(mara.undoing(new Change("Mia", null, null, null)))
+        .isEqualTo(new Change("Mara", null, null, null));
+    assertThat(mara.undoing(ofAccess(false, null))).isEqualTo(ofAccess(true, null));
+  }
+
+  @Test
+  void rolesAndTheOpenLoginAreAccessAndNamesAreNot() {
+    assertThat(ofAccess(true, null).touchesAccess()).isTrue();
+    assertThat(ofAccess(null, AGENT).touchesAccess()).isTrue();
+    assertThat(new Change("Mia", "Vale", null, null).touchesAccess()).isFalse();
+  }
 
   @ParameterizedTest
   @ValueSource(
