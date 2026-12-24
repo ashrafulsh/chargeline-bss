@@ -30,9 +30,9 @@ A header, a query value or a body never sets the tenant.
 ## A new tenant
 
 ```
-scripts/tenant.sh create <slug> <name> <currency> <zone>
+scripts/tenant.sh create <slug> <name> <currency> <zone> <number prefix>
 ```
 
-The script writes the same id into the `tenant` table of every service database and creates the first administrator, who must choose a password at the first sign-in. It stops when a database does not answer. A database whose service has never run has no tables yet; the script names it and goes on. The service `insight` only runs in the profile `full`. Run the script again afterwards: rows that exist are kept, missing ones are added.
+The script writes the same id into the `tenant` table of every service database and creates the first administrator, who must choose a password at the first sign-in. It stops when a database does not answer. A database whose service has never run has no tables yet; the script names it and goes on. The service `insight` only runs in the profile `full`. The number prefix, such as `LK`, begins every number the operator gives: `LK-100001`. Run the script again afterwards: rows that exist are kept, missing ones are added.
 
 `scripts/tenant.sh close <slug>` closes a tenant in every database. From then on its tokens get 403 `tenant.not-active`.

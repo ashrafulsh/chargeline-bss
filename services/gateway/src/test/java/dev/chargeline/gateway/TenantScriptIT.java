@@ -28,10 +28,7 @@ class TenantScriptIT {
   static void createTheTables() throws IOException {
     LocalKeycloak.start();
     postgres = LocalPostgres.durable();
-    String tables =
-        Files.readString(
-            PinnedImages.REPOSITORY.resolve(
-                "platform/platform-web/src/main/resources/db/platform/V0201__tenancy.sql"));
+    String tables = migration("V0201__tenancy") + migration("V0600__number_prefix");
     DATABASES.forEach(database -> owner(database).execute(tables));
   }
 
@@ -90,7 +87,8 @@ class TenantScriptIT {
 
   @Test
   void quoteInANameIsStoredAsItIs() {
-    ScriptRun created = run("create", "westwind", "O'Hara'); drop table tenant; --", "EUR", "UTC");
+    ScriptRun created =
+        run("create", "westwind", "O'Hara'); drop table tenant; --", "EUR", "UTC", "WW");
 
     assertThat(created.exit()).as(created.output()).isZero();
     assertThat(
@@ -99,8 +97,14 @@ class TenantScriptIT {
         .isEqualTo("O'Hara'); drop table tenant; --");
   }
 
+  private static String migration(String name) throws IOException {
+    return Files.readString(
+        PinnedImages.REPOSITORY.resolve(
+            "platform/platform-web/src/main/resources/db/platform/" + name + ".sql"));
+  }
+
   private static ScriptRun create(String slug, String zone) {
-    return run("create", slug, "Wind Mobile", "EUR", zone);
+    return run("create", slug, "Wind Mobile", "EUR", zone, "WM");
   }
 
   private static ScriptRun run(String... arguments) {

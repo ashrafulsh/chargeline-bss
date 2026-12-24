@@ -7,7 +7,7 @@ postgres=${CHARGELINE_POSTGRES_CONTAINER:-chargeline-bss-postgres-1}
 databases=(commerce charging mediation billing insight)
 
 usage() {
-  echo "usage: scripts/tenant.sh create <slug> <name> <currency> <zone> | close <slug> | demo" >&2
+  echo "usage: scripts/tenant.sh create <slug> <name> <currency> <zone> <number prefix> | close <slug> | demo" >&2
   exit 64
 }
 
@@ -44,7 +44,7 @@ known_id() {
 }
 
 store() {
-  local slug=$1 name=$2 currency=$3 zone=$4 ready id
+  local slug=$1 name=$2 currency=$3 zone=$4 prefix=$5 ready id
   ready=$(ready_databases)
   mapfile -t ready <<<"$ready"
   [ -n "${ready[0]}" ] || { echo "no database has a tenant table" >&2; exit 1; }
@@ -54,10 +54,11 @@ store() {
   local database
   for database in "${ready[@]}"; do
     sql "$database" "
-      insert into tenant (id, slug, name, currency, zone)
-      select :'id'::uuid, :'slug', :'name', :'currency', (select name from pg_timezone_names where name = :'zone')
+      insert into tenant (id, slug, name, currency, zone, number_prefix)
+      select :'id'::uuid, :'slug', :'name', :'currency', (select name from pg_timezone_names where name = :'zone'), :'prefix'
       on conflict (id) do nothing" \
-      --set "id=$id" --set "slug=$slug" --set "name=$name" --set "currency=$currency" --set "zone=$zone"
+      --set "id=$id" --set "slug=$slug" --set "name=$name" --set "currency=$currency" \
+      --set "zone=$zone" --set "prefix=$prefix"
   done
   echo "$id"
 }
@@ -82,13 +83,13 @@ close() {
 
 demo() {
   local larkfield quillon
-  larkfield=$(store larkfield "Larkfield Mobile" EUR Europe/Berlin)
-  quillon=$(store quillon "Quillon Wireless" USD America/New_York)
+  larkfield=$(store larkfield "Larkfield Mobile" EUR Europe/Berlin LK)
+  quillon=$(store quillon "Quillon Wireless" USD America/New_York QW)
   "$root/scripts/identity.py" demo "$larkfield" "$quillon"
 }
 
 case "${1:-}" in
-  create) [ $# -eq 5 ] || usage; create "${@:2}" ;;
+  create) [ $# -eq 6 ] || usage; create "${@:2}" ;;
   close) [ $# -eq 2 ] || usage; close "$2" ;;
   demo) demo ;;
   *) usage ;;
