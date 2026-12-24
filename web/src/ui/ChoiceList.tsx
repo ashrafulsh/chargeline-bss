@@ -1,27 +1,42 @@
-import { Checkbox } from 'antd'
+import { Checkbox, Radio } from 'antd'
+import type { Ref } from 'react'
 
-interface ChoiceListProps {
+interface Choices {
   label: string
   choices: { value: string; label: string; text: string }[]
-  value?: string[]
-  onChange?: (chosen: string[]) => void
+  ref?: Ref<HTMLDivElement>
 }
 
-export function ChoiceList({ label, choices, value = [], onChange }: ChoiceListProps) {
+function explained(choices: Choices['choices']) {
+  return choices.map(({ value, label, text }) => ({
+    value,
+    label: (
+      <>
+        {label} <span className="cl-choice-text">{text}</span>
+      </>
+    ),
+  }))
+}
+
+export function ChoiceList({ label, choices, ref, value = [], onChange }: Choices & { value?: string[]; onChange?: (chosen: string[]) => void }) {
   return (
-    <div role="group" aria-label={label}>
-      <Checkbox.Group
+    <div role="group" aria-label={label} tabIndex={-1} {...(ref ? { ref } : {})}>
+      <Checkbox.Group className="cl-choices" value={value} {...(onChange ? { onChange } : {})} options={explained(choices)} />
+    </div>
+  )
+}
+
+export function OneOf({ label, choices, ref, value, onChange }: Choices & { value?: string; onChange?: (chosen: string) => void }) {
+  return (
+    <div tabIndex={-1} {...(ref ? { ref } : {})}>
+      <Radio.Group
         className="cl-choices"
-        value={value}
-        {...(onChange ? { onChange } : {})}
-        options={choices.map((choice) => ({
-          value: choice.value,
-          label: (
-            <>
-              {choice.label} <span className="cl-choice-text">{choice.text}</span>
-            </>
-          ),
-        }))}
+        aria-label={label}
+        value={value ?? null}
+        options={explained(choices)}
+        onChange={(event) => {
+          onChange?.(event.target.value as string)
+        }}
       />
     </div>
   )

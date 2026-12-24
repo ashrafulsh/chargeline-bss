@@ -1,6 +1,7 @@
 import { TableOutlined } from '@ant-design/icons'
 import { Button, Checkbox, Drawer, Popover, Table, type TableColumnType } from 'antd'
 import { useState, type ComponentProps, type Key, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useAddress } from './address'
 import { Amount, type Money } from './Amount'
 import { useHiddenColumns } from './columnChoice'
@@ -21,7 +22,8 @@ interface ColumnBase {
 
 export type Column<Row> = ColumnBase &
   (
-    | { type: 'text' | 'time' | 'id'; value: (row: Row) => string | null | undefined }
+    | { type: 'text'; value: (row: Row) => string | null | undefined; to?: (row: Row) => string }
+    | { type: 'time' | 'id'; value: (row: Row) => string | null | undefined }
     | { type: 'amount'; value: (row: Row) => Money | null | undefined }
     | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap }
   )
@@ -88,7 +90,7 @@ function cell<Row>(column: Column<Row>, row: Row): ReactNode {
     case 'text':
       return (
         <span className="cl-one-line" title={value} dir="auto">
-          {value}
+          {column.to ? <Link to={column.to(row)}>{value}</Link> : value}
         </span>
       )
   }

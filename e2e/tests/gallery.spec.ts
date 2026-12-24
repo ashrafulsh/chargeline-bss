@@ -3,6 +3,7 @@ import { seriousFindings } from './axe.ts'
 
 const PARTS = ['worklist', 'table-states', 'wide-table', 'states', 'form', 'values', 'actions']
 const WIDTHS = [1440, 1280, 768, 390]
+const WHOLE = { fullPage: true, stylePath: `${import.meta.dirname}/whole-page.css` }
 const PICTURED = [1440, 390]
 
 let complaints: string[] = []
@@ -40,7 +41,7 @@ for (const part of PARTS) {
       expect(await sideways(page)).toBe(0)
       expect(await seriousFindings(page)).toEqual([])
       expect(complaints).toEqual(expected(part))
-      if (PICTURED.includes(width)) await expect(page).toHaveScreenshot(`${part}-${String(width)}.png`, { fullPage: true })
+      if (PICTURED.includes(width)) await expect(page).toHaveScreenshot(`${part}-${String(width)}.png`, WHOLE)
     })
   }
 }
@@ -68,7 +69,7 @@ for (const width of PICTURED) {
     await page.evaluate(() => {
       scrollTo(0, 0)
     })
-    await expect(page).toHaveScreenshot(`refused-form-${String(width)}.png`, { fullPage: true })
+    await expect(page).toHaveScreenshot(`refused-form-${String(width)}.png`, WHOLE)
   })
 
   test(`confirmation at ${String(width)} px`, async ({ page }) => {

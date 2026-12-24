@@ -48,9 +48,12 @@ Start the gallery with `npm --prefix web run gallery` and open <http://127.0.0.1
 | `FilterBar` | filters in the address; waits 300 ms after the last key, or for Enter where only a whole name finds something |
 | `StateView` | loading, empty, failed, not allowed, old data |
 | `FormPage`, `FormField` | a form that shows the server's faults at their fields |
-| `ConfirmAction` | only for what cannot be undone or interrupts another person |
+| `FormRows` | rows of the same fields in a form, to add and remove |
+| `QuantityInput` | data, time or messages with a unit; the form holds the smallest unit |
+| `ConfirmAction` | only for what cannot be undone or interrupts another person; `safe` where nothing is lost |
+| `LeaveGuard` | asks before a page with unsaved text is left |
 | `LinkButton` | a button that leads to a page, and opens in a new tab like every link |
-| `ChoiceList` | several choices, each with one line that explains it |
+| `ChoiceList`, `OneOf` | several choices or exactly one, each with one line that explains it |
 | `Changes` | the fields of a change with the value before and after |
 | `StatusTag`, `Amount`, `When`, `IdText` | one value, shown the same everywhere |
 | `PartBoundary` | a part that fails does not take the page with it |

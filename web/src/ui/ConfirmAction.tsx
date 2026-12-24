@@ -1,16 +1,22 @@
 import { Button, Input, Modal } from 'antd'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { asFailure, type Failure } from './failure'
 
 interface ConfirmActionProps {
   action: string
   object: string
-  effect: string
+  effect: string | ((close: () => void) => ReactNode)
   askReason?: boolean
+  safe?: boolean
+  blocked?: boolean
+  disabled?: boolean
+  keep?: string
+  onClosed?: () => void
   onConfirm: (reason: string) => Promise<unknown>
 }
 
-export function ConfirmAction({ action, object, effect, askReason = false, onConfirm }: ConfirmActionProps) {
+export function ConfirmAction(props: ConfirmActionProps) {
+  const { action, object, effect, askReason = false, safe = false, blocked = false, disabled = false, keep = 'Keep it', onClosed, onConfirm } = props
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [running, setRunning] = useState(false)
@@ -42,7 +48,8 @@ export function ConfirmAction({ action, object, effect, askReason = false, onCon
   return (
     <>
       <Button
-        danger
+        danger={!safe}
+        disabled={disabled}
         onClick={() => {
           setOpen(true)
         }}
@@ -55,12 +62,13 @@ export function ConfirmAction({ action, object, effect, askReason = false, onCon
         onCancel={close}
         onOk={() => void confirm()}
         okText={action}
-        okButtonProps={{ danger: true, loading: running, disabled: askReason && !reason.trim() }}
-        cancelText="Keep it"
+        okButtonProps={{ danger: !safe, loading: running, disabled: blocked || (askReason && !reason.trim()) }}
+        cancelText={keep}
+        {...(onClosed ? { afterClose: onClosed } : {})}
         cancelButtonProps={{ disabled: running }}
         mask={{ closable: false }}
       >
-        <p>{effect}</p>
+        {typeof effect === 'string' ? <p>{effect}</p> : effect(close)}
         {askReason ? (
           <div className="cl-field">
             <label htmlFor={reasonId}>Reason, kept with the change</label>
