@@ -66,3 +66,16 @@ export async function request<T>(url: string, options: RequestInit): Promise<T> 
 export function ifStill(version: string) {
   return { headers: { 'If-Match': `"${version}"` } }
 }
+
+export function onlyOnce(key: string = crypto.randomUUID()) {
+  return { headers: { 'Idempotency-Key': key } }
+}
+
+export function oncePerContent() {
+  let known = { text: '', options: onlyOnce() }
+  return (content: object) => {
+    const text = JSON.stringify(content)
+    if (text !== known.text) known = { text, options: onlyOnce() }
+    return known.options
+  }
+}

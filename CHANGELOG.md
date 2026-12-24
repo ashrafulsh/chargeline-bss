@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - One trace from the browser through the gateway, the services and the brokers. Error messages name it, and an entry of the audit trail links to it.
 - Logs as JSON with one line per request. Logs and traces carry the route and never the address, and phone numbers, email addresses, SUPIs and card numbers are masked.
 - Three dashboards and ten alerts in the profile `full`, each alert with its runbook. See `docs/observability.md`.
+- A product catalog: offers with versions, a list of checks before publishing, planned starts, a comparison of two versions, and the list of what can be sold now. A published version never changes; the database refuses it. See `docs/manual/catalog.md`.
+- The demo operators have offers from the start.
 
 ### Changed
 

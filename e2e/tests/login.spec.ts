@@ -29,7 +29,7 @@ for (const { username, name, withCode } of STAFF) {
       await expect(codeField(page)).toBeVisible()
       await giveCode(page, username)
     }
-    await expect(page.getByRole('heading', { level: 1, name: FIRST_PAGE[username] ?? 'Nothing here for you yet' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: FIRST_PAGE[username] ?? 'Catalog' })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
   })
 }
