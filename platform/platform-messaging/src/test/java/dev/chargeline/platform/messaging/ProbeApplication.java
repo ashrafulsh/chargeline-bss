@@ -1,5 +1,6 @@
 package dev.chargeline.platform.messaging;
 
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -8,14 +9,25 @@ import org.springframework.context.annotation.Bean;
 @SpringBootApplication
 class ProbeApplication {
 
+  static final EventTopic LOST = EventTopic.kept("commerce.lost.v1", Duration.ofDays(1));
   static final EventTopic FACTS = EventTopic.kept("commerce.fact.v1", Duration.ofDays(1));
   static final EventTopic CHARGES = EventTopic.kept("commerce.charge.v1", Duration.ofDays(1));
   static final JobQueue WORK =
       new JobQueue("commerce.work", Duration.ofSeconds(1), Duration.ofSeconds(4), 3);
 
   @Bean
+  InMemorySpanExporter spans() {
+    return InMemorySpanExporter.create();
+  }
+
+  @Bean
   EventTopic facts() {
     return FACTS;
+  }
+
+  @Bean
+  EventTopic lost() {
+    return LOST;
   }
 
   @Bean

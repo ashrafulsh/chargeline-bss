@@ -33,7 +33,8 @@ final class EventConsumers implements SmartLifecycle {
       DeadLetterTopics dead,
       MessagingSettings settings,
       ConsumerFactory<String, String> kafka,
-      TaskScheduler scheduler) {
+      TaskScheduler scheduler,
+      Traces traces) {
     this.scheduler = scheduler;
     this.listeners =
         consumers.stream()
@@ -42,7 +43,12 @@ final class EventConsumers implements SmartLifecycle {
                     consumer -> consumer,
                     consumer ->
                         new PollListener(
-                            consumer, work, dead, settings.retries(), settings.strictRetry())));
+                            consumer,
+                            work,
+                            dead,
+                            settings.retries(),
+                            settings.strictRetry(),
+                            traces)));
     this.containers =
         consumers.stream()
             .map(consumer -> container(service, consumer, listeners.get(consumer), kafka))

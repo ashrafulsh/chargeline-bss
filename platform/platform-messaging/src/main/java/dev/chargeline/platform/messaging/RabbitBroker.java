@@ -22,10 +22,12 @@ final class RabbitBroker implements Broker {
 
   private final RabbitTemplate rabbit;
   private final AmqpAdmin admin;
+  private final Traces traces;
 
-  RabbitBroker(RabbitTemplate rabbit, AmqpAdmin admin) {
+  RabbitBroker(RabbitTemplate rabbit, AmqpAdmin admin, Traces traces) {
     this.rabbit = rabbit;
     this.admin = admin;
+    this.traces = traces;
   }
 
   @Override
@@ -35,6 +37,10 @@ final class RabbitBroker implements Broker {
 
   @Override
   public Set<Long> send(List<Row> rows) {
+    return traces.sending(DESTINATION, rows, this::sendAll);
+  }
+
+  private Set<Long> sendAll(List<Row> rows) {
     Sends sends = new Sends();
     try {
       for (Row row : rows) {
@@ -45,6 +51,7 @@ final class RabbitBroker implements Broker {
             MessageBuilder.withBody(row.body().getBytes(StandardCharsets.UTF_8))
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON)
                 .setMessageId(row.eventId().toString())
+                .setHeaderIfAbsent(Traces.HEADER, row.traceparent())
                 .build(),
             receipt);
         sends.add(

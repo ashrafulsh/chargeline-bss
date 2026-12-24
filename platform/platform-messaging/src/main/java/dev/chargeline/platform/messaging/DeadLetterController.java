@@ -65,7 +65,7 @@ class DeadLetterController {
     }
     return switch (letters.replay(id, replay.reason())) {
       case DONE -> {
-        LOG.info("{} replayed dead letter {}: {}", caller.getName(), id, replay.reason());
+        LOG.info("{} replayed dead letter {}", caller.getName(), id);
         yield ResponseEntity.noContent().build();
       }
       case UNKNOWN ->

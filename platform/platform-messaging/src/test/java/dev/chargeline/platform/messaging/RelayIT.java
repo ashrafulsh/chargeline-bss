@@ -3,6 +3,7 @@ package dev.chargeline.platform.messaging;
 import static dev.chargeline.platform.messaging.Effects.message;
 import static dev.chargeline.platform.messaging.Effects.numbered;
 import static dev.chargeline.platform.messaging.ProbeApplication.FACTS;
+import static dev.chargeline.platform.messaging.ProbeApplication.LOST;
 import static dev.chargeline.platform.messaging.ProbeApplication.WORK;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -173,9 +174,9 @@ class RelayIT extends MessagingTest {
 
   @Test
   void aTopicThatWasLostIsMadeAgain() {
-    LocalServices.deleteTopic(kafkaAdmin, FACTS.name());
+    LocalServices.deleteTopic(kafkaAdmin, LOST.name());
 
-    awaitSent(publish(FACTS, List.of(message(freshKey(), 1, 0))), Duration.ofSeconds(40));
+    awaitSent(publish(LOST, List.of(message(freshKey(), 1, 0))), Duration.ofSeconds(40));
   }
 
   private interface Sending {

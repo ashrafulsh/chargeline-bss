@@ -19,20 +19,29 @@ public final class Outbox {
   private static final String INSERT =
       """
       insert into outbox_event
-        (event_id, tenant_id, destination, target, event_key, type, schema_version, payload, created_at)
-      values (?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?)
+        (event_id, tenant_id, destination, target, event_key, type, schema_version, payload, created_at,
+         headers)
+      values (?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?,
+        jsonb_strip_nulls(jsonb_build_object('traceparent', cast(? as text))))
       """;
 
   private final JdbcTemplate database;
   private final Clock clock;
   private final Set<EventTopic> topics;
   private final Set<JobQueue> queues;
+  private final Traces traces;
 
-  Outbox(JdbcTemplate database, Clock clock, Set<EventTopic> topics, Set<JobQueue> queues) {
+  Outbox(
+      JdbcTemplate database,
+      Clock clock,
+      Set<EventTopic> topics,
+      Set<JobQueue> queues,
+      Traces traces) {
     this.database = database;
     this.clock = clock;
     this.topics = topics;
     this.queues = queues;
+    this.traces = traces;
   }
 
   public List<UUID> publish(EventTopic topic, List<Message> events) {
@@ -57,6 +66,7 @@ public final class Outbox {
     }
     UUID tenant = TenantContext.require();
     Instant now = clock.instant();
+    String trace = traces.current();
     List<UUID> ids = new ArrayList<>(messages.size());
     List<Object[]> rows = new ArrayList<>(messages.size());
     for (Message message : messages) {
@@ -72,7 +82,8 @@ public final class Outbox {
             message.type(),
             message.schemaVersion(),
             payload(message),
-            Timestamp.from(now)
+            Timestamp.from(now),
+            trace
           });
     }
     database.batchUpdate(INSERT, rows);
