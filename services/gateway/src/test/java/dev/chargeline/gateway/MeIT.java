@@ -57,6 +57,20 @@ class MeIT extends GatewayTest {
     }
   }
 
+  @Test
+  void aNewLoginInTheSameSessionReadsItsOwnOperator() {
+    try (TestBrowser browser = Staff.signedIn("nadia.agent")) {
+      browser.get(GATEWAY + "/auth/me");
+      int before = StubCommerce.tenantCalls();
+
+      assertThat(browser.follow(browser.get(GATEWAY + "/auth/login?return=/console")).uri())
+          .hasPath("/console");
+      browser.get(GATEWAY + "/auth/me");
+
+      assertThat(StubCommerce.tenantCalls()).isEqualTo(before + 1);
+    }
+  }
+
   @ParameterizedTest
   @CsvSource({
     "403,403,tenant.not-active",
