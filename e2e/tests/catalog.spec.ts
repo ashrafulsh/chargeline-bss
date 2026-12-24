@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { seriousFindings } from './axe.ts'
+import { choose } from './choose.ts'
 import { signIn } from './staff.ts'
 
 const CATALOG = '/api/commerce/v1'
@@ -21,11 +22,6 @@ async function sellable(page: Page, code: string) {
     after = next ? `&after=${encodeURIComponent(next)}` : ''
   } while (after)
   return undefined
-}
-
-async function choose(page: Page, field: string, option: string) {
-  await page.getByRole('combobox', { name: field, exact: true }).click()
-  await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click()
 }
 
 test('an offer is drafted, its wrong price is refused and repaired, and it goes on sale', async ({ page }) => {

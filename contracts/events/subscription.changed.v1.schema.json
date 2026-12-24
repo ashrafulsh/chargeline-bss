@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A line as it is after a change of its offers, its restriction or its planned end",
+  "type": "object",
+  "required": [
+    "subscriptionId",
+    "accountId",
+    "customerId",
+    "version",
+    "state",
+    "suspended",
+    "restriction",
+    "items",
+    "effectiveAt",
+    "effectiveLocalDate",
+    "activatedAt"
+  ],
+  "properties": {
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message, so the lines of one account stay in order"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 3,
+      "description": "Grows with every step of this line. A reader ignores an older one. The steps before the first activation have no event"
+    },
+    "state": {
+      "enum": [
+        "ACTIVE",
+        "SUSPENDED",
+        "PENDING_TERMINATE"
+      ]
+    },
+    "suspended": {
+      "type": "boolean",
+      "description": "The line does not work at present. A line that ends soon keeps its state PENDING_TERMINATE while it is suspended"
+    },
+    "restriction": {
+      "enum": [
+        "NONE",
+        "OUTGOING_BARRED"
+      ],
+      "description": "OUTGOING_BARRED never stops an emergency call"
+    },
+    "supi": {
+      "type": "string",
+      "pattern": "^imsi-[0-9]{15}$",
+      "x-sensitive": true,
+      "description": "Only for a mobile line. Never changes"
+    },
+    "msisdn": {
+      "type": "string",
+      "pattern": "^\\+[1-9][0-9]{6,14}$",
+      "x-sensitive": true,
+      "description": "Only for a mobile line"
+    },
+    "accessRef": {
+      "type": "string",
+      "x-sensitive": true,
+      "description": "Only for a fixed line"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The offers of the line that run, wait to start, or ended within the last 400 days",
+      "items": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "role",
+          "offeringVersionId",
+          "from"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": [
+              "MAIN",
+              "ADDON"
+            ],
+            "description": "There is one MAIN at every moment"
+          },
+          "offeringVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The item runs until just before this moment"
+          }
+        }
+      }
+    },
+    "effectiveAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this change counts. It can lie in the future"
+    },
+    "effectiveLocalDate": {
+      "type": "string",
+      "format": "date",
+      "description": "The day of effectiveAt in the time zone of the account"
+    },
+    "activatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "terminateAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The planned end"
+    },
+    "terminatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

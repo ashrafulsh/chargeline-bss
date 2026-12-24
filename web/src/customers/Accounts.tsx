@@ -4,6 +4,7 @@ import { ifStill, oncePerContent } from '../api/request'
 import { changeAccount, openAccount, readAccount, type Account, type AccountKind, type Customer, type CustomerSegment, type Risk } from '../generated/commerce'
 import { usePerson } from '../session/person'
 import { Amount, Button, ConfirmAction, Flex, FormPage, LeaveGuard, StateView, StatusTag, useAddress, useFormats, useFormValue, When } from '../ui'
+import { Lines } from '../lines/Lines'
 import { AccountKindField, StaysHere, TermsFields } from './fields'
 import { ACCOUNT_STATES, ACCOUNTS, BUYS_AS, cycleOf, RISKS, termsOf, type Terms } from './words'
 
@@ -129,7 +130,7 @@ function OneAccount({ account, mayWrite, onChanged }: { account: Account; mayWri
             <ConfirmAction
               action="Start final billing"
               object={number}
-              effect="The account takes no new line and waits for its last bill. You can open it again until it is closed."
+              effect="The account waits for its last bill. Until it is closed, a new line opens it again, and so can you."
               onConfirm={turnTo('FINAL_BILLING')}
             />
           ) : (
@@ -243,7 +244,10 @@ export function Accounts({ customer, mayWrite, onChanged }: Given) {
         </ul>
         {another}
       </nav>
-      <OneAccount key={shown.id} account={shown} mayWrite={mayWrite} onChanged={onChanged} />
+      <div key={shown.id}>
+        <OneAccount account={shown} mayWrite={mayWrite} onChanged={onChanged} />
+        <Lines account={shown} />
+      </div>
     </div>
   )
 }

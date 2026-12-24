@@ -9,6 +9,7 @@ import dev.chargeline.commerce.domain.OfferTerms.FixedPrice;
 import dev.chargeline.commerce.domain.OfferTerms.UsagePrice;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -144,7 +145,9 @@ class PublishRulesTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource
-  void invalidDrafts(String name, List<Fault> faults, List<String> expected) {
+  void invalidDrafts(String name, Consumer<Draft> change, List<String> expected) {
+    List<Fault> faults = new Draft().with(change).faults();
+
     assertThat(faults)
         .extracting(fault -> fault.code() + " " + fault.pointer())
         .containsExactlyElementsOf(expected);
@@ -239,14 +242,96 @@ class PublishRulesTest {
   }
 
   @Test
+  void aNewOfferHasACodeAndANameAndCanBeStored() {
+    assertThat(codes(OfferRules.onCreating("LK-POST-20", OfferTerms.named("Field 20")))).isEmpty();
+    assertThat(codes(OfferRules.onCreating("field", OfferTerms.named(" "))))
+        .containsExactly("code.invalid", "name.missing");
+    assertThat(codes(OfferRules.onCreating("LK-POST-20", OfferTerms.named("n".repeat(81)))))
+        .containsExactly("name.too-long");
+  }
+
+  @Test
+  void theLargestDraftThatCanBeStored() {
+    assertThat(codes(OfferRules.onSaving(sized(20, 0), Set.of(TAX)))).isEmpty();
+    assertThat(codes(OfferRules.onSaving(sized(21, 0), Set.of(TAX))))
+        .contains("requires.invalid", "usage.too-many", "allowance.too-many");
+    assertThat(codes(OfferRules.onSaving(sized(20, 1), Set.of(TAX))))
+        .contains("name.too-long", "description.too-long", "usage.step", "usage.minimum")
+        .contains("allowance.amount");
+  }
+
+  @Test
+  void aPriceStaysBelowABillion() {
+    assertThat(codes(new Draft().with(draft -> draft.monthly = price("999999999.99")).faults()))
+        .isEmpty();
+    assertThat(codes(new Draft().with(draft -> draft.monthly = price("1000000000")).faults()))
+        .containsExactly("price.too-large");
+    assertThat(codes(new Draft().with(draft -> draft.monthly = price("0.0000001")).faults()))
+        .containsExactly("price.scale");
+    assertThat(codes(new Draft().with(draft -> draft.monthly = price("20.00000")).faults()))
+        .isEmpty();
+  }
+
+  @Test
+  void anOfferStartsBetweenTheYears2000And9999() {
+    assertThat(codes(startingAt("2000-01-01T00:00:00Z"))).isEmpty();
+    assertThat(codes(startingAt("9999-12-31T00:00:00Z"))).isEmpty();
+    assertThat(codes(startingAt("1999-12-31T23:59:59Z"))).containsExactly("sellable-from.invalid");
+    assertThat(codes(startingAt("9999-12-31T00:00:01Z"))).containsExactly("sellable-from.invalid");
+  }
+
+  @Test
+  void aLaterVersionStartsAfterTheNewestOne() {
+    assertThat(codes(new Draft().with(draft -> draft.newestStart = NOW.minusSeconds(1)).faults()))
+        .isEmpty();
+    assertThat(
+            codes(
+                new Draft()
+                    .with(
+                        draft -> {
+                          draft.from = null;
+                          draft.newestStart = NOW;
+                        })
+                    .faults()))
+        .containsExactly("sellable-from.overlaps");
+  }
+
+  @Test
   void aCodeHasCapitalsDigitsAndSingleHyphens() {
     assertThat(List.of("LK-POST-20", "A", "7", "A".repeat(30))).allMatch(OfferRules::isCode);
     assertThat(List.of("", "lk-post-20", "LK POST 20", "LK--20", "-LK", "LK-", "A".repeat(31), "Ä"))
         .noneMatch(OfferRules::isCode);
   }
 
+  private static OfferTerms sized(int rows, int beyond) {
+    long units = 1_000_000_000_000_000L + beyond;
+    return new OfferTerms(
+        "n".repeat(80 + beyond),
+        "d".repeat(500 + beyond),
+        null,
+        null,
+        List.of(),
+        List.of(),
+        Collections.nCopies(rows, "LK-POST-35"),
+        null,
+        null,
+        rows > 20
+            ? Collections.nCopies(rows, new UsagePrice(30, BigDecimal.ONE, 1, 0, TAX))
+            : List.of(new UsagePrice(30, BigDecimal.ONE, units, units, TAX)),
+        Collections.nCopies(rows, new Allowance(List.of(10), units, false, true)));
+  }
+
+  private static List<Fault> startingAt(String moment) {
+    return OfferRules.onSaving(
+        OfferTerms.named("Field 20").startingAt(Instant.parse(moment)), Set.of(TAX));
+  }
+
+  private static List<String> codes(List<Fault> faults) {
+    return faults.stream().map(Fault::code).toList();
+  }
+
   private static Arguments draft(String name, Consumer<Draft> change, String... faults) {
-    return arguments(name, new Draft().with(change).faults(), List.of(faults));
+    return arguments(name, change, List.of(faults));
   }
 
   private static FixedPrice price(String amount) {

@@ -19,6 +19,7 @@ import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.messaging.Outbox;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 
 @Service
 public class Accounts {
@@ -60,7 +62,8 @@ public class Accounts {
       Risk risk,
       AccountState state) {}
 
-  public static final EventTopic TOPIC = EventTopic.compacted("commerce.account.v1");
+  public static final EventTopic TOPIC =
+      EventTopic.kept("commerce.account.v1", Duration.ofDays(30));
 
   private final AccountTable accounts;
   private final CustomerTable customers;
@@ -128,20 +131,53 @@ public class Accounts {
           if (state == AccountState.CLOSED && before.state() != AccountState.FINAL_BILLING) {
             throw new CustomerRefused(Reason.ACCOUNT_NOT_SETTLED);
           }
+          if (state != before.state()) {
+            refuseWhileThereAreLines(id, state);
+          }
           Instant now = now();
           CycleDay cycle = before.cycle(now);
           if (changes.cycleDay() != null) {
             cycle = cycle.changedTo(changes.cycleDay(), before.today(now));
           }
-          accounts.save(id, terms, cycle, state, now);
-          BillingAccount after = accounts.account(id).orElseThrow(Accounts::unknown);
-          audit.record(
-              Change.of("account.change", "account", after.number())
-                  .from(values(before, now))
-                  .to(values(after, now)));
-          outbox.publish(TOPIC, List.of(AccountEvent.changed(after, now)));
-          return after;
+          return changed(before, terms, cycle, state, now);
         });
+  }
+
+  public List<JsonNode> export(UUID after, int size) {
+    Instant now = now();
+    return transaction.execute(
+        status ->
+            accounts.page(after, size).stream()
+                .map(account -> AccountEvent.facts(account, now))
+                .toList());
+  }
+
+  BillingAccount settle(BillingAccount locked, AccountState state, Instant now) {
+    return locked.state() == state
+        ? locked
+        : changed(locked, locked.terms(), locked.cycle(now), state, now);
+  }
+
+  private void refuseWhileThereAreLines(UUID id, AccountState wanted) {
+    AccountTable.Lines lines = accounts.lines(id);
+    if (wanted == AccountState.FINAL_BILLING && lines.living()) {
+      throw new CustomerRefused(Reason.ACCOUNT_HAS_LINE);
+    }
+    if (wanted == AccountState.CLOSED && lines.everActive()) {
+      throw new CustomerRefused(Reason.ACCOUNT_NOT_SETTLED);
+    }
+  }
+
+  private BillingAccount changed(
+      BillingAccount before, AccountTerms terms, CycleDay cycle, AccountState state, Instant now) {
+    accounts.save(before.id(), terms, cycle, state, now);
+    BillingAccount after = accounts.account(before.id()).orElseThrow(Accounts::unknown);
+    audit.record(
+        Change.of("account.change", "account", after.number())
+            .from(values(before, now))
+            .to(values(after, now)));
+    outbox.publish(TOPIC, List.of(AccountEvent.changed(after, now)));
+    return after;
   }
 
   BillingAccount inserted(UUID customer, AccountTerms terms) {

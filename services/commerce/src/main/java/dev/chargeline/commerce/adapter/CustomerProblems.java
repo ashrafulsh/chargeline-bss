@@ -24,6 +24,7 @@ class CustomerProblems {
       case ERASED -> of(HttpStatus.CONFLICT, "customer.erased", refused);
       case CONTACT_PRIMARY -> of(HttpStatus.CONFLICT, "contact.primary", refused);
       case ACCOUNT_CLOSED -> of(HttpStatus.CONFLICT, "account.closed", refused);
+      case ACCOUNT_HAS_LINE -> of(HttpStatus.CONFLICT, "account.has-line", refused);
       case ACCOUNT_NOT_SETTLED -> of(HttpStatus.CONFLICT, "account.not-settled", refused);
       case ACCOUNT_FIXED -> of(HttpStatus.UNPROCESSABLE_CONTENT, "account.currency-fixed", refused);
       case NAME_DIFFERS -> of(HttpStatus.UNPROCESSABLE_CONTENT, "erasure.name-differs", refused);

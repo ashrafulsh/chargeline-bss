@@ -149,10 +149,11 @@ class TenantSourceIT {
   }
 
   @Test
-  void onlyTheNamedServiceReachesAnInternalPath() {
+  void onlyTheNamedServicesReachAnInternalPath() {
     String path = "/probe/internal/" + QUILLON + "/bill-to";
 
     sees(get(path, IDENTITY.withoutTenant("svc-billing")), QUILLON);
+    sees(get(path, IDENTITY.withoutTenant("svc-charging")), QUILLON);
     refused(get(path, IDENTITY.withoutTenant("svc-insight")), 403, "service.not-allowed");
     refused(get(path, IDENTITY.staff(QUILLON, "tenant-admin")), 403, "service.not-allowed");
     refused(get(path, IDENTITY.staff(QUILLON, "svc-billing")), 403, "service.not-allowed");

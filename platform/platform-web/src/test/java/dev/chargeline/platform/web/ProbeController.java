@@ -70,7 +70,9 @@ class ProbeController {
     return seen();
   }
 
-  @TenantSource(value = Kind.SERVICE_PATH, role = "svc-billing")
+  @TenantSource(
+      value = Kind.SERVICE_PATH,
+      role = {"svc-billing", "svc-charging"})
   @GetMapping("/internal/{tenantId}/bill-to")
   Seen servicePath() {
     return seen();

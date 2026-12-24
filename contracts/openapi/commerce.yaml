@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Chargeline commerce
   version: 0.1.0
-  description: The operator, its staff logins and its catalog, its customers with their billing accounts. Orders and subscriptions follow.
+  description: The operator, its staff logins and its catalog, its customers with their billing accounts, their lines, and the stock of numbers and SIM cards. Orders follow.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -19,6 +19,12 @@ tags:
     description: Offers, their versions and what can be sold now
   - name: Customers
     description: Persons and organisations, their contacts and billing accounts
+  - name: Subscriptions
+    description: Lines, what they have and what can be done with them
+  - name: Stock
+    description: Phone numbers and SIM cards
+  - name: Export
+    description: The whole state of accounts and lines, for the other services
 paths:
   /api/commerce/v1/users:
     get:
@@ -715,6 +721,466 @@ paths:
         "422": { $ref: "#/components/responses/CustomerFaults" }
         "428": { $ref: "#/components/responses/VersionMissing" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions:
+    get:
+      tags: [Subscriptions]
+      operationId: listSubscriptions
+      summary: The lines of an account, the oldest first
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page. A login of a customer can read the lines of its own accounts only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubscriptionPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Subscriptions]
+      operationId: createSubscription
+      summary: Open a line and switch it on at once
+      description: Only where the network is not connected yet. An order takes the place of this call.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewSubscription" }
+      responses:
+        "201":
+          description: The line, active
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Subscriptions]
+      operationId: readSubscription
+      summary: One line with its offers of the last 400 days and its 100 newest steps
+      responses:
+        "200":
+          description: The line. A login of a customer can read its own only.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions/{id}/plan-change:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Subscriptions]
+      operationId: changePlan
+      summary: Change to another offer of the same kind
+      description: NOW ends the running offer at this moment. NEXT_CYCLE lets it run until the billing period ends.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanChange" }
+      responses:
+        "200":
+          description: The line as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions/{id}/addons:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Subscriptions]
+      operationId: addAddOn
+      summary: Add an add-on until the running billing period ends
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewAddOn" }
+      responses:
+        "200":
+          description: The line as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions/{id}/suspend:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Subscriptions]
+      operationId: suspendSubscription
+      summary: Suspend a line for one reason
+      description: A line can be suspended for several reasons. Nobody but billing sets DUNNING.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuspensionWish" }
+      responses:
+        "200":
+          description: The line as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions/{id}/resume:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Subscriptions]
+      operationId: resumeSubscription
+      summary: Take one reason away
+      description: The line works again when no reason is left.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuspensionWish" }
+      responses:
+        "200":
+          description: The line as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions/{id}/terminate:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Subscriptions]
+      operationId: terminateSubscription
+      summary: End a line now or on a day
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Termination" }
+      responses:
+        "200":
+          description: The line as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/subscriptions/{id}/terminate/withdraw:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Subscriptions]
+      operationId: withdrawTermination
+      summary: Take back the end of a line that has not come yet
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: The line as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchLine" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/numbers:
+    get:
+      tags: [Stock]
+      operationId: listNumbers
+      summary: Phone numbers
+      parameters:
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/NumberState" }
+        - name: pattern
+          in: query
+          description: The last digits
+          schema: { type: string, minLength: 2, maxLength: 15, pattern: "^[0-9]+$" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PhoneNumberPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/numbers/reservations:
+    post:
+      tags: [Stock]
+      operationId: reserveNumbers
+      summary: Hold one number by name, or up to 10 free ones, for 30 minutes
+      description: Give number or count. A number that is held by the caller already is held for another 30 minutes.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NumberWish" }
+      responses:
+        "201":
+          description: What is held. Fewer than count when no more are free.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NumberReservation" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/LineConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/numbers/import:
+    post:
+      tags: [Stock]
+      operationId: importNumbers
+      summary: Add phone numbers from a file
+      description: All or nothing. What is there already stays as it is, so the same file can be sent again.
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+              description: A first line with the names of the columns, then at most 10,000 lines
+              example: "number\n+9995550100\n"
+      responses:
+        "200":
+          description: What was added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportResult" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "415": { $ref: "#/components/responses/NotCsv" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/sims:
+    get:
+      tags: [Stock]
+      operationId: listSims
+      summary: SIM cards
+      parameters:
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/SimState" }
+        - name: pattern
+          in: query
+          description: The last digits
+          schema: { type: string, minLength: 2, maxLength: 15, pattern: "^[0-9]+$" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimCardPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/sims/import:
+    post:
+      tags: [Stock]
+      operationId: importSims
+      summary: Add SIM cards from a file
+      description: All or nothing. What is there already stays as it is, so the same file can be sent again.
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+              description: A first line with the names of the columns, then at most 10,000 lines
+              example: "iccid,supi\n899990000000000001,imsi-999700000000001\n"
+      responses:
+        "200":
+          description: What was added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportResult" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "415": { $ref: "#/components/responses/NotCsv" }
+        "422": { $ref: "#/components/responses/LineFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /internal/{tenantId}/export/accounts:
+    parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Export]
+      operationId: exportAccounts
+      summary: All accounts as they are now, for a service that builds its own copy
+      description: Open to services only. An item has the fields of the event account.changed. A reader keeps the item or the event with the higher version.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 500 }
+        - name: after
+          in: query
+          description: The value of next from the page before
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /internal/{tenantId}/export/subscriptions:
+    parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Export]
+      operationId: exportSubscriptions
+      summary: All lines that ever were active as they are now, for a service that builds its own copy
+      description: Open to services only. An item has the fields of the event subscription.changed. A reader keeps the item or the event with the higher version.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 500 }
+        - name: after
+          in: query
+          description: The value of next from the page before
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 components:
   parameters:
     ContactId:
@@ -806,6 +1272,26 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
       description: The username is taken, or nobody would be left who can manage users
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NoSuchLine:
+      description: The caller's operator has no such account or line, or it belongs to somebody else
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    LineConflict:
+      description: The state of the line does not allow this. Then state and allowed say what it is and what it allows. Or its end has come and is no longer taken back. Or a number, card or access is not free.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemWithLines" }
+    LineFaults:
+      description: Values that are not possible. errors names each one. With offer.dependency, lines names the lines that need an offer which would not be there.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemWithLines" }
+    NotCsv:
+      description: The request is not CSV
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -1333,6 +1819,238 @@ components:
       properties:
         reason: { type: string, enum: [CUSTOMER_ASKED, RETENTION_ENDED, LEGAL_REQUEST] }
         displayName: { type: string, minLength: 1, maxLength: 200, description: "The name of the customer, typed again" }
+    SubscriptionState:
+      type: string
+      enum: [CREATED, PENDING_ACTIVE, ACTIVE, SUSPENDED, PENDING_TERMINATE, TERMINATED, CANCELLED]
+    SuspensionReason:
+      type: string
+      enum: [CUSTOMER, DUNNING, FRAUD]
+    Restriction:
+      type: string
+      description: OUTGOING_BARRED never stops an emergency call
+      enum: [NONE, OUTGOING_BARRED]
+    LineAction:
+      type: string
+      enum: [SUSPEND, RESUME, CHANGE_OFFER, TERMINATE, WITHDRAW]
+    NewSubscription:
+      type: object
+      required: [accountId, offeringVersionId]
+      properties:
+        accountId: { type: string, format: uuid }
+        offeringVersionId: { type: string, format: uuid }
+        numberId: { type: string, format: uuid, description: A number the caller holds. Only for a mobile line. }
+        simId: { type: string, format: uuid, description: Only for a mobile line }
+        accessRef: { type: string, minLength: 1, maxLength: 40, pattern: "^[A-Za-z0-9-]+$", description: The access of a fixed line }
+    PlanChange:
+      type: object
+      required: [offeringVersionId, when]
+      properties:
+        offeringVersionId: { type: string, format: uuid }
+        when: { type: string, enum: [NOW, NEXT_CYCLE] }
+    NewAddOn:
+      type: object
+      required: [offeringVersionId]
+      properties:
+        offeringVersionId: { type: string, format: uuid }
+    SuspensionWish:
+      type: object
+      required: [reason]
+      properties:
+        reason: { $ref: "#/components/schemas/SuspensionReason" }
+    Termination:
+      type: object
+      properties:
+        "on": { type: string, format: date, description: "The last day of service, in the time zone of the account. Without it the line ends now." }
+    SubscriptionItem:
+      type: object
+      required: [id, role, offeringVersionId, code, kind, name, from]
+      properties:
+        id: { type: string, format: uuid }
+        role: { type: string, enum: [MAIN, ADDON] }
+        offeringVersionId: { type: string, format: uuid }
+        code: { type: string, example: LK-POST-20 }
+        kind: { $ref: "#/components/schemas/OfferingKind" }
+        name: { type: string, example: Field 20 }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+    SubscriptionStep:
+      type: object
+      required: [version, to, action, at]
+      properties:
+        version: { type: integer, format: int64 }
+        from: { $ref: "#/components/schemas/SubscriptionState" }
+        to: { $ref: "#/components/schemas/SubscriptionState" }
+        action: { type: string, enum: [CREATE, ACCEPT, ACTIVATE, CANCEL, SUSPEND, RESUME, CHANGE_OFFER, TERMINATE, WITHDRAW, END] }
+        reason: { $ref: "#/components/schemas/SuspensionReason" }
+        actor: { type: string, description: Who did it. Missing for a login of a customer. }
+        at: { type: string, format: date-time }
+    LineAccount:
+      type: object
+      required: [id, number, kind, segment, zone, state, nextCycleStart]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: LK-100001 }
+        kind: { $ref: "#/components/schemas/AccountKind" }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        zone: { type: string, example: Europe/Berlin }
+        state: { $ref: "#/components/schemas/AccountState" }
+        nextCycleStart: { type: string, format: date, description: The first day of the next billing period }
+    LineCustomer:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    Subscription:
+      type: object
+      required: [id, version, state, reasons, restriction, account, customer, items, history, actions]
+      properties:
+        id: { type: string, format: uuid }
+        version:
+          type: string
+          description: The ETag without its quotes. Send it back in If-Match, in quotes, with a change.
+        state: { $ref: "#/components/schemas/SubscriptionState" }
+        reasons:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/SuspensionReason" }
+        restriction: { $ref: "#/components/schemas/Restriction" }
+        number: { type: string, example: "+9995550100" }
+        iccid: { type: string, description: The number of the SIM card }
+        accessRef: { type: string }
+        account: { $ref: "#/components/schemas/LineAccount" }
+        customer: { $ref: "#/components/schemas/LineCustomer" }
+        activatedAt: { type: string, format: date-time }
+        terminateAt: { type: string, format: date-time }
+        terminatedAt: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SubscriptionItem" }
+        history:
+          type: array
+          description: The newest first
+          maxItems: 100
+          items: { $ref: "#/components/schemas/SubscriptionStep" }
+        actions:
+          type: array
+          description: What the state of the line allows
+          items: { $ref: "#/components/schemas/LineAction" }
+    SubscriptionEntry:
+      type: object
+      required: [id, state, reasons]
+      properties:
+        id: { type: string, format: uuid }
+        state: { $ref: "#/components/schemas/SubscriptionState" }
+        reasons:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/SuspensionReason" }
+        number: { type: string }
+        accessRef: { type: string }
+        offer: { type: string, description: "The name of the running offer, or of the last one" }
+        terminateAt: { type: string, format: date-time }
+    SubscriptionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/SubscriptionEntry" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    NumberState:
+      type: string
+      enum: [AVAILABLE, RESERVED, ASSIGNED, QUARANTINE, RETIRED]
+    PhoneNumber:
+      type: object
+      required: [id, number, state]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: "+9995550100" }
+        state: { $ref: "#/components/schemas/NumberState" }
+        until: { type: string, format: date-time, description: When the hold or the quarantine ends }
+        subscriptionId: { type: string, format: uuid, description: The line that has this number }
+    PhoneNumberPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/PhoneNumber" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    NumberWish:
+      type: object
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        number: { type: string, pattern: "^\\+[1-9][0-9]{6,14}$", example: "+9995550100" }
+        count: { type: integer, minimum: 1, maximum: 10 }
+    NumberReservation:
+      type: object
+      required: [until, numbers]
+      properties:
+        until: { type: string, format: date-time }
+        numbers:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/PhoneNumber" }
+    SimState:
+      type: string
+      enum: [AVAILABLE, RESERVED, ASSIGNED, RETIRED]
+    SimCard:
+      type: object
+      required: [id, iccid, state]
+      properties:
+        id: { type: string, format: uuid }
+        iccid: { type: string, example: "899990000000000001" }
+        state: { $ref: "#/components/schemas/SimState" }
+        subscriptionId: { type: string, format: uuid, description: The line that has this card }
+    SimCardPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/SimCard" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    ImportResult:
+      type: object
+      required: [added, known]
+      properties:
+        added: { type: integer }
+        known: { type: integer, description: Lines that were there already }
+    ExportPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items: { type: object }
+        next: { type: string, format: uuid, description: Give this as after to read the next page. Missing on the last page. }
+    LineLeft:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, description: "The number of the line, or its access" }
+    ProblemWithLines:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            errors:
+              type: array
+              items: { $ref: "#/components/schemas/FieldError" }
+            state: { $ref: "#/components/schemas/SubscriptionState" }
+            allowed:
+              type: array
+              items: { $ref: "#/components/schemas/LineAction" }
+            lines:
+              type: array
+              items: { $ref: "#/components/schemas/LineLeft" }
     ProblemWithMatches:
       allOf:
         - $ref: "#/components/schemas/Problem"

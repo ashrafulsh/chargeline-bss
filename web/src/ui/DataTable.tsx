@@ -22,7 +22,7 @@ interface ColumnBase {
 
 export type Column<Row> = ColumnBase &
   (
-    | { type: 'text'; value: (row: Row) => string | null | undefined; to?: (row: Row) => string }
+    | { type: 'text'; value: (row: Row) => string | null | undefined; to?: (row: Row) => string | undefined }
     | { type: 'time' | 'id'; value: (row: Row) => string | null | undefined }
     | { type: 'amount'; value: (row: Row) => Money | null | undefined }
     | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap }
@@ -87,12 +87,14 @@ function cell<Row>(column: Column<Row>, row: Row): ReactNode {
       return <IdText id={value} />
     case 'state':
       return <StatusTag state={value} states={column.states} />
-    case 'text':
+    case 'text': {
+      const to = column.to?.(row)
       return (
         <span className="cl-one-line" title={value} dir="auto">
-          {column.to ? <Link to={column.to(row)}>{value}</Link> : value}
+          {to ? <Link to={to}>{value}</Link> : value}
         </span>
       )
+    }
   }
 }
 

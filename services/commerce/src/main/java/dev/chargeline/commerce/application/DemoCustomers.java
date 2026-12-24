@@ -64,13 +64,14 @@ class DemoCustomers {
             () -> onlyOnce(this::quillon)));
   }
 
-  private void onlyOnce(Runnable arrivals) {
+  private boolean onlyOnce(Runnable arrivals) {
     transaction.executeWithoutResult(
         status -> {
           if (customers.page("", null, null, 1).isEmpty()) {
             arrivals.run();
           }
         });
+    return true;
   }
 
   private void larkfield() {
@@ -119,7 +120,7 @@ class DemoCustomers {
     person(
         "Dale Ostrow",
         "1982-05-06",
-        "+999 555 0300",
+        "+999 556 0300",
         home("410 Alder Avenue", "10999", "Quillon Falls", "US"),
         postpaid(15));
   }

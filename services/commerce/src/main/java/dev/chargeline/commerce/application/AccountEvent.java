@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
 
 record AccountEvent(
     UUID accountId,
@@ -39,29 +40,29 @@ record AccountEvent(
   }
 
   private static Message message(String type, BillingAccount account, Instant now) {
+    return new Message(account.id().toString(), type, 1, facts(account, now));
+  }
+
+  static JsonNode facts(BillingAccount account, Instant now) {
     CycleDay cycle = account.cycle(now);
-    return new Message(
-        account.id().toString(),
-        type,
-        1,
-        OfferTable.JSON.valueToTree(
-            new AccountEvent(
-                account.id(),
-                account.customerId(),
-                account.customerName(),
-                account.version(),
-                account.number(),
-                account.kind(),
-                account.currency(),
-                account.zone(),
-                cycle.day(),
-                cycle.next(),
-                cycle.nextFrom(),
-                account.paymentTermsDays(),
-                account.creditLimit(),
-                account.segment(),
-                account.state(),
-                account.openedAt(),
-                account.closedAt())));
+    return OfferTable.JSON.valueToTree(
+        new AccountEvent(
+            account.id(),
+            account.customerId(),
+            account.customerName(),
+            account.version(),
+            account.number(),
+            account.kind(),
+            account.currency(),
+            account.zone(),
+            cycle.day(),
+            cycle.next(),
+            cycle.nextFrom(),
+            account.paymentTermsDays(),
+            account.creditLimit(),
+            account.segment(),
+            account.state(),
+            account.openedAt(),
+            account.closedAt()));
   }
 }

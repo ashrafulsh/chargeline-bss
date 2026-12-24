@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Customers with their accounts and contacts: create in three steps, find by name, account number or whole email address, organisations that belong to others, and a warning before the same person is created twice. See `docs/manual/customers.md`.
 - Birth dates, document numbers and contacts are encrypted with a key for each operator. A supervisor shows a value with a reason, and the audit trail keeps who did. See `docs/security/encryption.md`.
 - The personal data of a closed customer can be erased. `docs/security/data-inventory.md` lists every personal field and its copies.
+- Lines with their offers, states and history; plan changes now or with the next period, extras, suspensions with separate reasons, and ends that can be taken back. Stock of phone numbers and SIM cards with CSV import. See `docs/domain/subscription.md`.
 
 ### Changed
 
@@ -45,4 +46,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
+- A link that is followed right after typing in a filter opens its page, the filter no longer takes it back.
 - An answer that breaks off halfway behind the gateway reaches the browser as an error, no longer as a shorter one that looks whole.

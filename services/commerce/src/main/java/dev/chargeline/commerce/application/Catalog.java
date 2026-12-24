@@ -54,7 +54,7 @@ public class Catalog {
       Instant sellableFrom,
       Instant sellableTo) {}
 
-  public record Checked(OfferVersion version, List<Fault> faults) {}
+  public record Checked(OfferVersion version, List<Fault> faults, int subscribers) {}
 
   public static final EventTopic TOPIC = EventTopic.compacted("commerce.catalog.v1");
 
@@ -165,8 +165,8 @@ public class Catalog {
         });
   }
 
-  public OfferVersion publish(UUID id, long revision, String publisher) {
-    OfferVersion published =
+  public Checked publish(UUID id, long revision, String publisher) {
+    Checked published =
         inTransaction(
             () -> {
               OfferVersion draft = draft(id, revision);
@@ -180,8 +180,8 @@ public class Catalog {
     return published;
   }
 
-  public OfferVersion retire(UUID id) {
-    OfferVersion retired =
+  public Checked retire(UUID id) {
+    Checked retired =
         inTransaction(
             () -> {
               OfferVersion before = table.versionToChange(id).orElseThrow(Catalog::unknown);
@@ -212,12 +212,12 @@ public class Catalog {
     return checked(draft);
   }
 
-  private OfferVersion announced(String event, String action, OfferVersion before) {
+  private Checked announced(String event, String action, OfferVersion before) {
     OfferVersion after = table.version(before.id()).orElseThrow(Catalog::unknown);
     audit.record(change(action, after).from(values(before)).to(values(after)));
     outbox.publish(
         TOPIC, List.of(new Message(after.id().toString(), event, 1, OfferEvent.of(after))));
-    return after;
+    return checked(after);
   }
 
   private OfferVersion draft(UUID id, long revision) {
@@ -232,8 +232,10 @@ public class Catalog {
   }
 
   private Checked checked(OfferVersion version) {
-    return new Checked(
-        version, version.state() == State.DRAFT ? faults(version, clock.instant()) : List.of());
+    Instant now = clock.instant();
+    return version.state() == State.DRAFT
+        ? new Checked(version, faults(version, now), 0)
+        : new Checked(version, List.of(), table.usersOf(version.id(), now));
   }
 
   private List<Fault> faults(OfferVersion draft, Instant now) {

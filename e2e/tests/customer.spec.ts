@@ -1,16 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { seriousFindings } from './axe.ts'
+import { choose } from './choose.ts'
 import { count } from './database.ts'
 import { signIn, signInWithCode } from './staff.ts'
 
 const CUSTOMERS = '/api/commerce/v1/customers'
 const SEARCH = 'Name, account number or email address'
-
-async function choose(page: Page, field: string, option: string) {
-  await page.getByRole('combobox', { name: field, exact: true }).click()
-  await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click()
-}
 
 async function create(page: Page, name: string, email: string) {
   await page.getByRole('link', { name: 'New customer' }).click()

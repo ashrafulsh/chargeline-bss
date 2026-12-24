@@ -1,5 +1,6 @@
 import { Button, Input, Select } from 'antd'
 import { useEffect, useEffectEvent, useId, useState } from 'react'
+import { useNavigation } from 'react-router'
 import { useAddress } from './address'
 
 const SETTLE_MILLIS = 300
@@ -26,8 +27,9 @@ function TypedField({ id, value, onChange, type, whole }: FieldProps & { type: '
       setTyped(value)
     }
   }
+  const leaving = useNavigation().state !== 'idle'
   const send = () => {
-    if (typed === sent) return
+    if (typed === sent || leaving) return
     setSent(typed)
     onChange(typed)
   }

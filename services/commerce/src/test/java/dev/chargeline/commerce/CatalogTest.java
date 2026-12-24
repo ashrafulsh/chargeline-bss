@@ -37,7 +37,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = WebEnvironment.RANDOM_PORT,
+    properties = "chargeline.activation=direct")
 @AutoConfigureRestTestClient
 @Import(RoundTrips.class)
 @ContextConfiguration(initializers = LocalServices.class)
@@ -156,6 +158,11 @@ abstract class CatalogTest {
   }
 
   Answer callWith(String token, HttpMethod method, String path, String tag, Object body) {
+    return callWith(token, method, path, tag, MediaType.APPLICATION_JSON, body);
+  }
+
+  Answer callWith(
+      String token, HttpMethod method, String path, String tag, MediaType type, Object body) {
     RestTestClient.RequestBodySpec request =
         client
             .method(method)
@@ -169,7 +176,7 @@ abstract class CatalogTest {
                   }
                 });
     if (body != null) {
-      request.contentType(MediaType.APPLICATION_JSON).body(body.toString());
+      request.contentType(type).body(body.toString());
     }
     EntityExchangeResult<byte[]> result = request.exchange().expectBody().returnResult();
     byte[] content = result.getResponseBody();

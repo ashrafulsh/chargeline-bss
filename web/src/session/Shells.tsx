@@ -11,6 +11,8 @@ const TASKS: (Task & { permission: Permission })[] = [
   { to: '/console/audit', label: 'Audit trail', permission: 'audit.read' },
   { to: '/console/customers', label: 'Customers', permission: 'customer.read' },
   { to: '/console/catalog', label: 'Catalog', permission: 'catalog.read' },
+  { to: '/console/resources/numbers', label: 'Phone numbers', permission: 'order.create' },
+  { to: '/console/resources/sims', label: 'SIM cards', permission: 'order.create' },
   { to: '/console/ops/dead-letters', label: 'Dead letters', permission: 'ops.deadletter' },
 ]
 

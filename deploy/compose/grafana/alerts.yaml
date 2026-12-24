@@ -209,3 +209,20 @@ groups:
         labels: { severity: critical, runbook: docs/runbooks/field-unreadable.md }
         annotations:
           summary: 'Stored private values do not open. A key is missing, or a value was changed outside Chargeline.'
+      - uid: numbers-running-out
+        title: Free phone numbers are running out
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'min(cl_numbers_available_least)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: lt, params: [500] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: { severity: warning, runbook: docs/runbooks/numbers-running-out.md }
+        annotations:
+          summary: 'An operator has {{ $values.value.Value }} free phone numbers left.'

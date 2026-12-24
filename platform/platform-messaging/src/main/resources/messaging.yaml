@@ -4,6 +4,7 @@ spring:
     properties:
       bootstrap.resolve.timeout.ms: 2147483647
     admin:
+      modify-topic-configs: true
       operation-timeout: 5s
       close-timeout: 1s
     producer:

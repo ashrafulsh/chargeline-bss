@@ -181,6 +181,20 @@ class OfferTable {
         .list();
   }
 
+  int usersOf(UUID offeringVersion, Instant now) {
+    return database
+        .sql(
+            """
+            select count(distinct subscription_id) from subscription_item
+             where offering_version_id = :version and from_at <= :now
+               and (to_at is null or to_at > :now)
+            """)
+        .param("version", offeringVersion)
+        .param("now", Timestamp.from(now))
+        .query(Integer.class)
+        .single();
+  }
+
   Optional<OfferVersion> version(UUID id) {
     return database
         .sql("select " + WHOLE_VERSION + FROM_VERSION + " where v.id = ?")

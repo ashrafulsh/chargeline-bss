@@ -207,7 +207,7 @@ final class CustomerBodies {
     return same(dev.chargeline.commerce.domain.CustomerSegment.class, segment);
   }
 
-  private static <T extends Enum<T>> T same(Class<T> kind, Enum<?> value) {
+  static <T extends Enum<T>> T same(Class<T> kind, Enum<?> value) {
     return value == null ? null : Enum.valueOf(kind, value.name());
   }
 

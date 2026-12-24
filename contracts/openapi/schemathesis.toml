@@ -89,3 +89,67 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 
 [[operations]]
 include-operation-id = "changeAccount"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "listSubscriptions"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "createSubscription"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "readSubscription"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "changePlan"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "addAddOn"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "suspendSubscription"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "resumeSubscription"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "terminateSubscription"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "withdrawTermination"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "listNumbers"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "listSims"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "reserveNumbers"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "importNumbers"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 422, 503]
+
+[[operations]]
+include-operation-id = "importSims"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 422, 503]
+
+[[operations]]
+include-operation-id = "exportAccounts"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 503]
+
+[[operations]]
+include-operation-id = "exportSubscriptions"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 503]

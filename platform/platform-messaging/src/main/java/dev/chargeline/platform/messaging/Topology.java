@@ -35,8 +35,13 @@ final class Topology {
                       .retention()
                       .map(
                           kept ->
-                              layout.config(
-                                  TopicConfig.RETENTION_MS_CONFIG, String.valueOf(kept.toMillis())))
+                              layout
+                                  .config(
+                                      TopicConfig.CLEANUP_POLICY_CONFIG,
+                                      TopicConfig.CLEANUP_POLICY_DELETE)
+                                  .config(
+                                      TopicConfig.RETENTION_MS_CONFIG,
+                                      String.valueOf(kept.toMillis())))
                       .orElseGet(layout::compact)
                       .build();
                 });

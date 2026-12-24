@@ -21,7 +21,7 @@ Each endpoint names where its tenant comes from with `@TenantSource`. A test fai
 | `TOKEN` | the claim `tenant_id` of the signed-in person |
 | `SIGNED_LINK` | a link that we signed ourselves; another kind of link or a changed one is refused before any query |
 | `SLUG` | the short name in the address, before the login; it only says where to search and gives no right |
-| `SERVICE_PATH` | the path below `/internal`, only for a service with the role named for that path; the gateway does not route it |
+| `SERVICE_PATH` | the path below `/internal`, only for a service with one of the roles named for that path; the gateway does not route it |
 | `PLATFORM` | none; only `platform-admin`, and tenant tables look empty |
 | `NONE` | none; health, login and logout |
 

@@ -136,7 +136,7 @@ class CustomerTable {
 
   Optional<CustomerRow> customerToChange(UUID id) {
     return database
-        .sql("select id from customer where id = ? for update")
+        .sql("select id from customer where id = ? for no key update")
         .param(id)
         .query(UUID.class)
         .optional()
