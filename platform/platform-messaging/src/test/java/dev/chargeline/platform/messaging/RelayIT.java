@@ -22,6 +22,11 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AlterConfigOp;
+import org.apache.kafka.clients.admin.Config;
+import org.apache.kafka.clients.admin.ConfigEntry;
+import org.apache.kafka.common.config.ConfigResource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaAdmin;
@@ -177,6 +182,33 @@ class RelayIT extends MessagingTest {
     LocalServices.deleteTopic(kafkaAdmin, LOST.name());
 
     awaitSent(publish(LOST, List.of(message(freshKey(), 1, 0))), Duration.ofSeconds(40));
+  }
+
+  @Test
+  void aTopicOfAnEarlierReleaseGetsTheSettingsOfThisOne() throws Exception {
+    ConfigResource facts = new ConfigResource(ConfigResource.Type.TOPIC, FACTS.name());
+    try (Admin admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {
+      admin
+          .incrementalAlterConfigs(
+              Map.of(facts, List.of(set("cleanup.policy", "compact"), set("retention.ms", "1"))))
+          .all()
+          .get();
+
+      kafkaAdmin.initialize();
+
+      await()
+          .atMost(PATIENCE)
+          .untilAsserted(
+              () -> {
+                Config now = admin.describeConfigs(List.of(facts)).all().get().get(facts);
+                assertThat(now.get("cleanup.policy").value()).isEqualTo("delete");
+                assertThat(now.get("retention.ms").value()).isEqualTo("86400000");
+              });
+    }
+  }
+
+  private static AlterConfigOp set(String name, String value) {
+    return new AlterConfigOp(new ConfigEntry(name, value), AlterConfigOp.OpType.SET);
   }
 
   private interface Sending {

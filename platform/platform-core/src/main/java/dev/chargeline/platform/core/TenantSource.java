@@ -11,7 +11,7 @@ public @interface TenantSource {
 
   Kind value();
 
-  String role() default "";
+  String[] role() default {};
 
   String link() default "";
 

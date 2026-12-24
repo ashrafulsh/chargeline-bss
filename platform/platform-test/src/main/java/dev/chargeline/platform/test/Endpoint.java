@@ -6,11 +6,13 @@ import dev.chargeline.platform.core.TenantSource;
 import java.util.stream.Stream;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-record Endpoint(HttpMethod method, String path, HandlerMethod handler) {
+record Endpoint(HttpMethod method, String path, MediaType body, HandlerMethod handler) {
 
   static Stream<Endpoint> forSignedInPeople(RequestMappingHandlerMapping mappings) {
     return mappings.getHandlerMethods().entrySet().stream()
@@ -23,8 +25,20 @@ record Endpoint(HttpMethod method, String path, HandlerMethod handler) {
                         path ->
                             mapped.getKey().getMethodsCondition().getMethods().stream()
                                 .map(RequestMethod::asHttpMethod)
-                                .map(method -> new Endpoint(method, path, mapped.getValue()))))
+                                .map(
+                                    method ->
+                                        new Endpoint(
+                                            method,
+                                            path,
+                                            bodyOf(mapped.getKey()),
+                                            mapped.getValue()))))
         .filter(endpoint -> endpoint.guard() != null || endpoint.isForEverybody());
+  }
+
+  private static MediaType bodyOf(RequestMappingInfo mapping) {
+    return mapping.getConsumesCondition().getConsumableMediaTypes().stream()
+        .findFirst()
+        .orElse(MediaType.APPLICATION_JSON);
   }
 
   RequiresPermission guard() {

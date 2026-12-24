@@ -8,6 +8,8 @@ import dev.chargeline.platform.core.TenantSource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
@@ -130,14 +132,15 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
     return active(tenant);
   }
 
-  private UUID ofServicePath(String role, HttpServletRequest request) {
+  private UUID ofServicePath(String[] open, HttpServletRequest request) {
     Jwt token = Permissions.token();
-    if (role.isEmpty()
-        || token.hasClaim("tenant_id")
-        || !Permissions.rolesOf(token).contains(role)) {
-      throw forbidden("service.not-allowed", "This call is not open to the caller.");
-    }
-    Caller.actsAs(role);
+    List<String> held = token.hasClaim("tenant_id") ? List.of() : Permissions.rolesOf(token);
+    Caller.actsAs(
+        Arrays.stream(open)
+            .filter(held::contains)
+            .findFirst()
+            .orElseThrow(
+                () -> forbidden("service.not-allowed", "This call is not open to the caller.")));
     return active(pathPart(request, "tenantId"));
   }
 

@@ -20,6 +20,8 @@ public abstract class LayerRules {
           "Keycloak keeps its own record of every logout",
           "dev.chargeline.commerce.adapter.CustomerController.lookUpCustomer",
           "reads, and is a POST only to keep the address out of the URL",
+          "dev.chargeline.commerce.adapter.StockController.reserveNumbers",
+          "holds free numbers for 30 minutes, which end by themselves",
           "dev.chargeline.platform.web.ErrorPage.problem",
           "shows the problem of a request that has already ended");
 

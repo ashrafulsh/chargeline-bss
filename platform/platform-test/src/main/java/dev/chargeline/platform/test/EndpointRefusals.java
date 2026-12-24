@@ -14,7 +14,6 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -110,7 +109,7 @@ public abstract class EndpointRefusals {
         .uri(endpoint.path().replaceAll("\\{[^}]+}", UUID.randomUUID().toString()))
         .headers(
             headers -> {
-              headers.setContentType(MediaType.APPLICATION_JSON);
+              headers.setContentType(endpoint.body());
               if (token != null) {
                 headers.setBearerAuth(token);
               }

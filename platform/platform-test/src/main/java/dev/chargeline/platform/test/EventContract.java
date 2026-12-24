@@ -26,12 +26,16 @@ public final class EventContract {
     assertThat(envelope.get("type").asString()).isEqualTo(type);
     assertThat(envelope.get("schemaVersion").asInt()).isEqualTo(version);
     JsonNode data = envelope.get("data");
+    check(type, version, data);
+    return data;
+  }
+
+  public static void check(String type, int version, JsonNode data) {
     String schema = text(type + ".v" + version + ".schema.json");
     follows(data.toString(), schema);
     assertThat(data.propertyNames())
         .as("fields that the schema does not know")
         .isSubsetOf(JSON.readTree(schema).get("properties").propertyNames());
-    return data;
   }
 
   private static void follows(String json, String schema) {
