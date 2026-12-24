@@ -132,6 +132,9 @@ public class Catalog {
     return inTransaction(
         () -> {
           OfferVersion newest = table.newestVersion(offering).orElseThrow(Catalog::unknown);
+          if (newest.state() == State.DRAFT) {
+            throw new OfferRefused(Reason.DRAFT_EXISTS);
+          }
           return drafted(
               offering,
               newest.kind(),

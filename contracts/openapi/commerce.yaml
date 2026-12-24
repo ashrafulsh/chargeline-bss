@@ -342,7 +342,7 @@ paths:
       tags: [Catalog]
       operationId: listSellableOfferings
       summary: What can be sold in a channel to a segment at a moment
-      description: A customer always gets the offers of self-care for consumers, a partner those of the partner channel, whatever they ask for.
+      description: A customer always gets the offers of self-care for consumers, a partner those of the partner channel, and both what is on sale now, whatever they ask for.
       parameters:
         - name: channel
           in: query
@@ -353,7 +353,7 @@ paths:
           schema: { $ref: "#/components/schemas/CustomerSegment" }
         - name: at
           in: query
-          description: Without it now
+          description: Without it now. Only staff can ask for another moment.
           schema: { type: string, format: date-time }
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/After" }

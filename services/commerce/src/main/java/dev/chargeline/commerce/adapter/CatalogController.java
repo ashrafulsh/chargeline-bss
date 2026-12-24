@@ -42,7 +42,7 @@ class CatalogController implements CatalogApi {
   private static final Instant FIRST_MOMENT = Instant.parse("2000-01-01T00:00:00Z");
   private static final Instant LAST_MOMENT = Instant.parse("9999-12-31T00:00:00Z");
 
-  private record Counter(SalesChannel channel, CustomerSegment segment) {}
+  private record Counter(SalesChannel channel, CustomerSegment segment, Instant at) {}
 
   private final Catalog catalog;
   private final OfferBodies bodies;
@@ -137,13 +137,13 @@ class CatalogController implements CatalogApi {
       throw Problems.refusal(
           HttpStatus.BAD_REQUEST, "moment-invalid", "Ask for a moment from the year 2000 on.");
     }
-    Counter counter = counter(channel, segment);
+    Counter counter = counter(channel, segment, at);
     var soldIn = dev.chargeline.commerce.domain.SalesChannel.valueOf(counter.channel().name());
     var soldTo = dev.chargeline.commerce.domain.CustomerSegment.valueOf(counter.segment().name());
     Shelf shelf =
-        at == null && last == null
+        counter.at() == null && last == null
             ? catalog.sellable(soldIn, soldTo, size + 1)
-            : catalog.sellable(soldIn, soldTo, at, last, size + 1);
+            : catalog.sellable(soldIn, soldTo, counter.at(), last, size + 1);
     List<OfferVersion> offers = shelf.offers();
     SellablePage page =
         new SellablePage(
@@ -160,15 +160,17 @@ class CatalogController implements CatalogApi {
     return ResponseEntity.ok(bodies.taxCategories());
   }
 
-  private static Counter counter(SalesChannel channel, CustomerSegment segment) {
+  private static Counter counter(SalesChannel channel, CustomerSegment segment, Instant at) {
     return switch (Caller.current().map(Caller::role).orElseThrow()) {
-      case "customer" -> new Counter(SalesChannel.SELF_CARE, CustomerSegment.CONSUMER);
+      case "customer" -> new Counter(SalesChannel.SELF_CARE, CustomerSegment.CONSUMER, null);
       case "partner-api" ->
-          new Counter(SalesChannel.PARTNER, segment == null ? CustomerSegment.CONSUMER : segment);
+          new Counter(
+              SalesChannel.PARTNER, segment == null ? CustomerSegment.CONSUMER : segment, null);
       default ->
           new Counter(
               channel == null ? SalesChannel.STAFF : channel,
-              segment == null ? CustomerSegment.CONSUMER : segment);
+              segment == null ? CustomerSegment.CONSUMER : segment,
+              at);
     };
   }
 

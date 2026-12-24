@@ -75,12 +75,14 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
     if (handler.hasMethodAnnotation(Idempotent.class)) {
       throw new IllegalStateException(handler + " has no operator to keep its answers for");
     }
+    StrictParameters.require(handler, request);
     return super.handleInternal(request, response, handler);
   }
 
   private ModelAndView inTenant(
       HttpServletRequest request, HttpServletResponse response, HandlerMethod handler)
       throws Exception {
+    StrictParameters.require(handler, request);
     return handler.hasMethodAnnotation(Idempotent.class)
         ? calls.handle(
             request, response, (again, answer) -> super.handleInternal(again, answer, handler))
