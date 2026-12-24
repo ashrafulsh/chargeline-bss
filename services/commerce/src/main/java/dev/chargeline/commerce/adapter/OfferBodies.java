@@ -175,7 +175,7 @@ class OfferBodies {
         : new FixedPrice(money(price.amount(), digits), price.taxCategory());
   }
 
-  private static String money(BigDecimal amount, int digits) {
+  static String money(BigDecimal amount, int digits) {
     BigDecimal shortest = amount.stripTrailingZeros();
     return shortest.setScale(Math.max(shortest.scale(), digits)).toPlainString();
   }

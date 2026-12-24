@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A new billing account",
+  "type": "object",
+  "required": [
+    "accountId", "customerId", "customerName", "version", "number", "kind", "currency", "zone", "cycleDay",
+    "paymentTermsDays", "segment", "state", "openedAt"
+  ],
+  "properties": {
+    "accountId": { "type": "string", "format": "uuid", "description": "Also the key of the message" },
+    "customerId": { "type": "string", "format": "uuid" },
+    "customerName": { "type": "string", "x-sensitive": true, "description": "Reads Erased customer after an erasure" },
+    "version": { "type": "integer", "minimum": 1, "description": "Grows with every change of this account. A reader ignores an older one" },
+    "number": { "type": "string", "description": "Unique for one operator" },
+    "kind": { "enum": ["POSTPAID", "PREPAID"], "description": "Never changes" },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "Never changes" },
+    "zone": { "type": "string", "description": "IANA name. Never changes" },
+    "cycleDay": { "type": "integer", "minimum": 1, "maximum": 31, "description": "In a shorter month its last day" },
+    "nextCycleDay": { "type": "integer", "minimum": 1, "maximum": 31, "description": "Takes the place of cycleDay on nextCycleFrom. No other message comes then" },
+    "nextCycleFrom": { "type": "string", "format": "date", "description": "The local day on which the running period ends" },
+    "paymentTermsDays": { "type": "integer", "minimum": 0, "maximum": 60 },
+    "creditLimit": { "type": "string", "pattern": "^[0-9]{1,9}(\\.[0-9]{1,6})?$", "description": "Only for POSTPAID" },
+    "segment": { "enum": ["CONSUMER", "BUSINESS"] },
+    "state": { "enum": ["OPEN", "FINAL_BILLING", "CLOSED"] },
+    "openedAt": { "type": "string", "format": "date-time" },
+    "closedAt": { "type": "string", "format": "date-time" }
+  }
+}

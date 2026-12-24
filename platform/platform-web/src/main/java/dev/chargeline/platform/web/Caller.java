@@ -8,7 +8,7 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-public record Caller(String id, Kind kind, String role, String address) {
+public record Caller(String id, Kind kind, String role, String address, String customer) {
 
   public enum Kind {
     USER,
@@ -19,6 +19,7 @@ public record Caller(String id, Kind kind, String role, String address) {
   static final String PLATFORM_ROLE = "platform-admin";
 
   private static final int LONGEST_NAME = 80;
+  private static final String CUSTOMER = "customer_id";
   private static final String ROLE = Caller.class.getName() + ".role";
 
   public static Optional<Caller> current() {
@@ -37,7 +38,8 @@ public record Caller(String id, Kind kind, String role, String address) {
             nameOf(token, person),
             person ? Kind.USER : Kind.SERVICE,
             role,
-            request.getRequest().getRemoteAddr()));
+            request.getRequest().getRemoteAddr(),
+            token.getClaimAsString(CUSTOMER)));
   }
 
   static void actsAs(String role) {
@@ -47,7 +49,7 @@ public record Caller(String id, Kind kind, String role, String address) {
 
   private static String nameOf(Jwt token, boolean person) {
     String name = token.getClaimAsString(person ? "preferred_username" : "azp");
-    return name == null || name.length() > LONGEST_NAME || token.hasClaim("customer_id")
+    return name == null || name.length() > LONGEST_NAME || token.hasClaim(CUSTOMER)
         ? token.getSubject()
         : name;
   }

@@ -6,6 +6,7 @@ import org.springframework.web.ErrorResponseException;
 public final class EntityTags {
 
   private static final int LONGEST_NUMBER = 18;
+  private static final long NEVER = -1;
 
   private EntityTags() {}
 
@@ -18,7 +19,7 @@ public final class EntityTags {
     if (number.isEmpty()
         || number.length() > LONGEST_NUMBER
         || !number.chars().allMatch(letter -> letter >= '0' && letter <= '9')) {
-      throw stale();
+      return NEVER;
     }
     return Long.parseLong(number);
   }
@@ -44,7 +45,7 @@ public final class EntityTags {
           "Send the ETag of what you read in the header If-Match.");
     }
     if (ifMatch.length() < 2 || !ifMatch.startsWith("\"") || !ifMatch.endsWith("\"")) {
-      throw stale();
+      return "";
     }
     return ifMatch.substring(1, ifMatch.length() - 1);
   }

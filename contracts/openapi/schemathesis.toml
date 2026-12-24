@@ -45,3 +45,47 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 
 [[operations]]
 include-operation-id = "listSellableOfferings"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "listCustomers"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "createCustomer"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "lookUpCustomer"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 422, 503]
+
+[[operations]]
+include-operation-id = "changeCustomer"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "addContact"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "deleteContact"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 503]
+
+[[operations]]
+include-operation-id = "makeContactPrimary"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 503]
+
+[[operations]]
+include-operation-id = "revealField"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 422, 429, 503]
+
+[[operations]]
+include-operation-id = "eraseCustomer"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "openAccount"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "changeAccount"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]

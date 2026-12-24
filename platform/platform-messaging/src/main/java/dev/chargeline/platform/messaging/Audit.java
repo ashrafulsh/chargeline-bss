@@ -100,7 +100,8 @@ public final class Audit {
     }
     UUID tenant = TenantContext.require();
     Caller caller =
-        Caller.current().orElseGet(() -> new Caller(service, Caller.Kind.SERVICE, null, null));
+        Caller.current()
+            .orElseGet(() -> new Caller(service, Caller.Kind.SERVICE, null, null, null));
     Head head = lock(tenant, caller.address());
     List<Map<String, Object>> entries = new ArrayList<>(changes.size());
     long seq = head.seq();

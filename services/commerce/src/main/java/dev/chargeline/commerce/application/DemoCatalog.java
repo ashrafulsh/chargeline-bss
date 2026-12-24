@@ -16,21 +16,16 @@ import dev.chargeline.commerce.domain.OfferTerms.FixedPrice;
 import dev.chargeline.commerce.domain.OfferTerms.UsagePrice;
 import dev.chargeline.commerce.domain.SalesChannel;
 import dev.chargeline.commerce.domain.UsageGroup;
-import dev.chargeline.platform.core.TenantContext;
 import dev.chargeline.platform.messaging.Audit;
 import dev.chargeline.platform.messaging.Outbox;
-import dev.chargeline.platform.web.TenantDirectory;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.function.BiFunction;
-import java.util.function.Predicate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.stream.Collectors;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
@@ -45,9 +40,7 @@ class DemoCatalog {
 
   private record Shop(String slug, String zone, List<Offer> offers) {}
 
-  private static final Logger LOG = LoggerFactory.getLogger(DemoCatalog.class);
   private static final LocalDate OPENING = LocalDate.of(2026, 7, 1);
-  private static final Duration PAUSE = Duration.ofSeconds(2);
   private static final long GIB = 1L << 30;
   private static final long DATA_STEP = 100 * 1024;
 
@@ -56,7 +49,7 @@ class DemoCatalog {
           new Shop("larkfield", "Europe/Berlin", larkfield("DEMO-STD")),
           new Shop("quillon", "America/New_York", quillon("DEMO-STATE")));
 
-  private final TenantDirectory operators;
+  private final DemoOperators operators;
   private final OfferTable table;
   private final ShelfCache shelves;
   private final TaxDisplay tax;
@@ -65,7 +58,7 @@ class DemoCatalog {
   private final Outbox outbox;
 
   DemoCatalog(
-      TenantDirectory operators,
+      DemoOperators operators,
       OfferTable table,
       ShelfCache shelves,
       TaxDisplay tax,
@@ -83,41 +76,16 @@ class DemoCatalog {
 
   @EventListener(ApplicationReadyEvent.class)
   void open() {
-    Thread.ofVirtual().name("demo-catalog").start(this::fillWhenTheOperatorsAreThere);
+    operators.fill(
+        "offers", SHOPS.stream().collect(Collectors.toMap(Shop::slug, shop -> () -> fill(shop))));
   }
 
-  private void fillWhenTheOperatorsAreThere() {
-    List<Shop> waiting = SHOPS;
-    while (!waiting.isEmpty()) {
-      waiting = waiting.stream().filter(Predicate.not(this::filled)).toList();
-      try {
-        Thread.sleep(PAUSE);
-      } catch (InterruptedException interrupted) {
-        Thread.currentThread().interrupt();
-        return;
-      }
-    }
-  }
-
-  private boolean filled(Shop shop) {
-    try {
-      return operators
-          .activeBySlug(shop.slug())
-          .map(operator -> TenantContext.call(operator, () -> fill(shop)))
-          .orElse(false);
-    } catch (RuntimeException failed) {
-      LOG.warn("The demo offers of {} are tried again", shop.slug(), failed);
-      return false;
-    }
-  }
-
-  private boolean fill(Shop shop) {
+  private void fill(Shop shop) {
     Clock opening =
         Clock.fixed(OPENING.atStartOfDay(ZoneId.of(shop.zone())).toInstant(), ZoneOffset.UTC);
     Catalog catalog = new Catalog(table, shelves, tax, transaction, audit, outbox, opening);
     shop.offers().forEach(offer -> sell(catalog, offer));
     shelves.renew();
-    return true;
   }
 
   private void sell(Catalog catalog, Offer offer) {

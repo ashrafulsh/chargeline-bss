@@ -18,6 +18,8 @@ public abstract class LayerRules {
       Map.of(
           "dev.chargeline.gateway.adapter.BackChannel.end",
           "Keycloak keeps its own record of every logout",
+          "dev.chargeline.commerce.adapter.CustomerController.lookUpCustomer",
+          "reads, and is a POST only to keep the address out of the URL",
           "dev.chargeline.platform.web.ErrorPage.problem",
           "shows the problem of a request that has already ended");
 

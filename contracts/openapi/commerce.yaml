@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Chargeline commerce
   version: 0.1.0
-  description: The operator, its staff logins and its catalog. Customers, orders and subscriptions follow.
+  description: The operator, its staff logins and its catalog, its customers with their billing accounts. Orders and subscriptions follow.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -17,6 +17,8 @@ tags:
     description: The staff logins of the caller's own operator
   - name: Catalog
     description: Offers, their versions and what can be sold now
+  - name: Customers
+    description: Persons and organisations, their contacts and billing accounts
 paths:
   /api/commerce/v1/users:
     get:
@@ -383,8 +385,343 @@ paths:
         "401": { $ref: "#/components/responses/SignInFirst" }
         "403": { $ref: "#/components/responses/NotOpen" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers:
+    get:
+      tags: [Customers]
+      operationId: listCustomers
+      summary: Customers by name, or by account number
+      description: A text like LK-1 is read as the beginning of an account number and gives one entry for each account, by number. Every other text is the beginning of a name.
+      parameters:
+        - name: q
+          in: query
+          description: The beginning of a name or of an account number
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - name: kind
+          in: query
+          schema: { $ref: "#/components/schemas/CustomerKind" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of customers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Customers]
+      operationId: createCustomer
+      summary: Create a customer with contacts and, if wanted, the first account
+      description: An email address or document that another customer has gives 409 with the matches. The same request with knownAnyway creates the customer all the same.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewCustomer" }
+      responses:
+        "201":
+          description: The new customer
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customer-lookups:
+    post:
+      tags: [Customers]
+      operationId: lookUpCustomer
+      summary: Customers with exactly this email address
+      description: The address is in the body, so it is in no address line and no access log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerLookup" }
+      responses:
+        "200":
+          description: At most 10 customers, the newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerMatches" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Customers]
+      operationId: readCustomer
+      summary: One customer with contacts and accounts, personal values hidden
+      responses:
+        "200":
+          description: The customer. A login of a customer can read its own only.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    patch:
+      tags: [Customers]
+      operationId: changeCustomer
+      summary: Change a customer, or close it
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerChange" }
+      responses:
+        "200":
+          description: The customer as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers/{id}/contacts:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Customers]
+      operationId: addContact
+      summary: Add an email address, a phone number or a postal address
+      description: The first one of its kind is the primary one.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewContact" }
+      responses:
+        "201":
+          description: The customer as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers/{id}/contacts/{contact}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { $ref: "#/components/parameters/ContactId" }
+    delete:
+      tags: [Customers]
+      operationId: deleteContact
+      summary: Delete a contact
+      description: The primary one can be deleted only when it is the last of its kind.
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers/{id}/contacts/{contact}/primary:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { $ref: "#/components/parameters/ContactId" }
+    put:
+      tags: [Customers]
+      operationId: makeContactPrimary
+      summary: Use this contact first among those of its kind
+      responses:
+        "200":
+          description: The customer as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers/{id}/reveal:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Customers]
+      operationId: revealField
+      summary: Read one hidden value
+      description: Each call is written to the audit trail with its reason. At most 30 in an hour for one person. The answer is not stored anywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Reveal" }
+      responses:
+        "200":
+          description: The value
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Revealed" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "429": { $ref: "#/components/responses/TooManyReveals" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers/{id}/erasure:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Customers]
+      operationId: eraseCustomer
+      summary: Erase the personal data of a closed customer
+      description: This cannot be undone. Invoices keep the name and address they were issued with until their retention time ends.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Erasure" }
+      responses:
+        "202": { description: Erased here. The other services follow with the next event. }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/customers/{id}/accounts:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Customers]
+      operationId: openAccount
+      summary: Open a billing account
+      description: Currency and time zone are those of the operator and never change.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewAccount" }
+      responses:
+        "201":
+          description: The new account
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/accounts/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Customers]
+      operationId: readAccount
+      summary: One billing account
+      responses:
+        "200":
+          description: The account. A login of a customer can read its own only.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    patch:
+      tags: [Customers]
+      operationId: changeAccount
+      summary: Change the terms or the state of an account
+      description: A new cycle day counts from the end of the running period. FINAL_BILLING says that there is no line any more, OPEN takes that back, CLOSED is final.
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountChange" }
+      responses:
+        "200":
+          description: The account as it is now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "409": { $ref: "#/components/responses/CustomerConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/CustomerFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 components:
   parameters:
+    ContactId:
+      name: contact
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     Id:
       name: id
       in: path
@@ -442,6 +779,26 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/ProblemWithErrors" }
+    NoSuchCustomer:
+      description: The caller's operator has no such customer, account or contact, or it belongs to somebody else
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    CustomerConflict:
+      description: The state does not allow this, a parent would be its own child, or the customer looks known. Then matches names the others.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemWithMatches" }
+    CustomerFaults:
+      description: Values that are not possible. errors names each one.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemWithErrors" }
+    TooManyReveals:
+      description: This person has read 30 hidden values within the last hour
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
     TooLarge:
       description: The request is larger than 64 KiB
       content:
@@ -749,6 +1106,242 @@ components:
       properties:
         code: { type: string, example: DEMO-STD }
         displayRate: { type: string, example: "0.20" }
+    CustomerKind:
+      type: string
+      enum: [INDIVIDUAL, ORGANISATION]
+    CustomerState:
+      type: string
+      enum: [ACTIVE, CLOSED]
+    ContactKind:
+      type: string
+      enum: [EMAIL, PHONE, ADDRESS]
+    AccountKind:
+      type: string
+      enum: [POSTPAID, PREPAID]
+    AccountState:
+      type: string
+      description: FINAL_BILLING has no line any more and waits for its last bill
+      enum: [OPEN, FINAL_BILLING, CLOSED]
+    Risk:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+    Hidden:
+      type: string
+      description: Missing when there is no value. UNREADABLE cannot be read with the keys there are.
+      enum: [HIDDEN, UNREADABLE]
+    CustomerName: { type: string, minLength: 1, maxLength: 120, example: Mira Thorne }
+    BirthDate: { type: string, format: date, example: "1990-04-12" }
+    DocumentNumber: { type: string, minLength: 3, maxLength: 40, example: L01X00T47 }
+    CycleDay: { type: integer, minimum: 1, maximum: 31, description: The last day in a month that is shorter }
+    PaymentTerms: { type: integer, minimum: 0, maximum: 60, description: Days until an invoice is due. Without it 14 and for a business 30. }
+    CreditLimit: { type: string, description: "Only for POSTPAID. Without it 200.00", pattern: '^[0-9]{1,9}(\.[0-9]{1,2})?$', example: "200.00" }
+    PostalAddress:
+      type: object
+      required: [lines, postalCode, city, country]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: { type: string, minLength: 1, maxLength: 80 }
+        postalCode: { type: string, minLength: 1, maxLength: 12 }
+        city: { type: string, minLength: 1, maxLength: 60 }
+        country: { type: string, pattern: '^[A-Z]{2}$', example: DE }
+    NewContact:
+      type: object
+      description: value for EMAIL and PHONE, address for ADDRESS
+      required: [kind]
+      properties:
+        kind: { $ref: "#/components/schemas/ContactKind" }
+        value: { type: string, minLength: 3, maxLength: 254, example: mira@example.com }
+        address: { $ref: "#/components/schemas/PostalAddress" }
+    NewAccount:
+      type: object
+      required: [kind, cycleDay]
+      properties:
+        kind: { $ref: "#/components/schemas/AccountKind" }
+        cycleDay: { $ref: "#/components/schemas/CycleDay" }
+        paymentTermsDays: { $ref: "#/components/schemas/PaymentTerms" }
+        creditLimit: { $ref: "#/components/schemas/CreditLimit" }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        risk: { $ref: "#/components/schemas/Risk" }
+    NewCustomer:
+      type: object
+      required: [kind, name, segment, contacts]
+      properties:
+        kind: { $ref: "#/components/schemas/CustomerKind" }
+        name: { $ref: "#/components/schemas/CustomerName" }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        parentId: { type: string, format: uuid, description: The organisation above this one }
+        birthDate: { $ref: "#/components/schemas/BirthDate" }
+        documentNumber: { $ref: "#/components/schemas/DocumentNumber" }
+        contacts:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/NewContact" }
+        account: { $ref: "#/components/schemas/NewAccount" }
+        knownAnyway: { type: boolean, description: Create it although another customer has the same email address or document }
+    CustomerChange:
+      type: object
+      minProperties: 1
+      properties:
+        name: { $ref: "#/components/schemas/CustomerName" }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        parentId: { type: string, format: uuid }
+        birthDate: { $ref: "#/components/schemas/BirthDate" }
+        documentNumber: { $ref: "#/components/schemas/DocumentNumber" }
+        remove:
+          type: array
+          maxItems: 3
+          description: What the customer has no more
+          items: { type: string, enum: [PARENT, BIRTH_DATE, DOCUMENT] }
+        state: { type: string, enum: [CLOSED], description: Needs all accounts closed and is final }
+    Contact:
+      type: object
+      required: [id, kind, primary, unreadable]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ContactKind" }
+        shown: { type: string, description: The value with its private part replaced. Missing when it was erased or cannot be read., example: "m***@example.com" }
+        unreadable: { type: boolean, description: The value cannot be read with the keys there are }
+        primary: { type: boolean }
+        verifiedAt: { type: string, format: date-time }
+    Account:
+      type: object
+      required: [id, customerId, version, number, kind, currency, zone, cycleDay, paymentTermsDays, segment, risk, state, openedAt]
+      properties:
+        id: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        version:
+          type: string
+          description: The ETag without its quotes. Send it back in If-Match, in quotes, with a change.
+        number: { type: string, example: LK-100001 }
+        kind: { $ref: "#/components/schemas/AccountKind" }
+        currency: { type: string, example: EUR }
+        zone: { type: string, example: Europe/Berlin }
+        cycleDay: { type: integer }
+        nextCycleDay: { type: integer, description: Counts from nextCycleFrom on }
+        nextCycleFrom: { type: string, format: date }
+        paymentTermsDays: { type: integer }
+        creditLimit: { type: string, example: "200.00" }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        risk: { $ref: "#/components/schemas/Risk" }
+        state: { $ref: "#/components/schemas/AccountState" }
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time }
+    AccountChange:
+      type: object
+      minProperties: 1
+      properties:
+        cycleDay: { $ref: "#/components/schemas/CycleDay" }
+        paymentTermsDays: { $ref: "#/components/schemas/PaymentTerms" }
+        creditLimit: { $ref: "#/components/schemas/CreditLimit" }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        risk: { $ref: "#/components/schemas/Risk" }
+        state: { $ref: "#/components/schemas/AccountState" }
+        currency: { type: string, maxLength: 60, description: Never changes. Any value answers 422. }
+        zone: { type: string, maxLength: 60, description: Never changes. Any value answers 422. }
+        kind: { type: string, maxLength: 60, description: Never changes. Any value answers 422. }
+    Customer:
+      type: object
+      required: [id, version, kind, name, segment, state, contacts, accounts, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        version:
+          type: string
+          description: The ETag without its quotes. Send it back in If-Match, in quotes, with a change.
+        kind: { $ref: "#/components/schemas/CustomerKind" }
+        name: { type: string }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        state: { $ref: "#/components/schemas/CustomerState" }
+        parent: { $ref: "#/components/schemas/ParentCustomer" }
+        birthDate: { $ref: "#/components/schemas/Hidden" }
+        document: { $ref: "#/components/schemas/Hidden" }
+        contacts:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Contact" }
+        accounts:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Account" }
+        createdAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time }
+        erasedAt: { type: string, format: date-time }
+    ParentCustomer:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    CustomerEntry:
+      type: object
+      required: [id, kind, name, state, accounts]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/CustomerKind" }
+        name: { type: string }
+        state: { $ref: "#/components/schemas/CustomerState" }
+        account: { type: string, description: "The account that was looked for, or the first one", example: LK-100001 }
+        accounts: { type: integer, description: How many accounts there are }
+    CustomerPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/CustomerEntry" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    CustomerLookup:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, minLength: 3, maxLength: 254, example: mira@example.com }
+    CustomerMatch:
+      type: object
+      required: [id, name, kind, state, by]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/CustomerKind" }
+        state: { $ref: "#/components/schemas/CustomerState" }
+        by: { type: string, enum: [EMAIL, DOCUMENT], description: What is the same }
+    CustomerMatches:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/CustomerMatch" }
+    Reveal:
+      type: object
+      required: [field, reason]
+      properties:
+        field: { type: string, enum: [BIRTH_DATE, DOCUMENT, CONTACT] }
+        contactId: { type: string, format: uuid, description: Only for CONTACT }
+        reason: { type: string, enum: [IDENTITY_CHECK, CUSTOMER_ASKED, DELIVERY_PROBLEM, LEGAL_REQUEST] }
+    Revealed:
+      type: object
+      required: [value]
+      properties:
+        value: { type: string, description: An address has one line for each of its parts }
+    Erasure:
+      type: object
+      required: [reason, displayName]
+      properties:
+        reason: { type: string, enum: [CUSTOMER_ASKED, RETENTION_ENDED, LEGAL_REQUEST] }
+        displayName: { type: string, minLength: 1, maxLength: 200, description: "The name of the customer, typed again" }
+    ProblemWithMatches:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            matches:
+              type: array
+              maxItems: 10
+              items: { $ref: "#/components/schemas/CustomerMatch" }
     FieldError:
       type: object
       required: [code, pointer, detail]
