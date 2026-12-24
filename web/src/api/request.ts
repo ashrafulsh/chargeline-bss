@@ -1,9 +1,10 @@
-import type { Problem } from '../generated/commerce'
+import type { CustomerMatch, Problem } from '../generated/commerce'
 import { wayToLogin } from '../session/address'
 import type { Failure, FieldFault } from '../ui'
 
 interface ProblemWithDetails extends Problem {
   errors?: FieldFault[]
+  matches?: CustomerMatch[]
 }
 
 const TIME_LIMIT = 10_000
@@ -13,12 +14,14 @@ export class RequestFailed extends Error implements Failure {
   readonly status: number | undefined
   readonly traceId: string | undefined
   readonly faults: FieldFault[] | undefined
+  readonly matches: CustomerMatch[] | undefined
 
   constructor(message: string, problem?: ProblemWithDetails) {
     super(message)
     this.status = problem?.status
     this.traceId = problem?.traceId
     this.faults = problem?.errors
+    this.matches = problem?.matches
   }
 }
 
