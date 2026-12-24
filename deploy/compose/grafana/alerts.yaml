@@ -1,0 +1,177 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: chargeline
+    folder: Chargeline
+    interval: 1m
+    rules:
+      - uid: audit-findings
+        title: The audit trail is not whole
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum by (fault) (increase(cl_audit_findings_total[24h]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/audit-chain-broken.md }
+        annotations:
+          summary: 'Found in the last 24 hours: {{ $labels.fault }}. The log of insight names the chain.'
+      - uid: audit-anchors
+        title: An audit anchor was not written
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum(increase(cl_audit_anchor_failures_total[2h]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/audit-chain-broken.md }
+        annotations:
+          summary: 'The hourly anchor could not be written to its folder.'
+      - uid: partition-rest
+        title: Rows lie outside the months
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, table) (cl_default_partition_rows)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        labels: { severity: warning, runbook: docs/runbooks/default-partition.md }
+        annotations:
+          summary: '{{ $labels.service_name }}, table {{ $labels.table }}'
+      - uid: outbox-waits
+        title: Messages are not sent
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, destination) (cl_outbox_oldest_seconds)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [60] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: { severity: critical, runbook: docs/runbooks/messages-waiting.md }
+        annotations:
+          summary: '{{ $labels.service_name }} cannot send to {{ $labels.destination }}.'
+      - uid: consumer-lags
+        title: A consumer falls behind
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, consumer) (cl_consumer_lag)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [1000] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        labels: { severity: warning, runbook: docs/runbooks/messages-waiting.md }
+        annotations:
+          summary: '{{ $labels.service_name }}, consumer {{ $labels.consumer }}'
+      - uid: dead-letters
+        title: Messages were put aside
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, consumer) (cl_dead_letters{strict="false"})' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: { severity: warning, runbook: docs/runbooks/messages-waiting.md }
+        annotations:
+          summary: '{{ $labels.service_name }}, consumer {{ $labels.consumer }}'
+      - uid: strict-stopped
+        title: A strict consumer has stopped
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, consumer) (cl_dead_letters{strict="true"})' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/strict-consumer-stopped.md }
+        annotations:
+          summary: '{{ $labels.service_name }}, consumer {{ $labels.consumer }}'
+      - uid: service-errors
+        title: A service fails too often
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum by (service_name) (rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum by (service_name) (rate(http_server_requests_seconds_count[5m]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0.05] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: { severity: critical, runbook: docs/runbooks/service-errors.md }
+        annotations:
+          summary: '{{ $labels.service_name }} fails on more than 5 of 100 requests.'
+      - uid: pool-full
+        title: Work waits for the database
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum by (service_name) (hikaricp_connections_pending)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels: { severity: critical, runbook: docs/runbooks/database-pool-full.md }
+        annotations:
+          summary: '{{ $labels.service_name }} has no free connection.'
+      - uid: login-down
+        title: People cannot sign in
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum by (result) (increase(cl_login_total{result=~"sessions|unavailable"}[5m]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/login-down.md }
+        annotations:
+          summary: 'Sign-ins end with {{ $labels.result }}.'

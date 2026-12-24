@@ -98,12 +98,13 @@ up() {
   mkdir -p "$root/.local/audit-anchors"
   chmod 1777 "$root/.local/audit-anchors"
   [ "$2" = --no-build ] || { build_pages; build_jars; build_images; }
+  [ "$1" != full ] || export TELEMETRY_ENABLED=true
   compose --profile "$1" up --detach --wait --wait-timeout 300
   "$root/scripts/tenant.sh" demo
 }
 
 usage() {
-  echo "usage: scripts/stack.sh up core|full [--no-build] | check core|full | build | images | down | status | logs <service>" >&2
+  echo "usage: scripts/stack.sh up core|full [--no-build] | check core|full | build | images | down | status | logs <service> [lines|all]" >&2
   exit 64
 }
 
@@ -114,6 +115,6 @@ case "${1:-}" in
   images) build_images ;;
   down) compose --profile full down ;;
   status) compose --profile full ps ;;
-  logs) compose --profile full logs --no-color --tail 200 "${2:?name a service}" ;;
+  logs) compose --profile full logs --no-color --tail "${3:-200}" "${2:?name a service}" ;;
   *) usage ;;
 esac
