@@ -1,10 +1,12 @@
 package dev.chargeline.commerce.application;
 
 import dev.chargeline.commerce.application.StockTable.Kind;
+import dev.chargeline.commerce.application.Subscriptions.Person;
 import dev.chargeline.commerce.domain.Fault;
 import dev.chargeline.commerce.domain.LineRefused;
 import dev.chargeline.commerce.domain.LineRefused.Reason;
 import dev.chargeline.commerce.domain.LineRules.Parts;
+import dev.chargeline.commerce.domain.OrderItem;
 import dev.chargeline.commerce.domain.StockFile;
 import dev.chargeline.commerce.domain.StockFile.Card;
 import dev.chargeline.platform.messaging.Audit;
@@ -13,10 +15,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -113,9 +120,48 @@ public class Stock {
     if (!table.takeNumber(parts.numberId(), person, now)) {
       throw new LineRefused(Reason.NUMBER_NOT_AVAILABLE);
     }
-    if (!table.takeSim(parts.simId())) {
+    if (!table.takeSim(parts.simId(), now)) {
       throw new LineRefused(Reason.SIM_NOT_AVAILABLE);
     }
+  }
+
+  Set<UUID> hold(
+      UUID order, List<OrderItem> before, List<OrderItem> wanted, Person person, Instant now) {
+    String holder = holder(order);
+    Instant until = now.plus(HOLD);
+    Set<UUID> held =
+        new HashSet<>(
+            table.hold(
+                Kind.NUMBER, numbers(before), numbers(wanted), holder, person.id(), until, now));
+    held.addAll(
+        table.hold(Kind.SIM, cards(before), cards(wanted), holder, person.id(), until, now));
+    return held;
+  }
+
+  Set<UUID> keep(UUID order, List<OrderItem> items, Instant now) {
+    Set<UUID> kept = new HashSet<>(table.keep(Kind.NUMBER, numbers(items), holder(order), now));
+    kept.addAll(table.keep(Kind.SIM, cards(items), holder(order), now));
+    return kept;
+  }
+
+  private static String holder(UUID order) {
+    return "order:" + order;
+  }
+
+  private static Set<UUID> numbers(List<OrderItem> items) {
+    return ids(items, Parts::numberId);
+  }
+
+  private static Set<UUID> cards(List<OrderItem> items) {
+    return ids(items, Parts::simId);
+  }
+
+  private static Set<UUID> ids(List<OrderItem> items, Function<Parts, UUID> which) {
+    return items.stream()
+        .map(OrderItem::parts)
+        .map(which)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toSet());
   }
 
   void leaveUnused(LineRow.Resources resources) {

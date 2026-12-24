@@ -47,6 +47,13 @@ public record Subscription(
     return plans().filter(plan -> plan.runsAt(moment)).findFirst().map(LineItem::offer);
   }
 
+  public Barred wantedInTheNetwork() {
+    if (!reasons.isEmpty()) {
+      return Barred.ALL;
+    }
+    return restriction == Restriction.OUTGOING_BARRED ? Barred.OUTGOING : Barred.NONE;
+  }
+
   public LineStep accept() {
     require(LineAction.ACCEPT);
     return step(LineAction.ACCEPT, SubscriptionState.PENDING_ACTIVE, items);

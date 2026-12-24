@@ -2,6 +2,7 @@ package dev.chargeline.commerce.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.platform.core.ProrationRule.Period;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -25,6 +26,22 @@ class CycleDayTest {
     assertThat(end).isEqualTo(LocalDate.of(2027, 2, 15));
     assertThat(ChronoUnit.DAYS.between(FEBRUARY, end)).isEqualTo(14);
     assertThat(changed.periodEnd(end)).isEqualTo(LocalDate.of(2027, 3, 15));
+  }
+
+  @Test
+  void aPeriodRunsFromOneCycleDayToTheNext() {
+    assertThat(CycleDay.of(1).period(TENTH))
+        .isEqualTo(new Period(LocalDate.of(2027, 1, 1), FEBRUARY));
+    assertThat(CycleDay.of(1).period(FEBRUARY))
+        .isEqualTo(new Period(FEBRUARY, LocalDate.of(2027, 3, 1)));
+    assertThat(CycleDay.of(31).period(LocalDate.of(2027, 2, 10)))
+        .isEqualTo(new Period(LocalDate.of(2027, 1, 31), LocalDate.of(2027, 2, 28)));
+    assertThat(CycleDay.of(1).changedTo(15, TENTH).period(LocalDate.of(2027, 1, 31)))
+        .isEqualTo(new Period(LocalDate.of(2027, 1, 1), FEBRUARY));
+    assertThat(CycleDay.of(1).changedTo(15, TENTH).period(LocalDate.of(2027, 2, 5)))
+        .isEqualTo(new Period(FEBRUARY, LocalDate.of(2027, 2, 15)));
+    assertThat(CycleDay.of(1).changedTo(15, TENTH).period(LocalDate.of(2027, 3, 20)))
+        .isEqualTo(new Period(LocalDate.of(2027, 3, 15), LocalDate.of(2027, 4, 15)));
   }
 
   @Test

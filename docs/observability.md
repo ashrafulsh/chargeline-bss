@@ -54,6 +54,8 @@ Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer
 | `cl_subscriptions` | lines per `state`, over all operators |
 | `cl_numbers` | phone numbers per `state`, over all operators |
 | `cl_numbers_available_least` | free numbers of the operator that has the fewest |
+| `cl_orders_total` | orders that were sent or released, per `state`. Orders that only suspend or resume a line are not counted |
+| `cl_order_submit_seconds` | how long sending an order takes, with all its checks |
 
 ## Dashboards and alerts
 

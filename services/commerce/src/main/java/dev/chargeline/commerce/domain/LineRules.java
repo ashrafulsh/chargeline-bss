@@ -111,11 +111,15 @@ public final class LineRules {
     return faults;
   }
 
+  static boolean isAccess(String text) {
+    return ACCESS.matcher(text).matches();
+  }
+
   private static List<Fault> broadband(Parts parts) {
     List<Fault> faults = new ArrayList<>();
     if (parts.accessRef() == null) {
       faults.add(new Fault("access.missing", ACCESS_REF, "A fixed line needs its access."));
-    } else if (!ACCESS.matcher(parts.accessRef()).matches()) {
+    } else if (!isAccess(parts.accessRef())) {
       faults.add(
           new Fault("access.invalid", ACCESS_REF, "Use 1 to 40 letters, digits or hyphens."));
     }

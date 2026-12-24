@@ -28,6 +28,7 @@ public class LineKeeper {
   private final TenantDirectory operators;
   private final Subscriptions lines;
   private final StockTable stock;
+  private final Orders orders;
   private final TransactionTemplate transaction;
   private final Clock clock;
   private final MultiGauge lineGauge;
@@ -38,12 +39,14 @@ public class LineKeeper {
       TenantDirectory operators,
       Subscriptions lines,
       StockTable stock,
+      Orders orders,
       TransactionTemplate transaction,
       Clock clock,
       MeterRegistry metrics) {
     this.operators = operators;
     this.lines = lines;
     this.stock = stock;
+    this.orders = orders;
     this.transaction = transaction;
     this.clock = clock;
     this.lineGauge = MultiGauge.builder("cl.subscriptions").register(metrics);
@@ -83,6 +86,7 @@ public class LineKeeper {
 
   private StockTable.Counts workForOne() {
     transaction.executeWithoutResult(status -> stock.freeWhatIsOver(clock.instant()));
+    orders.deleteOldDrafts();
     for (List<UUID> due = lines.due(BEFORE_ALL); !due.isEmpty(); due = lines.due(due.getLast())) {
       due.forEach(this::end);
     }

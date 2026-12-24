@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -20,7 +21,7 @@ class StockTable {
 
   enum Kind {
     NUMBER("msisdn", "number", "coalesce(k.reserved_until, k.quarantine_until)"),
-    SIM("sim_card", "iccid", "cast(null as timestamptz)");
+    SIM("sim_card", "iccid", "k.reserved_until");
 
     private final String table;
     private final String name;
@@ -149,12 +150,87 @@ class StockTable {
         == 1;
   }
 
-  boolean takeSim(UUID id) {
+  boolean takeSim(UUID id, Instant now) {
     return database
-            .sql("update sim_card set state = 'ASSIGNED' where id = ? and state = 'AVAILABLE'")
-            .param(id)
+            .sql(
+                """
+                update sim_card set state = 'ASSIGNED', reserved_until = null, reserved_by = null
+                 where id = ?
+                   and (state = 'AVAILABLE' or (state = 'RESERVED' and reserved_until <= ?))
+                """)
+            .params(id, Timestamp.from(now))
             .update()
         == 1;
+  }
+
+  Set<UUID> hold(
+      Kind kind,
+      Set<UUID> before,
+      Set<UUID> wanted,
+      String order,
+      String person,
+      Instant until,
+      Instant now) {
+    return database
+        .sql(
+            """
+            with ids as (
+              select cast(jsonb_array_elements_text(cast(:wanted as jsonb)) as uuid) as id
+            ), touched as (
+              select id from %1$s
+               where id = any (array(
+                       select id from ids
+                       union
+                       select cast(jsonb_array_elements_text(cast(:before as jsonb)) as uuid)))
+               order by id
+                 for no key update
+            ), given_back as (
+              update %1$s k set state = 'AVAILABLE', reserved_until = null, reserved_by = null
+                from touched
+               where k.id = touched.id and k.state = 'RESERVED' and k.reserved_by = :order
+                 and k.id not in (select id from ids)
+            ), held as (
+              update %1$s k set state = 'RESERVED', reserved_until = :until, reserved_by = :order
+                from touched
+               where k.id = touched.id and k.id in (select id from ids)
+                 and (k.state = 'AVAILABLE'
+                      or (k.state = 'RESERVED'
+                          and (k.reserved_until <= :now or k.reserved_by in (:order, :person))))
+              returning k.id
+            )
+            select id from held
+            """
+                .formatted(kind.table))
+        .param("wanted", OfferTable.JSON.writeValueAsString(wanted))
+        .param("before", OfferTable.JSON.writeValueAsString(before))
+        .param("order", order)
+        .param("person", person)
+        .param("until", Timestamp.from(until))
+        .param("now", Timestamp.from(now))
+        .query(UUID.class)
+        .set();
+  }
+
+  Set<UUID> keep(Kind kind, Set<UUID> wanted, String order, Instant now) {
+    return database
+        .sql(
+            """
+            with kept as (
+              select id from %1$s
+               where id = any (
+                       array(select cast(jsonb_array_elements_text(cast(:wanted as jsonb)) as uuid)))
+                 and state = 'RESERVED' and reserved_by = :order and reserved_until > :now
+               order by id
+                 for no key update
+            )
+            update %1$s k set reserved_until = null from kept where k.id = kept.id returning k.id
+            """
+                .formatted(kind.table))
+        .param("wanted", OfferTable.JSON.writeValueAsString(wanted))
+        .param("order", order)
+        .param("now", Timestamp.from(now))
+        .query(UUID.class)
+        .set();
   }
 
   void leave(UUID number, UUID sim, Instant quarantineUntil) {
@@ -186,6 +262,9 @@ class StockTable {
             with rested as (
               update msisdn set state = 'AVAILABLE', quarantine_until = null
                where state = 'QUARANTINE' and quarantine_until <= :now
+            ), cards as (
+              update sim_card set state = 'AVAILABLE', reserved_until = null, reserved_by = null
+               where state = 'RESERVED' and reserved_until <= :now
             )
             update msisdn set state = 'AVAILABLE', reserved_until = null, reserved_by = null
              where state = 'RESERVED' and reserved_until <= :now

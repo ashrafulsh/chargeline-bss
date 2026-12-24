@@ -12,8 +12,12 @@ public final class OfferNeeds {
   public static List<Subscription> unmet(List<Subscription> lines, Instant now) {
     return lines.stream()
         .filter(line -> !line.state().isOver())
-        .filter(line -> line.items().stream().anyMatch(item -> lacks(item, line, lines, now)))
+        .filter(line -> isUnmet(line, lines, now))
         .toList();
+  }
+
+  static boolean isUnmet(Subscription line, List<Subscription> lines, Instant now) {
+    return line.items().stream().anyMatch(item -> lacks(item, line, lines, now));
   }
 
   private static boolean lacks(

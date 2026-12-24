@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "An order after it was submitted, each time its state changes. A draft has no event",
+  "type": "object",
+  "required": [
+    "orderId",
+    "orderNumber",
+    "version",
+    "customerId",
+    "accountId",
+    "channel",
+    "state",
+    "items",
+    "createdAt",
+    "submittedAt"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "orderNumber": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Grows with every step of this order. A reader ignores an older one"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "channel": {
+      "enum": [
+        "STAFF",
+        "SELF_CARE",
+        "PARTNER"
+      ]
+    },
+    "state": {
+      "enum": [
+        "ACKNOWLEDGED",
+        "REJECTED",
+        "HELD",
+        "IN_PROGRESS",
+        "COMPLETED",
+        "PARTIAL",
+        "FAILED",
+        "CANCELLED",
+        "ASSESSING_CANCELLATION",
+        "PENDING_CANCELLATION"
+      ]
+    },
+    "holdReason": {
+      "enum": [
+        "CREDIT"
+      ],
+      "description": "Only while the state is HELD"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "action"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "enum": [
+              "ADD",
+              "MODIFY",
+              "DELETE",
+              "NO_CHANGE",
+              "SET_STATE"
+            ]
+          },
+          "offeringVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Chargeline commerce
   version: 0.1.0
-  description: The operator, its staff logins and its catalog, its customers with their billing accounts, their lines, and the stock of numbers and SIM cards. Orders follow.
+  description: The operator, its staff logins and its catalog, its customers with their billing accounts, their orders and lines, and the stock of numbers and SIM cards.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -21,6 +21,8 @@ tags:
     description: Persons and organisations, their contacts and billing accounts
   - name: Subscriptions
     description: Lines, what they have and what can be done with them
+  - name: Orders
+    description: What a customer wants, its price, and the plan of tasks that makes it real
   - name: Stock
     description: Phone numbers and SIM cards
   - name: Export
@@ -721,6 +723,198 @@ paths:
         "422": { $ref: "#/components/responses/CustomerFaults" }
         "428": { $ref: "#/components/responses/VersionMissing" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: Orders, the newest first
+      parameters:
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/OrderState" }
+        - name: accountId
+          in: query
+          schema: { type: string, format: uuid }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page. A login of a customer sees its own orders only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Start a draft for an account
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewOrder" }
+      responses:
+        "201":
+          description: The draft, still empty
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/orders/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Orders]
+      operationId: readOrder
+      summary: One order with its items, its price and its tasks
+      responses:
+        "200":
+          description: The order. A login of a customer can read its own only.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/orders/{id}/items:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [Orders]
+      operationId: replaceOrderItems
+      summary: Replace the items of a draft
+      description: The order holds the numbers and SIM cards of its items for 30 minutes and gives back those it no longer has. A price in the request is ignored. The price that was shown before is gone.
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderItems" }
+      responses:
+        "200":
+          description: The draft with its new items
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/orders/{id}/preview:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Orders]
+      operationId: previewOrder
+      summary: Work out what the draft costs now and each month
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The draft with its price
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/orders/{id}/submit:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Orders]
+      operationId: submitOrder
+      summary: Order what the draft says for the price that was shown
+      description: Every check runs, and errors names each one that failed. An order over the credit limit is accepted and held.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "202":
+          description: The order, ACKNOWLEDGED or HELD, with its tasks
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/orders/{id}/release:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Orders]
+      operationId: releaseOrder
+      summary: Let an order go on that waits for credit
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderRelease" }
+      responses:
+        "200":
+          description: The order, ACKNOWLEDGED
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/commerce/v1/subscriptions:
     get:
       tags: [Subscriptions]
@@ -1285,6 +1479,21 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/ProblemWithLines" }
+    NoSuchOrder:
+      description: The caller's operator has no such order or account, or it belongs to somebody else
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    OrderConflict:
+      description: The state of the order or account does not allow this. Or another order works on the line, then orderId names it. Or the price is not the one that was shown, then shown and current have both.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemWithOrder" }
+    OrderFaults:
+      description: Values that are not possible, or an Idempotency-Key that another request had. errors names each item with its place. When a hold on a number has ended, numbers has up to three others that are free.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemWithOrder" }
     LineFaults:
       description: Values that are not possible. errors names each one. With offer.dependency, lines names the lines that need an offer which would not be there.
       content:
@@ -1903,7 +2112,7 @@ components:
         name: { type: string }
     Subscription:
       type: object
-      required: [id, version, state, reasons, restriction, account, customer, items, history, actions]
+      required: [id, version, state, reasons, restriction, applying, account, customer, items, history, actions]
       properties:
         id: { type: string, format: uuid }
         version:
@@ -1915,6 +2124,7 @@ components:
           maxItems: 3
           items: { $ref: "#/components/schemas/SuspensionReason" }
         restriction: { $ref: "#/components/schemas/Restriction" }
+        applying: { type: boolean, description: The network does not work as the state says yet }
         number: { type: string, example: "+9995550100" }
         iccid: { type: string, description: The number of the SIM card }
         accessRef: { type: string }
@@ -1937,7 +2147,7 @@ components:
           items: { $ref: "#/components/schemas/LineAction" }
     SubscriptionEntry:
       type: object
-      required: [id, state, reasons]
+      required: [id, state, reasons, applying]
       properties:
         id: { type: string, format: uuid }
         state: { $ref: "#/components/schemas/SubscriptionState" }
@@ -1947,6 +2157,7 @@ components:
           items: { $ref: "#/components/schemas/SuspensionReason" }
         number: { type: string }
         accessRef: { type: string }
+        applying: { type: boolean, description: The network does not work as the state says yet }
         offer: { type: string, description: "The name of the running offer, or of the last one" }
         terminateAt: { type: string, format: date-time }
     SubscriptionPage:
@@ -1957,6 +2168,161 @@ components:
           type: array
           maxItems: 100
           items: { $ref: "#/components/schemas/SubscriptionEntry" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    OrderState:
+      type: string
+      enum: [DRAFT, ACKNOWLEDGED, REJECTED, HELD, IN_PROGRESS, COMPLETED, PARTIAL, FAILED, CANCELLED, ASSESSING_CANCELLATION, PENDING_CANCELLATION]
+    OrderAction:
+      type: string
+      enum: [ADD, MODIFY, DELETE, NO_CHANGE, SET_STATE]
+    ChangeStart:
+      type: string
+      enum: [NOW, NEXT_CYCLE, ON_DATE]
+    NewOrder:
+      type: object
+      required: [accountId]
+      properties:
+        accountId: { type: string, format: uuid }
+    OrderItemWish:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [ADD, MODIFY, DELETE, NO_CHANGE] }
+        offeringVersionId: { type: string, format: uuid }
+        subscriptionId: { type: string, format: uuid, description: The line that changes. With ADD it is the line that gets an add-on. }
+        numberId: { type: string, format: uuid, description: Only for a new mobile line. Free or held by the caller. }
+        simId: { type: string, format: uuid, description: Only for a new mobile line }
+        accessRef: { type: string, minLength: 1, maxLength: 40, pattern: "^[A-Za-z0-9-]+$", description: Only for a new fixed line }
+        when: { type: string, enum: [NOW, NEXT_CYCLE], description: "When a change of the offer starts. Without it, now." }
+        "on": { type: string, format: date, description: "Only for DELETE: the last day of service, in the time zone of the account. Without it the line ends now." }
+    OrderItems:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/OrderItemWish" }
+    OrderRelease:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: Why the customer gets more credit. It is kept in the audit trail. }
+    OrderMoney:
+      type: object
+      required: [net, gross]
+      properties:
+        net: { type: string, example: "10.32" }
+        gross: { type: string, example: "12.38", description: With tax for display }
+    OrderPriceRow:
+      type: object
+      required: [itemId, from, now, monthly]
+      properties:
+        itemId: { type: string, format: uuid }
+        from: { type: string, format: date, description: The first day that counts }
+        until: { type: string, format: date, description: The first day of the next billing period. Missing when the change starts later. }
+        now: { $ref: "#/components/schemas/OrderMoney" }
+        monthly: { $ref: "#/components/schemas/OrderMoney" }
+    OrderPrice:
+      type: object
+      required: [rows, now, monthly]
+      properties:
+        rows:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/OrderPriceRow" }
+        now: { $ref: "#/components/schemas/OrderMoney" }
+        monthly: { $ref: "#/components/schemas/OrderMoney" }
+    OrderOffer:
+      type: object
+      required: [offeringVersionId, code, kind, name]
+      properties:
+        offeringVersionId: { type: string, format: uuid }
+        code: { type: string, example: LK-POST-20 }
+        kind: { $ref: "#/components/schemas/OfferingKind" }
+        name: { type: string, example: Field 20 }
+    OrderItem:
+      type: object
+      required: [id, action, when, state]
+      properties:
+        id: { type: string, format: uuid }
+        action: { $ref: "#/components/schemas/OrderAction" }
+        state: { type: string, enum: [DRAFT, OPEN, DONE, FAILED, CANCELLED] }
+        offer: { $ref: "#/components/schemas/OrderOffer" }
+        subscriptionId: { type: string, format: uuid }
+        line: { type: string, description: "The number of the line that changes, or its access" }
+        numberId: { type: string, format: uuid }
+        number: { type: string, example: "+9995550100" }
+        simId: { type: string, format: uuid }
+        iccid: { type: string }
+        accessRef: { type: string }
+        when: { $ref: "#/components/schemas/ChangeStart" }
+        "on": { type: string, format: date }
+        addReason: { $ref: "#/components/schemas/SuspensionReason" }
+        removeReason: { $ref: "#/components/schemas/SuspensionReason" }
+    OrderTask:
+      type: object
+      required: [id, itemId, kind, state, dependsOn]
+      properties:
+        id: { type: string, format: uuid }
+        itemId: { type: string, format: uuid }
+        kind: { type: string, enum: [RESERVE_RESOURCES, CREATE_SUBSCRIPTION, NETWORK_ACTIVATE, CONFIRM_ACTIVE, NETWORK_MODIFY, APPLY_CHANGE, APPLY_STATE, NETWORK_SET_STATE, NETWORK_DEACTIVATE, CONFIRM_TERMINATED, RELEASE_RESOURCES, NOTIFY] }
+        state: { type: string, enum: [PENDING, READY, RUNNING, DONE, FAILED, SKIPPED, COMPENSATED] }
+        dependsOn:
+          type: array
+          description: The tasks that come first
+          items: { type: string, format: uuid }
+        finishedAt: { type: string, format: date-time }
+    Order:
+      type: object
+      required: [id, version, state, channel, currency, account, customer, items, tasks, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        version:
+          type: string
+          description: The ETag without its quotes. Send it back in If-Match, in quotes, with a change.
+        number: { type: string, example: LK-O00001, description: Missing in a draft }
+        state: { $ref: "#/components/schemas/OrderState" }
+        holdReason: { type: string, enum: [CREDIT] }
+        channel: { $ref: "#/components/schemas/SalesChannel" }
+        currency: { type: string, example: EUR }
+        account: { $ref: "#/components/schemas/LineAccount" }
+        customer: { $ref: "#/components/schemas/LineCustomer" }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/OrderItem" }
+        price: { $ref: "#/components/schemas/OrderPrice" }
+        tasks:
+          type: array
+          description: The plan. A draft has none.
+          items: { $ref: "#/components/schemas/OrderTask" }
+        createdAt: { type: string, format: date-time }
+        submittedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+    OrderEntry:
+      type: object
+      required: [id, state, account, customer, currency, size, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        state: { $ref: "#/components/schemas/OrderState" }
+        holdReason: { type: string, enum: [CREDIT] }
+        account: { type: string, description: The number of the account }
+        customer: { type: string, description: The name of the customer }
+        currency: { type: string }
+        size: { type: integer, description: How many items it has }
+        monthly: { type: string, description: What it costs each month with tax. Missing before the price was worked out. }
+        createdAt: { type: string, format: date-time }
+        submittedAt: { type: string, format: date-time }
+    OrderPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/OrderEntry" }
         next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
     NumberState:
       type: string
@@ -2051,6 +2417,21 @@ components:
             lines:
               type: array
               items: { $ref: "#/components/schemas/LineLeft" }
+    ProblemWithOrder:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            errors:
+              type: array
+              items: { $ref: "#/components/schemas/FieldError" }
+            orderId: { type: string, format: uuid }
+            shown: { $ref: "#/components/schemas/OrderPrice" }
+            current: { $ref: "#/components/schemas/OrderPrice" }
+            numbers:
+              type: array
+              maxItems: 3
+              items: { $ref: "#/components/schemas/PhoneNumber" }
     ProblemWithMatches:
       allOf:
         - $ref: "#/components/schemas/Problem"

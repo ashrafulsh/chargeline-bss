@@ -27,7 +27,7 @@ class AccountTable {
         'id', a.id, 'customerId', a.customer_id, 'customerName', c.display_name,
         'version', a.row_version, 'number', a.number, 'kind', a.kind, 'currency', a.currency,
         'zone', a.zone, 'cycleDay', a.cycle_day, 'nextCycleDay', a.next_cycle_day,
-        'nextCycleFrom', a.next_cycle_from, 'paymentTermsDays', a.payment_terms_days,
+        'nextCycleFrom', a.next_cycle_from, 'cycleFrom', a.cycle_from, 'paymentTermsDays', a.payment_terms_days,
         'creditLimit', trim_scale(a.credit_limit), 'segment', a.segment, 'risk', a.risk,
         'state', a.state, 'openedAt', a.opened_at, 'closedAt', a.closed_at)
       """;
@@ -62,7 +62,7 @@ class AccountTable {
 
   Optional<BillingAccount> accountToChange(UUID id) {
     return database
-        .sql("select id from billing_account where id = ? for update")
+        .sql("select id from billing_account where id = ? for no key update")
         .param(id)
         .query(UUID.class)
         .optional()
@@ -73,12 +73,20 @@ class AccountTable {
     return database
         .sql(
             """
-            select coalesce(bool_or(state not in ('TERMINATED', 'CANCELLED')), false) as living,
+            select coalesce(bool_or(state not in ('TERMINATED', 'CANCELLED')), false)
+                     or exists (
+                       select 1
+                         from product_order r
+                         join product_order_item i
+                           on i.tenant_id = r.tenant_id and i.order_id = r.id
+                        where r.billing_account_id = :account and r.state in %s
+                          and i.action = 'ADD' and i.subscription_id is null) as living,
                    coalesce(bool_or(activated_at is not null), false) as ever_active
               from subscription
-             where billing_account_id = ?
-            """)
-        .param(account)
+             where billing_account_id = :account
+            """
+                .formatted(OrderTable.OPEN))
+        .param("account", account)
         .query(Lines.class)
         .single();
   }
@@ -133,7 +141,10 @@ class AccountTable {
         .sql(
             """
             update billing_account
-               set row_version = row_version + 1, cycle_day = :cycleDay,
+               set row_version = row_version + 1,
+                   cycle_from =
+                     case when cycle_day = :cycleDay then cycle_from else next_cycle_from end,
+                   cycle_day = :cycleDay,
                    next_cycle_day = :nextCycleDay, next_cycle_from = :nextCycleFrom,
                    payment_terms_days = :paymentTerms, credit_limit = :creditLimit,
                    segment = :segment, risk = :risk, state = :state,
