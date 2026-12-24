@@ -12,6 +12,7 @@ import java.net.URI;
 import java.text.ParseException;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,8 @@ class AuthController {
   AuthController(MeterRegistry metrics, Operators operators) {
     this.metrics = metrics;
     this.operators = operators;
+    Stream.of("sessions", "unavailable")
+        .forEach(reason -> metrics.counter("cl.login", "result", reason));
   }
 
   @GetMapping("/auth/me")

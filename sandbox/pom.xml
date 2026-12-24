@@ -26,6 +26,10 @@
     </dependency>
     <dependency>
       <groupId>dev.chargeline</groupId>
+      <artifactId>platform-telemetry</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.chargeline</groupId>
       <artifactId>platform-test</artifactId>
       <scope>test</scope>
     </dependency>

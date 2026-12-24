@@ -24,6 +24,7 @@
   <modules>
     <module>platform/platform-core</module>
     <module>platform/platform-test</module>
+    <module>platform/platform-telemetry</module>
     <module>platform/platform-web</module>
     <module>platform/platform-messaging</module>
     <module>rating-kernel</module>
@@ -51,6 +52,7 @@
     <license-maven-plugin.version>2.10.1</license-maven-plugin.version>
     <lz4.version>1.16.0</lz4.version>
     <snappy.version>1.1.10.12</snappy.version>
+    <datasource-micrometer.version>2.3.1</datasource-micrometer.version>
     <argLine>-Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1</argLine>
     <coverage.minimum>0.80</coverage.minimum>
     <mutation.minimum>85</mutation.minimum>
@@ -76,6 +78,11 @@
         <version>${snappy.version}</version>
       </dependency>
       <dependency>
+        <groupId>net.ttddyy.observation</groupId>
+        <artifactId>datasource-micrometer-spring-boot</artifactId>
+        <version>${datasource-micrometer.version}</version>
+      </dependency>
+      <dependency>
         <groupId>dev.chargeline</groupId>
         <artifactId>platform-core</artifactId>
         <version>${project.version}</version>
@@ -83,6 +90,11 @@
       <dependency>
         <groupId>dev.chargeline</groupId>
         <artifactId>platform-test</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.chargeline</groupId>
+        <artifactId>platform-telemetry</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

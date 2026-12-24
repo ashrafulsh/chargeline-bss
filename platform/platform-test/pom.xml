@@ -25,6 +25,10 @@
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
     </dependency>
     <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-sdk-testing</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
     </dependency>
@@ -51,7 +55,7 @@
           <excludes>
             <exclude>dev/chargeline/platform/test/ChildJvm*</exclude>
             <exclude>dev/chargeline/platform/test/ContainerJvm*</exclude>
-            <exclude>dev/chargeline/platform/test/EndpointRefusals*</exclude>
+            <exclude>dev/chargeline/platform/test/Endpoint*</exclude>
             <exclude>dev/chargeline/platform/test/HealthContract*</exclude>
             <exclude>dev/chargeline/platform/test/LayerRules*</exclude>
             <exclude>dev/chargeline/platform/test/KeycloakAdmin*</exclude>
@@ -59,6 +63,7 @@
             <exclude>dev/chargeline/platform/test/LocalLogin*</exclude>
             <exclude>dev/chargeline/platform/test/LocalPostgres*</exclude>
             <exclude>dev/chargeline/platform/test/LocalServices*</exclude>
+            <exclude>dev/chargeline/platform/test/NoPersonalDataInLogs*</exclude>
             <exclude>dev/chargeline/platform/test/OpenApiContract*</exclude>
             <exclude>dev/chargeline/platform/test/Pauses*</exclude>
             <exclude>dev/chargeline/platform/test/PinnedImages*</exclude>

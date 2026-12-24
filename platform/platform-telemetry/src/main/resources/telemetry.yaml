@@ -1,0 +1,44 @@
+spring:
+  main:
+    banner-mode: "off"
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    org.apache.coyote.http11.Http11Processor: warn
+    org.apache.tomcat.util.http: warn
+    "[org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/].[dispatcherServlet]]": "off"
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: error
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+    propagation:
+      type: w3c
+    baggage:
+      enabled: false
+    export:
+      otlp:
+        enabled: ${TELEMETRY_ENABLED:false}
+  logging:
+    export:
+      enabled: false
+  opentelemetry:
+    otlp:
+      endpoint: ${TELEMETRY_ADDRESS:http://127.0.0.1:21019}
+  otlp:
+    metrics:
+      export:
+        enabled: ${TELEMETRY_ENABLED:false}
+        step: 30s
+        base-time-unit: seconds
+  observations:
+    enable:
+      spring.security: false
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 50ms,100ms,200ms,400ms,1s,2s,5s
+jdbc:
+  includes: query

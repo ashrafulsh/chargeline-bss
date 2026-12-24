@@ -19,7 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 3)
 class WithoutSessions extends OncePerRequestFilter {
 
   private static final Logger LOG = LoggerFactory.getLogger(WithoutSessions.class);
