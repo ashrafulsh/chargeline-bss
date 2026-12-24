@@ -3,6 +3,8 @@ import { useId, useState, type ReactNode } from 'react'
 import { asFailure, type Failure } from './failure'
 import { focus } from './focus'
 
+const MOST_FAULTS = 20
+
 interface ConfirmActionProps {
   action: string
   object: string
@@ -19,7 +21,20 @@ interface ConfirmActionProps {
 }
 
 export function ConfirmAction(props: ConfirmActionProps) {
-  const { action, object, name, effect, askReason = false, safe = false, blocked = false, disabled = false, keep = 'Keep it', focused = false, onClosed, onConfirm } = props
+  const {
+    action,
+    object,
+    name,
+    effect,
+    askReason = false,
+    safe = false,
+    blocked = false,
+    disabled = false,
+    keep = 'Keep it',
+    focused = false,
+    onClosed,
+    onConfirm,
+  } = props
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [running, setRunning] = useState(false)
@@ -89,9 +104,17 @@ export function ConfirmAction(props: ConfirmActionProps) {
           </div>
         ) : null}
         {failure ? (
-          <p role="alert" className="cl-danger">
-            {failure.message}
-          </p>
+          <div role="alert">
+            <p className="cl-danger">{failure.message}</p>
+            {failure.faults?.length ? (
+              <ul>
+                {failure.faults.slice(0, MOST_FAULTS).map(({ pointer, detail }) => (
+                  <li key={`${pointer} ${detail}`}>{detail}</li>
+                ))}
+              </ul>
+            ) : null}
+            {(failure.faults?.length ?? 0) > MOST_FAULTS ? <p>{`These are the first ${String(MOST_FAULTS)}, there are more.`}</p> : null}
+          </div>
         ) : null}
       </Modal>
     </>

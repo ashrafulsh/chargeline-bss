@@ -64,12 +64,20 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: '/console/customers', lazy: async () => ({ Component: (await import('./customers/CustomersPage')).CustomersPage }) },
                   { path: '/console/customers/:id', lazy: async () => ({ Component: (await import('./customers/CustomerPage')).CustomerPage }) },
+                  { path: '/console/subscriptions/:id', lazy: async () => ({ Component: (await import('./lines/LinePage')).LinePage }) },
                 ],
               },
               {
                 element: <Needs permission="customer.write" />,
                 children: [
                   { path: '/console/customers/new', lazy: async () => ({ Component: (await import('./customers/NewCustomerPage')).NewCustomerPage }) },
+                ],
+              },
+              {
+                element: <Needs permission="order.create" />,
+                children: [
+                  { path: '/console/resources/numbers', lazy: async () => ({ Component: (await import('./lines/StockPages')).NumbersPage }) },
+                  { path: '/console/resources/sims', lazy: async () => ({ Component: (await import('./lines/StockPages')).SimsPage }) },
                 ],
               },
               {

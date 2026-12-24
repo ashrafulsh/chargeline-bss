@@ -8,7 +8,7 @@ const USERS = '/api/commerce/v1/users'
 test('an agent sees the operator, no list of logins, and gets no answer about it', async ({ page }) => {
   await signIn(page, 'nadia.agent')
   await expect(page.getByRole('banner').getByText('Larkfield')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Customers', 'Catalog'])
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Customers', 'Catalog', 'Phone numbers', 'SIM cards'])
   await page.goto('/console/users')
   await expect(page.getByText('You may not open this page')).toBeVisible()
   await expect(page.getByText('user.manage')).toBeVisible()
