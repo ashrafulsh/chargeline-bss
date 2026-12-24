@@ -90,7 +90,7 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   private void requirePermission(HandlerMethod handler) {
     RequiresPermission required = handler.getMethodAnnotation(RequiresPermission.class);
     if (required != null) {
-      permissions.require(required.value());
+      permissions.require(required.value(), required.partToo());
     } else if (!handler.hasMethodAnnotation(SignedInIsEnough.class)) {
       throw new IllegalStateException(handler + " does not say who may call it");
     }

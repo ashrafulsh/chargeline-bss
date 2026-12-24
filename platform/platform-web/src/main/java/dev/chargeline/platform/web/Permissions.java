@@ -20,8 +20,20 @@ public final class Permissions {
   }
 
   public void require(Permission permission) {
+    require(permission, false);
+  }
+
+  void require(Permission permission, boolean partToo) {
+    List<String> roles = rolesOf(token());
     Optional<String> role =
-        rolesOf(token()).stream().filter(held -> permission.isHeldBy(List.of(held))).findFirst();
+        roles.stream()
+            .filter(held -> permission.isHeldBy(List.of(held)))
+            .findFirst()
+            .or(
+                () ->
+                    roles.stream()
+                        .filter(held -> partToo && permission.isHeldForAPartBy(List.of(held)))
+                        .findFirst());
     if (role.isPresent()) {
       Caller.actsAs(role.get());
       return;

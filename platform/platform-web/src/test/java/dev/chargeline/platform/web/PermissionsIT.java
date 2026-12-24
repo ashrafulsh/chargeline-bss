@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.TestIdentity;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,6 +72,33 @@ class PermissionsIT {
     refused(
         call(HttpMethod.GET, "/probe/guarded/1", "", IDENTITY.staff(LARKFIELD, "customer")),
         "customer.read");
+  }
+
+  @Test
+  void anEndpointThatAsksForThePartOpensToItAndKnowsWhoCame() {
+    for (String role : List.of("customer", "partner-api", "agent")) {
+      call(HttpMethod.GET, "/probe/open-for-a-part", "", IDENTITY.staff(LARKFIELD, role))
+          .expectStatus()
+          .isOk()
+          .expectBody(String.class)
+          .isEqualTo(role);
+    }
+    call(
+            HttpMethod.GET,
+            "/probe/open-for-a-part",
+            "",
+            IDENTITY.staff(LARKFIELD, "customer", "agent"))
+        .expectStatus()
+        .isOk()
+        .expectBody(String.class)
+        .isEqualTo("agent");
+    refused(
+        call(
+            HttpMethod.GET,
+            "/probe/open-for-a-part",
+            "",
+            IDENTITY.staff(LARKFIELD, "platform-admin")),
+        "catalog.read");
   }
 
   @Test

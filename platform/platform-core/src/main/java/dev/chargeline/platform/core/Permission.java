@@ -18,9 +18,8 @@ public enum Permission {
           "billing-operator",
           "finance-controller",
           "ra-analyst",
-          "auditor",
-          "partner-api"),
-      Set.of("customer")),
+          "auditor"),
+      Set.of("customer", "partner-api")),
   CATALOG_WRITE("catalog.write", Set.of("catalog-manager"), Set.of()),
   CATALOG_PUBLISH("catalog.publish", Set.of("catalog-manager"), Set.of()),
   CUSTOMER_READ(
@@ -168,12 +167,13 @@ public enum Permission {
     return roles.stream().anyMatch(wholeTenant::contains);
   }
 
+  public boolean isHeldForAPartBy(Collection<String> roles) {
+    return roles.stream().anyMatch(partOnly::contains);
+  }
+
   public static List<String> codesOf(Collection<String> roles) {
     return Arrays.stream(values())
-        .filter(
-            permission ->
-                permission.isHeldBy(roles)
-                    || roles.stream().anyMatch(permission.partOnly::contains))
+        .filter(permission -> permission.isHeldBy(roles) || permission.isHeldForAPartBy(roles))
         .map(Permission::code)
         .toList();
   }

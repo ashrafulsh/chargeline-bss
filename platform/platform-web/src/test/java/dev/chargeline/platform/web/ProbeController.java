@@ -103,6 +103,13 @@ class ProbeController {
     return seen();
   }
 
+  @TenantSource(Kind.TOKEN)
+  @RequiresPermission(value = Permission.CATALOG_READ, partToo = true)
+  @GetMapping("/open-for-a-part")
+  String openForAPart() {
+    return Caller.current().orElseThrow().role();
+  }
+
   @TenantSource(Kind.PLATFORM)
   @RequiresPermission(Permission.OPS_REINDEX)
   @PostMapping("/platform/guarded")

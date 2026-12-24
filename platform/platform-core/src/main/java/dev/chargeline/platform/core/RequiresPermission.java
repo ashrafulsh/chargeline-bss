@@ -10,4 +10,6 @@ import java.lang.annotation.Target;
 public @interface RequiresPermission {
 
   Permission value();
+
+  boolean partToo() default false;
 }
