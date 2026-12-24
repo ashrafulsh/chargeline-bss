@@ -4,7 +4,7 @@
 
 - The page "Audit trail" answers "The trail is not whole" after "Check the trail", with a service and the number of an entry.
 - `scripts/verify-audit.sh` prints `BROKEN at <number>: <what>` and ends with 1.
-- The metric `cl_audit_findings_total` is above 0. The log of insight says which chain of which operator broke, and where.
+- The alert "The audit trail is not whole" fires. It ends by itself 24 hours after the last finding, whether or not somebody looked. The log of insight says which chain of which operator broke, and where.
 
 This is a security incident until the opposite is proven. Somebody with the rights of the database owner may have changed the trail.
 

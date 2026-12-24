@@ -67,7 +67,8 @@ final class DeadLetterQueues {
             queue.name(),
             null,
             null,
-            textOf(letter));
+            textOf(letter),
+            null);
     if (broker.send(List.of(job)).isEmpty()) {
       throw new AmqpTimeoutException("the job was not taken back");
     }

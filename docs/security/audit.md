@@ -12,6 +12,7 @@ Every change in Chargeline leaves an entry that says who changed what, when and 
 | `reason` | the words of the person, where the page asks for them |
 | `source_ip` | the address of the browser as the gateway saw it. What the browser claims in `X-Forwarded-For` is thrown away. A service believes this header from private addresses, so only the gateway may be able to reach its port |
 | `before`, `after` | only the fields that changed |
+| `trace_id` | the trace of the request, see [observability.md](../observability.md). The caller chooses this id, so it helps to look around and proves nothing |
 | `at` | the clock of the database, never the clock of a caller |
 
 A sensitive value is kept as `*** 1f0c…`. The letters after the stars are an HMAC with the secret `audit_key`, so two entries show whether a value is the same without showing the value. They can be compared within one operator and one field only. A sensitive value inside a list or an object is kept as `***` alone, so keep it at the top.

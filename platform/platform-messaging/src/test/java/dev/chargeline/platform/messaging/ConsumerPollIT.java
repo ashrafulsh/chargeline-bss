@@ -40,6 +40,7 @@ class ConsumerPollIT extends MessagingTest {
 
   @Autowired private RoundTrips trips;
   @Autowired private EventWork work;
+  @Autowired private Traces traces;
   @Autowired private EventConsumer recorder;
   @Autowired private DeadLetterTopics dead;
 
@@ -198,7 +199,8 @@ class ConsumerPollIT extends MessagingTest {
             work,
             dead,
             List.of(Duration.ofMillis(10)),
-            Duration.ofSeconds(1));
+            Duration.ofSeconds(1),
+            traces);
     List<ConsumerRecord<String, String>> two = records(freshKey(), 0, 2);
 
     poll(listener, two);
@@ -244,7 +246,7 @@ class ConsumerPollIT extends MessagingTest {
 
   private PollListener listener() {
     return new PollListener(
-        recorder, work, dead, List.of(Duration.ofMillis(10)), Duration.ofSeconds(1));
+        recorder, work, dead, List.of(Duration.ofMillis(10)), Duration.ofSeconds(1), traces);
   }
 
   private static Map<TopicPartition, OffsetAndMetadata> poll(

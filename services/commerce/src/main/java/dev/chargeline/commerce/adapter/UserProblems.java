@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @RestControllerAdvice(assignableTypes = UserController.class)
 class UserProblems {
@@ -29,10 +30,18 @@ class UserProblems {
 
   @ExceptionHandler({RestClientException.class, OAuth2AuthorizationException.class})
   ProblemDetail loginServiceAway(RuntimeException outage) {
-    LOG.warn("the login service did not do what was asked", outage);
+    LOG.warn("the login service did not do what was asked: {}", kindOf(outage));
     return Problems.of(
         HttpStatus.SERVICE_UNAVAILABLE,
         "login.unavailable",
         "The login service does not answer. Try again in a moment.");
+  }
+
+  private static Object kindOf(RuntimeException outage) {
+    return switch (outage) {
+      case RestClientResponseException answered -> answered.getStatusCode();
+      case OAuth2AuthorizationException refused -> refused.getError().getErrorCode();
+      default -> outage.getClass().getSimpleName();
+    };
   }
 }

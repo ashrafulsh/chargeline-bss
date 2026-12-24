@@ -45,7 +45,7 @@ For a row the `ETag` is its version. A staff login has no row here, so it is mad
 
 ## Refusals
 
-Every refusal is a problem document (`application/problem+json`). When a rule of Chargeline refused, `type` starts with `urn:chargeline:problem:` and `detail` is a sentence a person can use. Faults of single fields are in `errors`, each with a `pointer` to the field and a `detail`.
+Every refusal is a problem document (`application/problem+json`). When a rule of Chargeline refused, `type` starts with `urn:chargeline:problem:` and `detail` is a sentence a person can use. Faults of single fields are in `errors`, each with a `pointer` to the field and a `detail`. `traceId` names the request in the logs and traces.
 
 A text with a character that PostgreSQL cannot keep (the NUL character) is refused with 400 `text-invalid`, in a body and in a search. No service has to check for it.
 

@@ -15,6 +15,10 @@ x-service: &service
   tmpfs: ["/tmp:size=64m,mode=1777"]
   networks: [inside]
 
+x-telemetry: &telemetry
+  TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}
+  TELEMETRY_ADDRESS: http://otel-lgtm:4318
+
 x-service-health: &service-health
   interval: 5s
   timeout: 3s
@@ -30,6 +34,7 @@ services:
     ports: ["127.0.0.1:21000:21000"]
     networks: [inside, outside]
     environment:
+      <<: *telemetry
       COMMERCE_ADDRESS: commerce:21001
       CHARGING_ADDRESS: charging:21002
       MEDIATION_ADDRESS: mediation:21004
@@ -54,6 +59,7 @@ services:
     ports: ["127.0.0.1:21001:21001"]
     networks: [inside, outside]
     environment:
+      <<: *telemetry
       SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
       RABBITMQ_ADDRESS: rabbitmq:5672
@@ -77,6 +83,7 @@ services:
     ports: ["127.0.0.1:21002:21002"]
     networks: [inside, outside]
     environment:
+      <<: *telemetry
       SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
       RABBITMQ_ADDRESS: rabbitmq:5672
@@ -98,6 +105,7 @@ services:
     mem_limit: 448m
     ports: ["127.0.0.1:21004:21004"]
     environment:
+      <<: *telemetry
       SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
       RABBITMQ_ADDRESS: rabbitmq:5672
@@ -120,6 +128,7 @@ services:
     ports: ["127.0.0.1:21005:21005"]
     networks: [inside, outside]
     environment:
+      <<: *telemetry
       SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
       RABBITMQ_ADDRESS: rabbitmq:5672
@@ -142,12 +151,14 @@ services:
     ports: ["127.0.0.1:21006:21006"]
     networks: [inside, outside]
     environment:
+      <<: *telemetry
       SPRING_PROFILES_ACTIVE: demo
       POSTGRES_ADDRESS: postgres:5432
       RABBITMQ_ADDRESS: rabbitmq:5672
       KAFKA_ADDRESS: kafka:9092
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
       AUDIT_ANCHORS: /anchors
+      TRACE_ADDRESS: 'http://localhost:21017/explore?schemaVersion=1&orgId=1&panes={"t":{"datasource":"tempo","queries":[{"refId":"A","datasource":{"type":"tempo","uid":"tempo"},"queryType":"traceql","query":"{traceId}"}],"range":{"from":"now-24h","to":"now"}}}'
     volumes: ["../../.local/audit-anchors:/anchors"]
     secrets: [postgres_insight_owner, postgres_insight_app, cursor_key, audit_key, rabbitmq_password]
     depends_on:
@@ -354,7 +365,17 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: $$__file{/run/secrets/grafana_admin}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      PROMETHEUS_EXTRA_ARGS: --storage.tsdb.retention.size=64MB
+      TEMPO_EXTRA_ARGS: --backend-scheduler.provider.work.compaction.block-retention=24h --backend-worker.compaction.block-retention=24h
     secrets: [grafana_admin]
+    volumes:
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/grafana-dashboards.yaml:ro
+      - ./grafana/dashboards:/otel-lgtm/chargeline-dashboards:ro
+      - ./grafana/alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/alerts.yaml:ro
     tmpfs: ["/tmp:size=64m,mode=1777", "/data:size=256m,uid=1000,gid=0", "/var/tempo:size=128m,uid=1000,gid=0"]
     healthcheck:
       test: ["CMD-SHELL", "curl -sf -u admin:$$(cat /run/secrets/grafana_admin) http://127.0.0.1:3000/api/user"]

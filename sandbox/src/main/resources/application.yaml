@@ -3,6 +3,8 @@ server:
 spring:
   application:
     name: sandbox
+  config:
+    import: classpath:telemetry.yaml
 management:
   endpoints:
     web:

@@ -44,7 +44,7 @@ class Operators {
       throw Problems.refusal(
           HttpStatus.FORBIDDEN, "tenant.not-active", "This operator is not active.");
     } catch (RestClientException outage) {
-      LOG.warn("the operator of a person cannot be read: {}", outage.getMessage());
+      LOG.warn("the operator of a person cannot be read: {}", outage.getClass().getSimpleName());
       throw Problems.serviceUnavailable();
     }
   }

@@ -29,6 +29,7 @@ final class Relay implements Runnable {
       """
       with waiting as materialized (
         select id, event_id, target, event_key, partition_no,
+               headers->>'traceparent' as traceparent,
                jsonb_build_object('id', event_id, 'type', type, 'schemaVersion', schema_version,
                  'tenantId', tenant_id, 'occurredAt',
                  to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
@@ -39,7 +40,7 @@ final class Relay implements Runnable {
          limit ?),
       measured as (
         select *, sum(octet_length(body)) over (order by id) as bytes from waiting)
-      select id, event_id, target, event_key, partition_no, body, bytes >= ?
+      select id, event_id, target, event_key, partition_no, body, traceparent, bytes >= ?
         from measured
        where bytes - octet_length(body) < ?
        order by id
@@ -141,8 +142,9 @@ final class Relay implements Runnable {
                   row.getString(3),
                   row.getString(4),
                   row.getObject(5, Integer.class),
-                  row.getString(6)));
-          enough = row.getBoolean(7);
+                  row.getString(6),
+                  row.getString(7)));
+          enough = row.getBoolean(8);
         }
       }
       return new Batch(rows, enough || rows.size() == BATCH);

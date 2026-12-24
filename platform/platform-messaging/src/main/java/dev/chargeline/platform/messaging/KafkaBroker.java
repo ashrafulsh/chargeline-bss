@@ -1,5 +1,6 @@
 package dev.chargeline.platform.messaging;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -19,10 +20,12 @@ final class KafkaBroker implements Broker {
 
   private final KafkaTemplate<String, String> kafka;
   private final KafkaAdmin admin;
+  private final Traces traces;
 
-  KafkaBroker(KafkaTemplate<String, String> kafka, KafkaAdmin admin) {
+  KafkaBroker(KafkaTemplate<String, String> kafka, KafkaAdmin admin, Traces traces) {
     this.kafka = kafka;
     this.admin = admin;
+    this.traces = traces;
   }
 
   @Override
@@ -32,14 +35,19 @@ final class KafkaBroker implements Broker {
 
   @Override
   public Set<Long> send(List<Row> rows) {
+    return traces.sending(DESTINATION, rows, this::sendAll);
+  }
+
+  private Set<Long> sendAll(List<Row> rows) {
     Sends sends = new Sends();
     try {
       for (Row row : rows) {
-        sends.add(
-            row.id(),
-            kafka
-                .send(new ProducerRecord<>(row.target(), row.partition(), row.key(), row.body()))
-                .thenApply(stored -> true));
+        ProducerRecord<String, String> event =
+            new ProducerRecord<>(row.target(), row.partition(), row.key(), row.body());
+        if (row.traceparent() != null) {
+          event.headers().add(Traces.HEADER, row.traceparent().getBytes(StandardCharsets.US_ASCII));
+        }
+        sends.add(row.id(), kafka.send(event).thenApply(stored -> true));
       }
     } catch (KafkaException away) {
       LOG.warn("Kafka takes no events: {}", away.getClass().getSimpleName());

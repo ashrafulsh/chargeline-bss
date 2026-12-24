@@ -1,5 +1,6 @@
 package dev.chargeline.platform.messaging;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.header.Header;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,6 +41,7 @@ final class PollListener {
   private final DeadLetterTopics dead;
   private final List<Duration> retries;
   private final Duration strictRetry;
+  private final Traces traces;
   private final Map<TopicPartition, Stop> stops = new ConcurrentHashMap<>();
 
   PollListener(
@@ -46,12 +49,14 @@ final class PollListener {
       EventWork work,
       DeadLetterTopics dead,
       List<Duration> retries,
-      Duration strictRetry) {
+      Duration strictRetry,
+      Traces traces) {
     this.consumer = consumer;
     this.work = work;
     this.dead = dead;
     this.retries = retries;
     this.strictRetry = strictRetry;
+    this.traces = traces;
   }
 
   long stoppedPartitions() {
@@ -90,18 +95,19 @@ final class PollListener {
 
   private void handleTogether(
       UUID tenant, List<Received> batch, Map<TopicPartition, Stop> earlier) {
-    try {
-      work.process(consumer, tenant, batch.stream().map(Received::event).toList());
-    } catch (RuntimeException failure) {
-      if (work.isOutage(failure)) {
-        LOG.warn("{} waits for the database", consumer.name());
-        batch.forEach(received -> stop(received, 0, DURING_AN_OUTAGE));
-      } else if (batch.size() == 1) {
-        failed(batch.getFirst(), 1, failure);
-      } else {
-        batch.forEach(received -> handleAlone(received, earlier));
-      }
-    }
+    traced(
+        batch,
+        () -> work.process(consumer, tenant, batch.stream().map(Received::event).toList()),
+        failure -> {
+          if (work.isOutage(failure)) {
+            LOG.warn("{} waits for the database", consumer.name());
+            batch.forEach(received -> stop(received, 0, DURING_AN_OUTAGE));
+          } else if (batch.size() == 1) {
+            failed(batch.getFirst(), 1, failure);
+          } else {
+            batch.forEach(received -> handleAlone(received, earlier));
+          }
+        });
   }
 
   private void handleAlone(Received received, Map<TopicPartition, Stop> earlier) {
@@ -111,19 +117,39 @@ final class PollListener {
     ConsumerRecord<String, String> record = received.record();
     Stop stop = earlier.get(received.partition());
     int tries = stop != null && stop.offset() == record.offset() ? stop.tries() : 0;
-    try {
-      if (received.event() == null) {
-        Envelope.read(record.value());
-      }
-      work.process(consumer, received.event().tenantId(), List.of(received.event()));
-    } catch (RuntimeException failure) {
-      if (work.isOutage(failure)) {
-        LOG.warn("{} waits for the database", consumer.name());
-        stop(received, tries, DURING_AN_OUTAGE);
-      } else {
-        failed(received, tries + 1, failure);
-      }
-    }
+    traced(
+        List.of(received),
+        () -> {
+          Envelope event =
+              received.event() == null ? Envelope.read(record.value()) : received.event();
+          work.process(consumer, event.tenantId(), List.of(event));
+        },
+        failure -> {
+          if (work.isOutage(failure)) {
+            LOG.warn("{} waits for the database", consumer.name());
+            stop(received, tries, DURING_AN_OUTAGE);
+          } else {
+            failed(received, tries + 1, failure);
+          }
+        });
+  }
+
+  private void traced(
+      List<Received> batch, Runnable handle, java.util.function.Consumer<RuntimeException> failed) {
+    traces.handling(
+        KafkaBroker.DESTINATION,
+        batch.getFirst().record().topic(),
+        consumer.name(),
+        batch.stream().map(received -> traceparent(received.record())).toList(),
+        handle,
+        failed);
+  }
+
+  private static String traceparent(ConsumerRecord<String, String> record) {
+    Header header = record.headers().lastHeader(Traces.HEADER);
+    return header == null || header.value() == null
+        ? null
+        : new String(header.value(), StandardCharsets.US_ASCII);
   }
 
   private void failed(Received received, int tries, RuntimeException failure) {

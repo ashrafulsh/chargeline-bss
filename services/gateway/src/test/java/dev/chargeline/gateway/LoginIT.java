@@ -32,9 +32,12 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 class LoginIT extends GatewayTest {
@@ -384,11 +387,19 @@ class LoginIT extends GatewayTest {
   }
 
   @Test
-  void withoutSessionsTheLoginSaysWhyAndThePagesStillOpen() {
+  @ExtendWith(OutputCaptureExtension.class)
+  void withoutSessionsTheLoginSaysWhyAndThePagesStillOpen(CapturedOutput output) {
     signIn();
     LocalLogin.pauseRedis();
 
     refused(browser.get(CALL), 503, "sessions.unavailable");
+    await()
+        .untilAsserted(
+            () ->
+                assertThat(output.getOut().lines().filter(line -> line.contains("\"traceId\"")))
+                    .anyMatch(line -> line.contains("the session store does not answer"))
+                    .anyMatch(line -> line.contains("\"status\":503"))
+                    .noneMatch(line -> line.contains("\"status\":500")));
     assertThat(TestBrowser.target(browser.get(GATEWAY + "/auth/login")))
         .isEqualTo(GATEWAY + "/login?reason=sessions");
     assertThat(browser.get(GATEWAY + "/login?reason=sessions").statusCode()).isEqualTo(200);

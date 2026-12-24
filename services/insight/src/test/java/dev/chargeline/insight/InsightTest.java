@@ -28,7 +28,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
-    properties = "chargeline.insight.anchors=target/audit-anchors")
+    properties = {
+      "chargeline.insight.anchors=target/audit-anchors",
+      "chargeline.insight.trace-address=http://tracing.test/find?id={traceId}"
+    })
 @AutoConfigureRestTestClient
 @Import(RoundTrips.class)
 @ContextConfiguration(initializers = LocalServices.class)

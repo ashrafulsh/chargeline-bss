@@ -1,6 +1,7 @@
 package dev.chargeline.platform.messaging;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,12 +17,13 @@ final class JobWorkers implements SmartLifecycle {
 
   private final List<SimpleMessageListenerContainer> containers;
 
-  JobWorkers(List<JobWorker> workers, EventWork work, ConnectionFactory rabbit) {
-    this.containers = workers.stream().map(worker -> container(worker, work, rabbit)).toList();
+  JobWorkers(List<JobWorker> workers, EventWork work, ConnectionFactory rabbit, Traces traces) {
+    this.containers =
+        workers.stream().map(worker -> container(worker, work, rabbit, traces)).toList();
   }
 
   private static SimpleMessageListenerContainer container(
-      JobWorker worker, EventWork work, ConnectionFactory rabbit) {
+      JobWorker worker, EventWork work, ConnectionFactory rabbit, Traces traces) {
     String queue = worker.queue().name();
     SimpleMessageListenerContainer container = new SimpleMessageListenerContainer(rabbit);
     container.setQueueNames(queue);
@@ -32,16 +34,22 @@ final class JobWorkers implements SmartLifecycle {
     container.setMessageListener(
         message -> {
           String id = message.getMessageProperties().getMessageId();
-          try {
-            work.process(
-                worker, Envelope.read(new String(message.getBody(), StandardCharsets.UTF_8)));
-          } catch (MessageRefused refused) {
-            LOG.error("{} refuses job {}: {}", queue, id, refused.getMessage());
-            throw new AmqpRejectAndDontRequeueException(refused.getMessage());
-          } catch (RuntimeException failure) {
-            LOG.warn("{} failed on job {}", queue, id, failure);
-            throw failure;
-          }
+          traces.handling(
+              RabbitBroker.DESTINATION,
+              queue,
+              queue,
+              Collections.singletonList(message.getMessageProperties().getHeader(Traces.HEADER)),
+              () ->
+                  work.process(
+                      worker, Envelope.read(new String(message.getBody(), StandardCharsets.UTF_8))),
+              failure -> {
+                if (failure instanceof MessageRefused) {
+                  LOG.error("{} refuses job {}: {}", queue, id, failure.getMessage());
+                  throw new AmqpRejectAndDontRequeueException(failure.getMessage());
+                }
+                LOG.warn("{} failed on job {}", queue, id, failure);
+                throw failure;
+              });
         });
     container.afterPropertiesSet();
     return container;

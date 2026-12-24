@@ -23,12 +23,12 @@ class MonthCrossingIT extends MessagingTest {
   void everyMonthHasItsOwnPartitionAndTheRestIsNeverLost() {
     List<String> moments =
         List.of(
-            "2027-01-31T22:59:00Z",
-            "2027-02-01T00:01:00Z",
-            "2027-03-01T00:00:00Z",
-            "2027-04-30T23:59:59.999999Z",
-            "2027-05-15T12:00:00Z",
-            "2027-06-30T23:00:00Z");
+            "2057-01-31T22:59:00Z",
+            "2057-02-01T00:01:00Z",
+            "2057-03-01T00:00:00Z",
+            "2057-04-30T23:59:59.999999Z",
+            "2057-05-15T12:00:00Z",
+            "2057-06-30T23:00:00Z");
     for (String moment : moments) {
       at(moment).ensure();
       UUID row = happened(moment);
@@ -37,25 +37,25 @@ class MonthCrossingIT extends MessagingTest {
     }
     assertThat(outside()).isZero();
 
-    UUID early = happened("2027-12-31T23:30:00Z");
+    UUID early = happened("2057-12-31T23:30:00Z");
     assertThat(partitionOf(early)).isEqualTo("probe_month_rest");
     assertThat(outside()).isEqualTo(1);
 
     CompletableFuture.allOf(
-            Stream.generate(() -> CompletableFuture.runAsync(at("2027-12-31T23:40:00Z")::ensure))
+            Stream.generate(() -> CompletableFuture.runAsync(at("2057-12-31T23:40:00Z")::ensure))
                 .limit(4)
                 .toArray(CompletableFuture[]::new))
         .join();
-    assertThat(partitionOf(early)).isEqualTo("probe_month_2027_12");
+    assertThat(partitionOf(early)).isEqualTo("probe_month_2057_12");
     assertThat(note(early)).isEqualTo("nothing");
     assertThat(outside()).isZero();
   }
 
   @Test
   void theServiceMayAskForMonthsAndNothingMore() {
-    at("2027-01-01T00:00:00Z").ensure();
+    at("2057-01-01T00:00:00Z").ensure();
 
-    assertThatThrownBy(() -> ensured("probe_effect", "2027-01-01")).hasMessageContaining("months");
+    assertThatThrownBy(() -> ensured("probe_effect", "2057-01-01")).hasMessageContaining("months");
     assertThatThrownBy(() -> ensured("probe_month", "9999-01-01")).hasMessageContaining("months");
     assertThatThrownBy(
             () -> database.sql("select count(*) from probe_month_rest").query().singleValue())
@@ -67,7 +67,7 @@ class MonthCrossingIT extends MessagingTest {
 
   private void ensured(String table, String until) {
     database
-        .sql("select ensure_month_partitions(?::regclass, date '2027-01-01', ?::date)")
+        .sql("select ensure_month_partitions(?::regclass, date '2057-01-01', ?::date)")
         .params(table, until)
         .query()
         .listOfRows();
@@ -84,7 +84,7 @@ class MonthCrossingIT extends MessagingTest {
 
   private double outside() {
     MeterRegistry metrics = new SimpleMeterRegistry();
-    at("2027-01-01T00:00:00Z", metrics).measure();
+    at("2057-01-01T00:00:00Z", metrics).measure();
     return metrics.get("cl.default.partition.rows").tag("table", "probe_month").gauge().value();
   }
 

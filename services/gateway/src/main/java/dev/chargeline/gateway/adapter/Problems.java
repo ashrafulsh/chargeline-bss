@@ -17,7 +17,9 @@ class Problems {
 
   @ExceptionHandler
   ProblemDetail serviceUnavailable(ResourceAccessException outage) {
-    LOG.warn("a service behind the gateway does not answer: {}", outage.getMessage());
+    LOG.warn(
+        "a service behind the gateway does not answer: {}",
+        outage.getMostSpecificCause().getClass().getSimpleName());
     return serviceUnavailable().getBody();
   }
 

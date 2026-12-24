@@ -2,6 +2,8 @@ package dev.chargeline.platform.messaging;
 
 import dev.chargeline.platform.web.TenantDirectory;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import java.sql.DriverManager;
 import java.time.Clock;
 import java.time.Duration;
@@ -39,7 +41,8 @@ import org.springframework.transaction.support.TransactionTemplate;
       "dev.chargeline.platform.web.TenancyAutoConfiguration",
       "org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration",
       "org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration",
-      "org.springframework.boot.rabbitmq.autoconfigure.RabbitAutoConfiguration"
+      "org.springframework.boot.rabbitmq.autoconfigure.RabbitAutoConfiguration",
+      "org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.OpenTelemetryTracingAutoConfiguration"
     },
     beforeName = "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration")
 @Import({DeadLetterController.class, DemoProbe.class})
@@ -54,12 +57,18 @@ class MessagingAutoConfiguration {
   }
 
   @Bean
+  Traces traces(Tracer tracer, Propagator propagator) {
+    return new Traces(tracer, propagator);
+  }
+
+  @Bean
   Outbox outbox(
       JdbcTemplate database,
       Clock clock,
       ObjectProvider<EventTopic> topics,
-      ObjectProvider<JobQueue> queues) {
-    return new Outbox(database, clock, Set.copyOf(all(topics)), Set.copyOf(all(queues)));
+      ObjectProvider<JobQueue> queues,
+      Traces traces) {
+    return new Outbox(database, clock, Set.copyOf(all(topics)), Set.copyOf(all(queues)), traces);
   }
 
   @Bean
@@ -89,13 +98,13 @@ class MessagingAutoConfiguration {
   }
 
   @Bean
-  KafkaBroker kafkaBroker(KafkaTemplate<String, String> kafka, KafkaAdmin admin) {
-    return new KafkaBroker(kafka, admin);
+  KafkaBroker kafkaBroker(KafkaTemplate<String, String> kafka, KafkaAdmin admin, Traces traces) {
+    return new KafkaBroker(kafka, admin, traces);
   }
 
   @Bean
-  RabbitBroker rabbitBroker(RabbitTemplate rabbit, AmqpAdmin admin) {
-    return new RabbitBroker(rabbit, admin);
+  RabbitBroker rabbitBroker(RabbitTemplate rabbit, AmqpAdmin admin, Traces traces) {
+    return new RabbitBroker(rabbit, admin, traces);
   }
 
   @Bean
@@ -164,8 +173,10 @@ class MessagingAutoConfiguration {
       DeadLetterTopics dead,
       MessagingSettings settings,
       ConsumerFactory<String, String> kafka,
-      @Qualifier("messagingScheduler") TaskScheduler scheduler) {
-    return new EventConsumers(service, all(consumers), work, dead, settings, kafka, scheduler);
+      @Qualifier("messagingScheduler") TaskScheduler scheduler,
+      Traces traces) {
+    return new EventConsumers(
+        service, all(consumers), work, dead, settings, kafka, scheduler, traces);
   }
 
   @Bean
@@ -217,8 +228,8 @@ class MessagingAutoConfiguration {
 
   @Bean
   JobWorkers jobWorkers(
-      ObjectProvider<JobWorker> workers, EventWork work, ConnectionFactory rabbit) {
-    return new JobWorkers(all(workers), work, rabbit);
+      ObjectProvider<JobWorker> workers, EventWork work, ConnectionFactory rabbit, Traces traces) {
+    return new JobWorkers(all(workers), work, rabbit, traces);
   }
 
   private static <T> List<T> all(ObjectProvider<T> declared) {

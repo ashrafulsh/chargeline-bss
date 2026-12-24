@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -151,6 +152,7 @@ class IdentityAutoConfiguration {
   private static void write(
       jakarta.servlet.http.HttpServletResponse response, JsonMapper json, ProblemDetail problem)
       throws java.io.IOException {
+    problem.setProperty("traceId", MDC.get("traceId"));
     response.setStatus(problem.getStatus());
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
     json.writeValue(response.getOutputStream(), problem);

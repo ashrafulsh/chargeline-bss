@@ -1,12 +1,15 @@
 package dev.chargeline.insight.application;
 
 import dev.chargeline.insight.domain.ChainWalk;
+import dev.chargeline.insight.domain.ChainWalk.Fault;
 import dev.chargeline.insight.domain.ChainWalk.Finding;
 import dev.chargeline.insight.domain.ChainWalk.Head;
 import dev.chargeline.insight.domain.Recorded;
 import dev.chargeline.platform.core.AuditChain;
 import dev.chargeline.platform.core.TenantContext;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +56,7 @@ public class Archive {
   Archive(JdbcClient database, MeterRegistry metrics) {
     this.database = database;
     this.metrics = metrics;
+    Arrays.stream(Fault.values()).forEach(this::counter);
   }
 
   public void keep(List<Recorded> arrived) {
@@ -91,10 +95,12 @@ public class Archive {
         .list();
   }
 
+  private Counter counter(Fault fault) {
+    return metrics.counter("cl.audit.findings", "fault", fault.name());
+  }
+
   private void report(UUID tenant, Finding finding) {
-    metrics
-        .counter("cl.audit.findings", "service", finding.service(), "fault", finding.fault().name())
-        .increment();
+    counter(finding.fault()).increment();
     LOG.error(
         "the audit chain of {} for operator {} is broken at {}: {}",
         finding.service(),
