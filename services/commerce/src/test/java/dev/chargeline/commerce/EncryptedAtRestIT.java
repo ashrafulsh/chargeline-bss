@@ -18,12 +18,13 @@ class EncryptedAtRestIT extends CustomerTest {
           "+999 777 0142",
           "+9997770142",
           "Harbour Lane",
-          "20457");
+          "QX-20457-ZV");
 
   @Test
   void noTableHoldsAPrivateValueInClear() {
     ObjectNode wanted = mira();
     ((ObjectNode) wanted.at("/contacts/1")).put("value", "+999 777 0142");
+    ((ObjectNode) wanted.at("/contacts/2/address")).put("postalCode", "QX-20457-ZV");
     Answer mira = customer(wanted);
     changeCustomer(mira, "{\"documentNumber\":\"L01X00T47-2\",\"birthDate\":\"1990-04-12\"}");
     agent(

@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import dev.chargeline.platform.test.EventContract;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
@@ -72,8 +73,12 @@ class AccountEventIT extends CustomerTest {
         .until(
             () ->
                 events(operator).stream()
-                    .sorted(java.util.Comparator.comparing(ConsumerRecord::timestamp))
+                    .sorted(Comparator.comparingInt(AccountEventIT::version))
                     .toList(),
             found -> found.size() >= atLeast);
+  }
+
+  private static int version(ConsumerRecord<String, String> event) {
+    return JSON.readTree(event.value()).at("/data/version").asInt();
   }
 }
