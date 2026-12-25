@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s inherit_errexit
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+secrets=${CHARGELINE_SECRETS_DIR:-$root/.local/secrets}
+port=${CHARGELINE_NCHF:-https://localhost:21003}
+identity=${CHARGELINE_KEYCLOAK:-http://127.0.0.1:21016}
+client=${NETSIM_CLIENT:-smf-larkfield}
+mib=1048576
+
+usage() {
+  echo "usage: load/netsim/session.sh <tobias|phone number> s2 | open | again | update <used MiB> | release [<used MiB>]" >&2
+  exit 64
+}
+
+token() {
+  curl --silent --fail-with-body --data-urlencode "client_secret@$secrets/$client.password" \
+    --data "grant_type=client_credentials&client_id=$client" \
+    "$identity/realms/chargeline/protocol/openid-connect/token" | jq --raw-output .access_token
+}
+
+subscriber() {
+  local number=$1
+  [ "$number" != tobias ] || number=+9995550101
+  docker exec -i "${CHARGELINE_POSTGRES_CONTAINER:-chargeline-bss-postgres-1}" \
+    psql --username postgres --dbname charging --no-psqlrc --tuples-only --no-align --set "number=$number" \
+    <<<"select supi from charged_subscription where msisdn = :'number' and state <> 'TERMINATED'"
+}
+
+send() {
+  local path=$1
+  jq . <<<"$report"
+  curl --silent --show-error --http2 --cacert "$secrets/ca.pem" --cert "$secrets/$client.pem" --key "$secrets/$client.key" \
+    --header "Authorization: Bearer $access" --header "Content-Type: application/json" --data @- \
+    --dump-header "$state/headers" --output "$state/body" --write-out 'HTTP %{http_version} %{http_code}\n' "$port$path" <<<"$report"
+  jq . "$state/body" 2>/dev/null || true
+  : >"$state/body"
+}
+
+build() {
+  local sequence=$1 used=${2:-} asks=$3
+  report=$(jq --null-input --compact-output \
+    --arg supi "$supi" --arg now "$(date --utc +%Y-%m-%dT%H:%M:%SZ)" --argjson charging "$charging" \
+    --argjson sequence "$sequence" --argjson used "${used:-null}" --argjson asks "$asks" '
+    {subscriberIdentifier: $supi, invocationTimeStamp: $now, invocationSequenceNumber: $sequence,
+     nfConsumerIdentification: {nodeFunctionality: "SMF"},
+     pDUSessionChargingInformation: {chargingId: $charging},
+     multipleUnitUsage: [{ratingGroup: 10}
+       + (if $asks then {requestedUnit: {}} else {} end)
+       + (if $used then {usedUnitContainer: [{localSequenceNumber: $sequence, totalVolume: $used}]} else {} end)]}')
+}
+
+keep() {
+  jq --null-input --arg session "$session" --argjson charging "$charging" --argjson sequence "$sequence" \
+    --argjson last "$report" --arg call "$call" '$ARGS.named' >"$state/session.json"
+}
+
+resume() {
+  [ -s "$state/session.json" ] || { echo "no session is open for $who" >&2; exit 1; }
+  session=$(jq --raw-output .session "$state/session.json")
+  charging=$(jq .charging "$state/session.json")
+  sequence=$(jq .sequence "$state/session.json")
+  report=$(jq --compact-output .last "$state/session.json")
+  call=$(jq --raw-output .call "$state/session.json")
+}
+
+open() {
+  charging=$((RANDOM * 32768 + RANDOM))
+  sequence=1
+  build 1 "" true
+  send /nchf-convergedcharging/v3/chargingdata
+  session=$(sed -n 's#^[Ll]ocation: .*/\([0-9a-f-]*\).*#\1#p' "$state/headers")
+  [ -n "$session" ] || exit 1
+  call=create
+  keep
+}
+
+report_use() {
+  call=$1
+  sequence=$((sequence + 1))
+  build "$sequence" "$2" "$3"
+  keep
+  send "/nchf-convergedcharging/v3/chargingdata/$session/$call"
+}
+
+[ $# -ge 2 ] || usage
+who=$1
+state=$root/.local/netsim/${who#+}
+mkdir -p "$state"
+access=$(token)
+supi=$(subscriber "$who")
+[ -n "$supi" ] || { echo "there is no line $who" >&2; exit 1; }
+
+case "$2" in
+  open) open ;;
+  update) [ $# -eq 3 ] || usage; resume; report_use update $(($3 * mib)) true ;;
+  release) resume; report_use release $((${3:-0} * mib)) false ;;
+  again) resume; [ "$call" != create ] || { echo "only an update or a release is sent again here" >&2; exit 1; }
+    send "/nchf-convergedcharging/v3/chargingdata/$session/$call" ;;
+  s2)
+    open
+    sleep "${NETSIM_PAUSE:-1}"
+    report_use update $((9 * mib)) true
+    sleep "${NETSIM_PAUSE:-1}"
+    report_use update $((10 * mib)) true
+    sleep "${NETSIM_PAUSE:-1}"
+    report_use release $((10 * mib)) false
+    ;;
+  *) usage ;;
+esac

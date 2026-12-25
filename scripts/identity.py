@@ -173,6 +173,56 @@ def demo_staff(tenants):
     print("demo staff is ready, scripts/secrets.sh show prints the passwords")
 
 
+def network_client(name):
+    admin = Admin()
+    scope = "nchf-convergedcharging"
+    if scope not in [known["name"] for known in admin.call("GET", "/client-scopes")]:
+        admin.call(
+            "POST",
+            "/client-scopes",
+            {
+                "name": scope,
+                "protocol": "openid-connect",
+                "attributes": {"include.in.token.scope": "true"},
+                "protocolMappers": [
+                    {
+                        "name": "audience",
+                        "protocol": "openid-connect",
+                        "protocolMapper": "oidc-audience-mapper",
+                        "config": {
+                            "included.custom.audience": "chargeline-nchf",
+                            "access.token.claim": "true",
+                            "id.token.claim": "false",
+                            "introspection.token.claim": "false",
+                        },
+                    }
+                ],
+            },
+        )
+    query = urllib.parse.urlencode({"clientId": name})
+    if admin.call("GET", f"/clients?{query}"):
+        return
+    admin.call(
+        "POST",
+        "/clients",
+        {
+            "clientId": name,
+            "enabled": True,
+            "protocol": "openid-connect",
+            "publicClient": False,
+            "clientAuthenticatorType": "client-secret",
+            "secret": (SECRETS / f"{name}.password").read_text(encoding="utf-8"),
+            "standardFlowEnabled": False,
+            "implicitFlowEnabled": False,
+            "directAccessGrantsEnabled": False,
+            "serviceAccountsEnabled": True,
+            "fullScopeAllowed": False,
+            "defaultClientScopes": ["basic", scope],
+            "optionalClientScopes": [],
+        },
+    )
+
+
 def show():
     file = SECRETS / "demo_staff.json"
     if not file.exists():
@@ -188,10 +238,12 @@ def main():
             first_admin(slug, tenant)
         case ["demo", larkfield, quillon]:
             demo_staff({"larkfield": larkfield, "quillon": quillon})
+        case ["network", client]:
+            network_client(client)
         case ["show"]:
             show()
         case _:
-            sys.exit("usage: scripts/identity.py admin <slug> <tenant id> | demo <id> <id> | show")
+            sys.exit("usage: scripts/identity.py admin <slug> <tenant id> | demo <id> <id> | network <client> | show")
 
 
 main()

@@ -7,7 +7,7 @@ postgres=${CHARGELINE_POSTGRES_CONTAINER:-chargeline-bss-postgres-1}
 databases=(commerce charging mediation billing insight)
 
 usage() {
-  echo "usage: scripts/tenant.sh create <slug> <name> <currency> <zone> <number prefix> | close <slug> | demo" >&2
+  echo "usage: scripts/tenant.sh create <slug> <name> <currency> <zone> <number prefix> | close <slug> | network <slug> <client> <notify address> | demo" >&2
   exit 64
 }
 
@@ -81,16 +81,35 @@ close() {
   echo "$1 is closed, its tokens get 403 from now on"
 }
 
+network() {
+  local slug=$1 client=$2 notify=$3 stored
+  [[ $notify =~ ^https?://[^/@]+/ ]] || { echo "the notify address needs a host and a path, such as http://smf.example/" >&2; exit 64; }
+  "$root/scripts/secrets.sh" network "$client"
+  stored=$(sql charging "
+    insert into nf_registration
+      (client_id, tenant_id, nf_name, node_functionality, cert_subject, notify_prefix)
+    select :'client', id, name || ' SMF', 'SMF', 'CN=' || :'client', :'notify' from tenant where slug = :'slug'
+    on conflict (client_id) do update set notify_prefix = excluded.notify_prefix
+      where nf_registration.tenant_id = excluded.tenant_id
+    returning 'stored'" --set "slug=$slug" --set "client=$client" --set "notify=$notify")
+  [ "$stored" = stored ] || { echo "$slug is unknown to charging, or $client belongs to another tenant" >&2; exit 1; }
+  "$root/scripts/identity.py" network "$client"
+  echo "$client may charge for $slug"
+}
+
 demo() {
   local larkfield quillon
   larkfield=$(store larkfield "Larkfield Mobile" EUR Europe/Berlin LK)
   quillon=$(store quillon "Quillon Wireless" USD America/New_York QW)
   "$root/scripts/identity.py" demo "$larkfield" "$quillon"
+  network larkfield smf-larkfield http://sandbox:21007/
+  network quillon smf-quillon http://sandbox:21007/
 }
 
 case "${1:-}" in
   create) [ $# -eq 6 ] || usage; create "${@:2}" ;;
   close) [ $# -eq 2 ] || usage; close "$2" ;;
+  network) [ $# -eq 4 ] || usage; network "${@:2}" ;;
   demo) demo ;;
   *) usage ;;
 esac
