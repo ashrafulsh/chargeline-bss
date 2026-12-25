@@ -26,3 +26,7 @@ management:
 chargeline:
   charging:
     renewal-pause: 1m
+  nchf:
+    enabled: ${NCHF_ENABLED:false}
+    address: ${NCHF_ADDRESS:127.0.0.1}
+    port: 21003

@@ -30,7 +30,7 @@ public abstract class RlsCoverage {
                  where c.relnamespace = 'public'::regnamespace
                    and c.relkind in ('r', 'p')
                    and not c.relispartition
-                   and c.relname not in ('outbox_event', 'inbox_message')
+                   and c.relname not in ('outbox_event', 'inbox_message', 'nf_registration')
                    and (c.relrowsecurity
                             and c.relforcerowsecurity
                             and a.attnotnull

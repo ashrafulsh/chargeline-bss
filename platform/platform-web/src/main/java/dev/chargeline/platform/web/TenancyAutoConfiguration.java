@@ -55,6 +55,7 @@ class TenancyAutoConfiguration {
       TenantTransactionManager transactions,
       TenantDirectory tenants,
       ObjectProvider<SignedLinks> links,
+      ObjectProvider<NetworkCallers> network,
       Clock clock,
       Permissions permissions,
       @Value("${chargeline.cursor-key}") String key) {
@@ -64,6 +65,7 @@ class TenancyAutoConfiguration {
         return new TenantScopedHandlerAdapter(
             tenants,
             links,
+            network,
             clock,
             permissions,
             new IdempotentCalls(database, transactions, clock, key));
