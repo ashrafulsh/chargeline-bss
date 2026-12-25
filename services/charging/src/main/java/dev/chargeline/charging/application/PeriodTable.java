@@ -9,9 +9,12 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.type.TypeReference;
 
 @Component
 class PeriodTable {
@@ -19,6 +22,8 @@ class PeriodTable {
   record Due(UUID id, Instant renewAt) {}
 
   private record DueRow(UUID id, Timestamp renewAt) {}
+
+  private static final TypeReference<Map<UUID, String>> NAMES = new TypeReference<>() {};
 
   private final JdbcClient database;
 
@@ -63,6 +68,29 @@ class PeriodTable {
                 .query(String.class)
                 .single(),
             Line[].class));
+  }
+
+  Map<UUID, String> names(UUID account) {
+    return Json.MAPPER.readValue(
+        database
+            .sql(
+                """
+                select coalesce(jsonb_object_agg(id, coalesce(msisdn, access_ref)), '{}')
+                  from charged_subscription
+                 where account_id = ?
+                """)
+            .param(account)
+            .query(String.class)
+            .single(),
+        NAMES);
+  }
+
+  Optional<UUID> accountOf(UUID line) {
+    return database
+        .sql("select account_id from charged_subscription where id = ?")
+        .param(line)
+        .query(UUID.class)
+        .optional();
   }
 
   List<KnownPeriod> periods(List<Line> lines, LocalDate from) {

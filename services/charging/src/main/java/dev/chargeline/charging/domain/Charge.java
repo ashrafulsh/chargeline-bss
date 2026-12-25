@@ -67,6 +67,23 @@ public record Charge(
             payment.daysInPeriod()));
   }
 
+  public static Charge purchase(
+      UUID id, UUID item, Account account, UUID line, Plan plan, Plan.Price price, Instant now) {
+    return fixed(
+        id,
+        Source.PURCHASE,
+        item.toString(),
+        account,
+        line,
+        now,
+        price.net(),
+        price.gross(),
+        plan.versionId(),
+        price.taxCategory(),
+        account.cycle().at(now).days().start(),
+        new Explanation(plan.name(), price.net(), price.taxRate(), null, null));
+  }
+
   private static Charge fixed(
       UUID id,
       Source source,

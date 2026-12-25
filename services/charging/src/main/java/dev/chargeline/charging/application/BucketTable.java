@@ -63,6 +63,14 @@ class BucketTable {
          for update
       """;
 
+  private static final String ACCOUNT_AS_IT_IS =
+      """
+      select id, customer_id, kind, currency, zone, cycle_day, next_cycle_day, next_cycle_from,
+             cycle_from, credit_limit, source_version, renew_at, 0 as txid
+        from charging_account
+       where id = ?
+      """;
+
   private static final String BUCKETS =
       """
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -134,8 +142,16 @@ class BucketTable {
   }
 
   Optional<Account> lock(UUID account) {
+    return account(ACCOUNT, account);
+  }
+
+  Optional<Account> look(UUID account) {
+    return account(ACCOUNT_AS_IT_IS, account);
+  }
+
+  private Optional<Account> account(String query, UUID account) {
     return database
-        .sql(ACCOUNT)
+        .sql(query)
         .param(account)
         .query(AccountRow.class)
         .optional()

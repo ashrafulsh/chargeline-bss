@@ -1,0 +1,42 @@
+package dev.chargeline.charging.domain;
+
+public final class ChargingRefused extends RuntimeException {
+
+  private static final long serialVersionUID = 1L;
+
+  public enum Reason {
+    VALUE_MISSING("A required value is missing."),
+    ACCOUNT_UNKNOWN("There is no such account."),
+    BUCKET_UNKNOWN("This account has no such balance."),
+    BUCKET_ENDED("This balance has ended while the request waited."),
+    BUCKET_NOT_CHANGEABLE("A limit is not changed by hand."),
+    AMOUNT_UNREADABLE("Write the amount as digits, with a point before the part of a unit."),
+    AMOUNT_NOT_FITTING("The amount is zero, too large or finer than this balance can hold."),
+    NOTE_INVALID("Say why in 1 to 500 characters."),
+    BALANCE_TOO_LOW("The balance would go below zero."),
+    CHANGE_UNKNOWN("There is no such request."),
+    CHANGE_DECIDED("This request has been decided already."),
+    FOUR_EYES("Another person has to decide about this request."),
+    WALLET_INSUFFICIENT("The wallet has less than the price."),
+    PURCHASE_CANCELLED("This purchase was cancelled and is not made again."),
+    PURCHASE_NOT_POSSIBLE("This is no purchase from the wallet of this account."),
+    NOT_ARRIVED("The account or the offer is not known here yet.");
+
+    private final String words;
+
+    Reason(String words) {
+      this.words = words;
+    }
+  }
+
+  private final Reason reason;
+
+  public ChargingRefused(Reason reason) {
+    super(reason.words);
+    this.reason = reason;
+  }
+
+  public Reason reason() {
+    return reason;
+  }
+}

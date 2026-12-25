@@ -197,3 +197,35 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 
 [[operations]]
 include-operation-id = "retryFalloutCases"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 422, 503]
+
+[[operations]]
+include-operation-id = "readBalances"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "listBalanceEntries"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "requestBalanceChange"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "listBalanceChanges"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "approveBalanceChange"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "rejectBalanceChange"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "purchase"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 503]
+
+[[operations]]
+include-operation-id = "cancelPurchase"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 503]

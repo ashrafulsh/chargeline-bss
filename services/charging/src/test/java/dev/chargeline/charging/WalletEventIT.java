@@ -6,13 +6,14 @@ import dev.chargeline.charging.application.BalanceBook;
 import dev.chargeline.charging.domain.Charge;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
-class WalletEventIT extends ChargingTest {
+class WalletEventIT extends ApiTest {
 
   @Autowired private BalanceBook book;
 
@@ -32,6 +33,9 @@ class WalletEventIT extends ChargingTest {
 
     assertThat(wallet(account)).isEqualByComparingTo("18.00");
     assertThat(told()).isEqualByComparingTo("18.00");
+    changeByHand(account, "-3.50");
+    assertThat(wallet(account)).isEqualByComparingTo("14.50");
+    assertThat(told()).isEqualByComparingTo("14.50");
     JsonNode back = sent("charge.reversed").getFirst();
     assertThat(back.get("reverses").asString()).isEqualTo(charge.get("chargeId").asString());
     assertThat(back.get("eventEnd").asString()).isEqualTo(charge.get("eventEnd").asString());
@@ -57,6 +61,28 @@ class WalletEventIT extends ChargingTest {
     assertThat(wallet(other)).isEqualByComparingTo("0");
     assertThat(sent("charge.reversed")).hasSize(1);
     everythingAddsUp();
+  }
+
+  private void changeByHand(UUID account, String amount) {
+    UUID bucket =
+        owner()
+            .queryForObject(
+                "select id from bucket where account_id = ? and kind = 'WALLET'",
+                UUID.class,
+                account);
+    Answer asked =
+        post(
+            person("nadia.agent", "agent"),
+            API + "/accounts/" + account + "/balance-changes",
+            Map.of(
+                "bucketId", bucket, "amount", amount, "reasonCode", "GOODWILL", "note", "A test"));
+    assertThat(
+            post(
+                    person("otto.supervisor", "agent-supervisor"),
+                    API + "/balance-changes/" + asked.text("id") + "/approve",
+                    null)
+                .status())
+        .isEqualTo(200);
   }
 
   private void reverse(UUID account, JsonNode charge) {
