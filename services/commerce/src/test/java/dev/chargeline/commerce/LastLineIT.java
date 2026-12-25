@@ -3,19 +3,12 @@ package dev.chargeline.commerce;
 import static dev.chargeline.commerce.ParentCycleIT.together;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.chargeline.commerce.application.Subscriptions;
-import dev.chargeline.commerce.application.Subscriptions.NewLine;
-import dev.chargeline.commerce.application.Subscriptions.Person;
-import dev.chargeline.commerce.domain.LineRules.Parts;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 
-class LastLineIT extends LineTest {
-
-  @Autowired private Subscriptions lines;
+class LastLineIT extends OrderTest {
 
   @Test
   void theAccountGetsItsFinalBillWithTheEndOfItsLastLine() {
@@ -46,13 +39,15 @@ class LastLineIT extends LineTest {
 
   @Test
   void aLineThatNeverWorkedIsNoReasonToStayOpen() {
-    Person agent = new Person("test.person", null);
-    Parts parts = new Parts(UUID.fromString(heldNumber()), UUID.fromString(freeCard()), null);
-    NewLine wanted = new NewLine(UUID.fromString(account), UUID.fromString(field20), parts);
-    UUID waiting = inside(() -> lines.accept(wanted, agent)).line().id();
+    TestNetwork.of(operator).decides(command -> TestNetwork.Fate.LOST);
+    Answer waiting = ordered(newLineOf(field20));
+    work();
+    assertThat(count("select count(*) from subscription where state = 'PENDING_ACTIVE'")).isOne();
     assertThat(state(account(account))).isEqualTo("OPEN");
 
-    inside(() -> lines.cancel(waiting, agent));
+    TestNetwork.of(operator).isLikeTheSandbox();
+    agent(HttpMethod.POST, ORDERS + "/" + waiting.id() + "/cancel", null, null);
+    settle();
 
     assertThat(state(account(account))).isEqualTo("FINAL_BILLING");
     assertThat(count("select count(*) from msisdn where state = 'AVAILABLE'")).isEqualTo(5);

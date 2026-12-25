@@ -2,6 +2,7 @@ package dev.chargeline.commerce.domain;
 
 import dev.chargeline.commerce.domain.LineRules.Parts;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.UUID;
 
 public record OrderItem(
@@ -31,5 +32,9 @@ public record OrderItem(
 
   boolean sharesTheLineOf(OrderItem other) {
     return lineId != null && lineId.equals(other.lineId);
+  }
+
+  public static boolean endsALine(Collection<OrderItem> items) {
+    return items.stream().anyMatch(item -> item.action() == OrderAction.DELETE);
   }
 }

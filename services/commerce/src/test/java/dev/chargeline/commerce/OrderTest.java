@@ -13,8 +13,6 @@ import tools.jackson.databind.node.ObjectNode;
 
 abstract class OrderTest extends LineTest {
 
-  static final String ORDERS = "/api/commerce/v1/orders";
-
   private final Set<String> taken = new HashSet<>();
 
   static ObjectNode wish(String action) {

@@ -3,20 +3,29 @@ package dev.chargeline.commerce;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import dev.chargeline.commerce.application.LineKeeper;
 import dev.chargeline.platform.test.EventContract;
 import java.time.Duration;
 import java.util.List;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 class SubscriptionEventIT extends LineTest {
+
+  @Autowired private LineKeeper keeper;
 
   @Test
   void everyStepOfAWorkingLineIsToldInOrder() {
     Answer line = line();
     itIs("2027-01-16T09:00:00Z");
     line = planChange(line, field35, "NEXT_CYCLE");
+    assertThat(line.body().get("items")).hasSize(2);
+    itIs("2027-02-01T09:00:00Z");
+    keeper.work();
+    settle();
+    line = read(line);
     line = act(line, "suspend", "{\"reason\":\"CUSTOMER\"}");
     line = act(line, "resume", "{\"reason\":\"CUSTOMER\"}");
     act(line, "terminate", "{}");
@@ -29,10 +38,10 @@ class SubscriptionEventIT extends LineTest {
             "account.created 1 OPEN -",
             "subscription.activated 3 ACTIVE 2027-01-10",
             "subscription.changed 4 ACTIVE 2027-02-01",
-            "subscription.suspended 5 SUSPENDED 2027-01-16",
-            "subscription.resumed 6 ACTIVE 2027-01-16",
-            "subscription.changed 7 PENDING_TERMINATE 2027-01-16",
-            "subscription.terminated 8 TERMINATED 2027-01-16",
+            "subscription.suspended 5 SUSPENDED 2027-02-01",
+            "subscription.resumed 6 ACTIVE 2027-02-01",
+            "subscription.changed 7 PENDING_TERMINATE 2027-02-01",
+            "subscription.terminated 8 TERMINATED 2027-02-01",
             "account.changed 2 FINAL_BILLING -");
     events
         .subList(1, 7)
@@ -43,7 +52,7 @@ class SubscriptionEventIT extends LineTest {
     assertThat(told.get(1).get("data").get("msisdn").asString()).isEqualTo("+9995500000");
     assertThat(told.get(1).get("data").get("supi").asString()).isEqualTo("imsi-999700000000000");
     assertThat(told.get(2).get("data").get("items")).hasSize(2);
-    assertThat(told.get(6).get("data").get("items")).hasSize(1);
+    assertThat(told.get(6).get("data").get("items")).hasSize(2);
   }
 
   @Test

@@ -6,9 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
-import org.springframework.test.context.TestPropertySource;
 
-@TestPropertySource(properties = "chargeline.activation=")
 class StateOrderIT extends OrderTest {
 
   private static final String ASKED = "{\"reason\":\"CUSTOMER\"}";
@@ -20,7 +18,7 @@ class StateOrderIT extends OrderTest {
 
     Answer suspended = act(line, "suspend", ASKED);
 
-    assertThat(suspended.status()).as(String.valueOf(suspended.body())).isEqualTo(200);
+    assertThat(suspended.status()).as(String.valueOf(suspended.body())).isEqualTo(202);
     assertThat(state(suspended)).isEqualTo("SUSPENDED");
     assertThat(suspended.body().get("applying").asBoolean()).isTrue();
     assertThat(
@@ -50,12 +48,12 @@ class StateOrderIT extends OrderTest {
             List.of(
                 () -> act(read, "suspend", ASKED).status(),
                 () -> act("agent-supervisor", read, "resume", FRAUD).status()));
-    assertThat(answers).containsExactlyInAnyOrder(200, 412);
+    assertThat(answers).containsExactlyInAnyOrder(202, 412);
     assertThat(read(line).tag()).isNotEqualTo(tag);
 
     Answer now = read(line);
     now = act(now, texts(now).contains("CUSTOMER") ? "resume" : "suspend", ASKED);
-    assertThat(now.status()).isEqualTo(200);
+    assertThat(now.status()).isEqualTo(202);
     assertThat(count("select count(*) from product_order")).isEqualTo(3);
     assertThat(
             count("select count(*) from order_task where kind = 'APPLY_STATE' and state = 'DONE'"))

@@ -14,4 +14,8 @@ public record OrderTask(UUID id, UUID itemId, TaskKind kind, State state, List<U
     SKIPPED,
     COMPENSATED
   }
+
+  OrderTask in(State next) {
+    return new OrderTask(id, itemId, kind, next, dependsOn);
+  }
 }

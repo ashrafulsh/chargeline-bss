@@ -23,6 +23,8 @@ tags:
     description: Lines, what they have and what can be done with them
   - name: Orders
     description: What a customer wants, its price, and the plan of tasks that makes it real
+  - name: Fallout
+    description: The tasks that an order could not finish by itself, and their repair
   - name: Stock
     description: Phone numbers and SIM cards
   - name: Export
@@ -864,6 +866,10 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
         - { $ref: "#/components/parameters/IfMatch" }
+        - name: replacesOrderId
+          in: query
+          description: An order that waits for its day on one of these lines. It is cancelled with this call.
+          schema: { type: string, format: uuid }
       responses:
         "202":
           description: The order, ACKNOWLEDGED or HELD, with its tasks
@@ -915,6 +921,160 @@ paths:
         "422": { $ref: "#/components/responses/OrderFaults" }
         "428": { $ref: "#/components/responses/VersionMissing" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/orders/{id}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Orders]
+      operationId: cancelOrder
+      summary: Take a whole order back
+      description: Possible until a line works or a change is made. What the network has heard already is undone there first. An order that ends a line is taken back by staff only.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: "The order, CANCELLED"
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "202":
+          description: The order, PENDING_CANCELLATION until the network has confirmed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/fallout-cases:
+    get:
+      tags: [Fallout]
+      operationId: listFalloutCases
+      summary: What is stuck, the most urgent first
+      parameters:
+        - name: state
+          in: query
+          description: Without it the cases that are not resolved
+          schema: { $ref: "#/components/schemas/FalloutState" }
+        - name: code
+          in: query
+          schema: { $ref: "#/components/schemas/FalloutCode" }
+        - name: assignee
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 80 }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FalloutPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/fallout-cases/bulk-retry:
+    post:
+      tags: [Fallout]
+      operationId: retryFalloutCases
+      summary: Try up to 200 cases again
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FalloutRetry" }
+      responses:
+        "200":
+          description: How many are tried again, and which are left because they are closed or need another repair
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FalloutRetried" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/fallout-cases/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Fallout]
+      operationId: readFalloutCase
+      summary: One case with every try and the repairs that fit it
+      responses:
+        "200":
+          description: The case
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FalloutCase" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/fallout-cases/{id}/assign:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Fallout]
+      operationId: assignFalloutCase
+      summary: Take a case
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The case, now yours
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FalloutCase" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/fallout-cases/{id}/repair:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Fallout]
+      operationId: repairFalloutCase
+      summary: Repair a case with one of the repairs that fit it
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FalloutRepair" }
+      responses:
+        "200":
+          description: The case, RESOLVED. When the repair does not help, a new case opens
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FalloutCase" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchOrder" }
+        "409": { $ref: "#/components/responses/OrderConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/OrderFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/commerce/v1/subscriptions:
     get:
       tags: [Subscriptions]
@@ -937,35 +1097,6 @@ paths:
         "401": { $ref: "#/components/responses/SignInFirst" }
         "403": { $ref: "#/components/responses/NotOpen" }
         "404": { $ref: "#/components/responses/NoSuchLine" }
-        "503": { $ref: "#/components/responses/Unavailable" }
-    post:
-      tags: [Subscriptions]
-      operationId: createSubscription
-      summary: Open a line and switch it on at once
-      description: Only where the network is not connected yet. An order takes the place of this call.
-      parameters:
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/NewSubscription" }
-      responses:
-        "201":
-          description: The line, active
-          headers:
-            ETag: { $ref: "#/components/headers/ETag" }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Subscription" }
-        "400": { $ref: "#/components/responses/NotUnderstood" }
-        "401": { $ref: "#/components/responses/SignInFirst" }
-        "403": { $ref: "#/components/responses/NotOpen" }
-        "404": { $ref: "#/components/responses/NoSuchLine" }
-        "409": { $ref: "#/components/responses/LineConflict" }
-        "413": { $ref: "#/components/responses/TooLarge" }
-        "415": { $ref: "#/components/responses/NotJson" }
-        "422": { $ref: "#/components/responses/LineFaults" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/commerce/v1/subscriptions/{id}:
     parameters:
@@ -1004,8 +1135,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PlanChange" }
       responses:
-        "200":
-          description: The line as it is now
+        "202":
+          description: The line. An order with this change is on its way, openOrders names it
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
           content:
@@ -1038,8 +1169,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/NewAddOn" }
       responses:
-        "200":
-          description: The line as it is now
+        "202":
+          description: The line. An order with this change is on its way, openOrders names it
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
           content:
@@ -1073,8 +1204,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/SuspensionWish" }
       responses:
-        "200":
-          description: The line as it is now
+        "202":
+          description: The line. An order with this change is on its way, openOrders names it
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
           content:
@@ -1108,8 +1239,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/SuspensionWish" }
       responses:
-        "200":
-          description: The line as it is now
+        "202":
+          description: The line. An order with this change is on its way, openOrders names it
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
           content:
@@ -1142,8 +1273,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/Termination" }
       responses:
-        "200":
-          description: The line as it is now
+        "202":
+          description: The line. An order with this change is on its way, openOrders names it
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
           content:
@@ -1171,8 +1302,8 @@ paths:
         - { $ref: "#/components/parameters/IdempotencyKey" }
         - { $ref: "#/components/parameters/IfMatch" }
       responses:
-        "200":
-          description: The line as it is now
+        "202":
+          description: The line. An order with this change is on its way, openOrders names it
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
           content:
@@ -2041,15 +2172,6 @@ components:
     LineAction:
       type: string
       enum: [SUSPEND, RESUME, CHANGE_OFFER, TERMINATE, WITHDRAW]
-    NewSubscription:
-      type: object
-      required: [accountId, offeringVersionId]
-      properties:
-        accountId: { type: string, format: uuid }
-        offeringVersionId: { type: string, format: uuid }
-        numberId: { type: string, format: uuid, description: A number the caller holds. Only for a mobile line. }
-        simId: { type: string, format: uuid, description: Only for a mobile line }
-        accessRef: { type: string, minLength: 1, maxLength: 40, pattern: "^[A-Za-z0-9-]+$", description: The access of a fixed line }
     PlanChange:
       type: object
       required: [offeringVersionId, when]
@@ -2112,7 +2234,7 @@ components:
         name: { type: string }
     Subscription:
       type: object
-      required: [id, version, state, reasons, restriction, applying, account, customer, items, history, actions]
+      required: [id, version, state, reasons, restriction, applying, account, customer, items, openOrders, history, actions]
       properties:
         id: { type: string, format: uuid }
         version:
@@ -2136,6 +2258,10 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/SubscriptionItem" }
+        openOrders:
+          type: array
+          description: The orders that work on this line now or wait for their day
+          items: { $ref: "#/components/schemas/LineOrder" }
         history:
           type: array
           description: The newest first
@@ -2145,6 +2271,13 @@ components:
           type: array
           description: What the state of the line allows
           items: { $ref: "#/components/schemas/LineAction" }
+    LineOrder:
+      type: object
+      required: [id, number, waiting]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: LK-O00001 }
+        waiting: { type: boolean, description: True until its day has come }
     SubscriptionEntry:
       type: object
       required: [id, state, reasons, applying]
@@ -2272,7 +2405,12 @@ components:
           type: array
           description: The tasks that come first
           items: { type: string, format: uuid }
+        startedAt: { type: string, format: date-time }
         finishedAt: { type: string, format: date-time }
+        waitsUntil: { type: string, format: date-time, description: The day on which this task starts }
+        attempts: { type: integer, minimum: 0, description: How often the network was asked }
+        note: { type: string, description: What went wrong last. Staff only. }
+        undo: { type: string, enum: [OPEN, DONE, CASE], description: How far the network has taken this task back }
     Order:
       type: object
       required: [id, version, state, channel, currency, account, customer, items, tasks, createdAt]
@@ -2297,6 +2435,11 @@ components:
           type: array
           description: The plan. A draft has none.
           items: { $ref: "#/components/schemas/OrderTask" }
+        cancellable: { type: boolean, description: Whether the whole order can still be taken back }
+        cases:
+          type: array
+          description: What was or is stuck, the newest first. Staff only.
+          items: { $ref: "#/components/schemas/FalloutEntry" }
         createdAt: { type: string, format: date-time }
         submittedAt: { type: string, format: date-time }
         completedAt: { type: string, format: date-time }
@@ -2324,6 +2467,94 @@ components:
           maxItems: 100
           items: { $ref: "#/components/schemas/OrderEntry" }
         next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    FalloutState:
+      type: string
+      enum: [OPEN, ASSIGNED, RESOLVED]
+    FalloutCode:
+      type: string
+      enum: [NET-409-NUMBER, NET-409-SIM, NET-422-PROFILE, TECH-EXHAUSTED, LINE-BUSY, STATE-MISMATCH]
+    Repair:
+      type: string
+      enum: [RETRY, CHANGE_NUMBER, CHANGE_SIM, MARK_DONE, ROLL_BACK]
+    FalloutEntry:
+      type: object
+      required: [id, orderId, orderNumber, taskId, task, code, compensation, state, customer, segment, attempts, dueAt, openedAt]
+      properties:
+        id: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string, example: LK-O00001 }
+        taskId: { type: string, format: uuid }
+        task: { type: string, example: NETWORK_ACTIVATE }
+        code: { $ref: "#/components/schemas/FalloutCode" }
+        compensation: { type: boolean, description: True when the task is being taken back }
+        state: { $ref: "#/components/schemas/FalloutState" }
+        assignee: { type: string }
+        customer: { type: string }
+        segment: { $ref: "#/components/schemas/CustomerSegment" }
+        line: { type: string, description: The number or access of the line }
+        attempts: { type: integer, minimum: 0 }
+        dueAt: { type: string, format: date-time }
+        openedAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time }
+        repair: { $ref: "#/components/schemas/Repair" }
+        reason: { type: string }
+        reference: { type: string }
+    FalloutTry:
+      type: object
+      required: [answer, at]
+      properties:
+        commandId: { type: string }
+        answer: { type: string, example: NET-409-NUMBER, description: "DONE, SILENT or the code of the network" }
+        at: { type: string, format: date-time }
+    FalloutCase:
+      type: object
+      required: [case, repairs, tries]
+      properties:
+        case: { $ref: "#/components/schemas/FalloutEntry" }
+        note: { type: string, description: What went wrong last }
+        repairs:
+          type: array
+          description: The repairs that fit. Empty when the case is resolved.
+          items: { $ref: "#/components/schemas/Repair" }
+        tries:
+          type: array
+          description: What the network answered, the oldest first
+          items: { $ref: "#/components/schemas/FalloutTry" }
+    FalloutPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/FalloutEntry" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    FalloutRepair:
+      type: object
+      required: [repair, reason]
+      properties:
+        repair: { $ref: "#/components/schemas/Repair" }
+        reason: { type: string, minLength: 1, maxLength: 500, description: Why. It is kept in the audit trail. }
+        reference: { type: string, minLength: 1, maxLength: 120, description: What proves it. Needed for MARK_DONE. }
+        msisdnId: { type: string, format: uuid, description: The new number. Needed for CHANGE_NUMBER. }
+        simCardId: { type: string, format: uuid, description: The new SIM card. Needed for CHANGE_SIM. }
+    FalloutRetry:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+    FalloutRetried:
+      type: object
+      required: [again, left]
+      properties:
+        again: { type: integer, minimum: 0 }
+        left:
+          type: array
+          items: { type: string, format: uuid }
     NumberState:
       type: string
       enum: [AVAILABLE, RESERVED, ASSIGNED, QUARANTINE, RETIRED]

@@ -26,10 +26,6 @@ public record LineRow(Subscription line, Resources resources, Barred barred) {
     return new LineRow(next, resources, barred);
   }
 
-  LineRow confirmed(Barred now) {
-    return new LineRow(line, resources, now);
-  }
-
   public boolean isApplying() {
     return line.state().isLive() && barred != line.wantedInTheNetwork();
   }

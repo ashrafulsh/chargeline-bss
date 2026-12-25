@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A case of a stuck order is closed, by a person or because its cause is gone",
+  "type": "object",
+  "required": [
+    "caseId",
+    "orderId",
+    "orderNumber",
+    "repair",
+    "at"
+  ],
+  "properties": {
+    "caseId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "orderId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "orderNumber": {
+      "type": "string"
+    },
+    "repair": {
+      "enum": [
+        "RETRY",
+        "CHANGE_NUMBER",
+        "CHANGE_SIM",
+        "MARK_DONE",
+        "ROLL_BACK"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

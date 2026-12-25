@@ -1,21 +1,19 @@
 package dev.chargeline.commerce.adapter;
 
 import dev.chargeline.commerce.adapter.generated.NewAddOn;
-import dev.chargeline.commerce.adapter.generated.NewSubscription;
 import dev.chargeline.commerce.adapter.generated.PlanChange;
 import dev.chargeline.commerce.adapter.generated.Subscription;
 import dev.chargeline.commerce.adapter.generated.SubscriptionPage;
 import dev.chargeline.commerce.adapter.generated.SubscriptionsApi;
 import dev.chargeline.commerce.adapter.generated.SuspensionWish;
 import dev.chargeline.commerce.adapter.generated.Termination;
+import dev.chargeline.commerce.application.LineChanges;
 import dev.chargeline.commerce.application.LineRow;
 import dev.chargeline.commerce.application.LineView;
 import dev.chargeline.commerce.application.Subscriptions;
-import dev.chargeline.commerce.application.Subscriptions.NewLine;
 import dev.chargeline.commerce.application.Subscriptions.Person;
-import dev.chargeline.commerce.application.Subscriptions.Start;
 import dev.chargeline.commerce.domain.LineRefused;
-import dev.chargeline.commerce.domain.LineRules.Parts;
+import dev.chargeline.commerce.domain.OrderItem;
 import dev.chargeline.commerce.domain.SuspensionReason;
 import dev.chargeline.platform.core.Permission;
 import dev.chargeline.platform.core.RequiresPermission;
@@ -44,13 +42,19 @@ class SubscriptionController implements SubscriptionsApi {
   private static final String PARTNER_ROLE = "partner-api";
 
   private final Subscriptions lines;
+  private final LineChanges changes;
   private final Permissions permissions;
   private final Cursors cursors;
   private final Clock clock;
 
   SubscriptionController(
-      Subscriptions lines, Permissions permissions, Cursors cursors, Clock clock) {
+      Subscriptions lines,
+      LineChanges changes,
+      Permissions permissions,
+      Cursors cursors,
+      Clock clock) {
     this.lines = lines;
+    this.changes = changes;
     this.permissions = permissions;
     this.cursors = cursors;
     this.clock = clock;
@@ -76,24 +80,9 @@ class SubscriptionController implements SubscriptionsApi {
   }
 
   @Override
-  @Idempotent
-  @RequiresPermission(Permission.ORDER_CREATE)
-  public ResponseEntity<Subscription> createSubscription(
-      String idempotencyKey, NewSubscription wanted) {
-    return answer(
-        HttpStatus.CREATED,
-        lines.create(
-            new NewLine(
-                wanted.getAccountId(),
-                wanted.getOfferingVersionId(),
-                new Parts(wanted.getNumberId(), wanted.getSimId(), wanted.getAccessRef())),
-            person()));
-  }
-
-  @Override
   @RequiresPermission(value = Permission.CUSTOMER_READ, partToo = true)
   public ResponseEntity<Subscription> readSubscription(UUID id) {
-    return ok(lines.line(id, person()));
+    return answer(HttpStatus.OK, lines.line(id, person()));
   }
 
   @Override
@@ -101,12 +90,12 @@ class SubscriptionController implements SubscriptionsApi {
   @RequiresPermission(value = Permission.SUBSCRIPTION_CHANGE, partToo = true)
   public ResponseEntity<Subscription> changePlan(
       UUID id, String idempotencyKey, PlanChange change, String ifMatch) {
-    return ok(
-        lines.changePlan(
+    return onItsWay(
+        changes.changePlan(
             id,
             EntityTags.version(ifMatch),
             change.getOfferingVersionId(),
-            Start.valueOf(change.getWhen().name()),
+            OrderItem.Start.valueOf(change.getWhen().name()),
             person()));
   }
 
@@ -115,8 +104,8 @@ class SubscriptionController implements SubscriptionsApi {
   @RequiresPermission(value = Permission.SUBSCRIPTION_CHANGE, partToo = true)
   public ResponseEntity<Subscription> addAddOn(
       UUID id, String idempotencyKey, NewAddOn wanted, String ifMatch) {
-    return ok(
-        lines.addOn(id, EntityTags.version(ifMatch), wanted.getOfferingVersionId(), person()));
+    return onItsWay(
+        changes.addOn(id, EntityTags.version(ifMatch), wanted.getOfferingVersionId(), person()));
   }
 
   @Override
@@ -125,7 +114,7 @@ class SubscriptionController implements SubscriptionsApi {
   public ResponseEntity<Subscription> suspendSubscription(
       UUID id, String idempotencyKey, SuspensionWish wish, String ifMatch) {
     SuspensionReason reason = reason(wish);
-    return ok(lines.suspend(id, EntityTags.version(ifMatch), reason, person()));
+    return onItsWay(lines.suspend(id, EntityTags.version(ifMatch), reason, person()));
   }
 
   @Override
@@ -134,7 +123,7 @@ class SubscriptionController implements SubscriptionsApi {
   public ResponseEntity<Subscription> resumeSubscription(
       UUID id, String idempotencyKey, SuspensionWish wish, String ifMatch) {
     SuspensionReason reason = reason(wish);
-    return ok(lines.resume(id, EntityTags.version(ifMatch), reason, person()));
+    return onItsWay(lines.resume(id, EntityTags.version(ifMatch), reason, person()));
   }
 
   @Override
@@ -142,7 +131,7 @@ class SubscriptionController implements SubscriptionsApi {
   @RequiresPermission(Permission.SUBSCRIPTION_CHANGE)
   public ResponseEntity<Subscription> terminateSubscription(
       UUID id, String idempotencyKey, Termination end, String ifMatch) {
-    return ok(lines.terminate(id, EntityTags.version(ifMatch), end.getOn(), person()));
+    return onItsWay(changes.terminate(id, EntityTags.version(ifMatch), end.getOn(), person()));
   }
 
   @Override
@@ -150,7 +139,7 @@ class SubscriptionController implements SubscriptionsApi {
   @RequiresPermission(Permission.SUBSCRIPTION_CHANGE)
   public ResponseEntity<Subscription> withdrawTermination(
       UUID id, String idempotencyKey, String ifMatch) {
-    return ok(lines.withdraw(id, EntityTags.version(ifMatch), person()));
+    return onItsWay(changes.withdraw(id, EntityTags.version(ifMatch), person()));
   }
 
   private SuspensionReason reason(SuspensionWish wish) {
@@ -177,8 +166,8 @@ class SubscriptionController implements SubscriptionsApi {
     return CUSTOMER_ROLE.equals(caller.role());
   }
 
-  private ResponseEntity<Subscription> ok(LineView line) {
-    return answer(HttpStatus.OK, line);
+  private ResponseEntity<Subscription> onItsWay(LineView line) {
+    return answer(HttpStatus.ACCEPTED, line);
   }
 
   private ResponseEntity<Subscription> answer(HttpStatus status, LineView view) {

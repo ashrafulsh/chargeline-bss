@@ -12,5 +12,12 @@ public enum TaskKind {
   NETWORK_DEACTIVATE,
   CONFIRM_TERMINATED,
   RELEASE_RESOURCES,
-  NOTIFY
+  NOTIFY;
+
+  public boolean isInTheNetwork() {
+    return switch (this) {
+      case NETWORK_ACTIVATE, NETWORK_MODIFY, NETWORK_SET_STATE, NETWORK_DEACTIVATE -> true;
+      default -> false;
+    };
+  }
 }

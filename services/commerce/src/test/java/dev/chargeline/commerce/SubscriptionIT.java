@@ -4,6 +4,7 @@ import static dev.chargeline.commerce.ParentCycleIT.together;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import dev.chargeline.commerce.application.LineKeeper;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -12,9 +13,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
+import tools.jackson.databind.node.ObjectNode;
 
 class SubscriptionIT extends LineTest {
+
+  @Autowired private LineKeeper keeper;
 
   @Test
   void aNewLineWorksAtOnceAndTellsWhatItHas() {
@@ -161,7 +166,13 @@ class SubscriptionIT extends LineTest {
   @Test
   void aNewLineAndANewNameOfItsCustomerBothHappen() throws Exception {
     String number = heldNumber();
-    String card = freeCard();
+    ObjectNode wish =
+        JSON.createObjectNode()
+            .put("offeringVersionId", field20)
+            .put("numberId", number)
+            .put("simId", freeCard());
+    Answer order = lineOrdered(account, wish);
+    assertThat(order.status()).as(String.valueOf(order.body())).isEqualTo(202);
     try (ExecutorService people = Executors.newVirtualThreadPerTaskExecutor()) {
       List<Future<Answer>> work =
           inside(
@@ -171,7 +182,7 @@ class SubscriptionIT extends LineTest {
                     .param(number)
                     .query(UUID.class)
                     .single();
-                Future<Answer> line = people.submit(() -> newLine(account, field20, number, card));
+                Future<Answer> line = people.submit(() -> lineMade(order));
                 waiting(1);
                 Future<Answer> name =
                     people.submit(() -> changeCustomer(mira, "{\"name\":\"Mira Vale\"}"));
@@ -179,7 +190,7 @@ class SubscriptionIT extends LineTest {
                 return List.of(line, name);
               });
 
-      assertThat(work.getFirst().get().status()).isEqualTo(201);
+      assertThat(work.getFirst().get().status()).isEqualTo(200);
       assertThat(work.getLast().get().status()).isEqualTo(200);
     }
   }
@@ -242,13 +253,15 @@ class SubscriptionIT extends LineTest {
   void ofTwoChangesAtOnceOneIsStale() throws InterruptedException {
     Answer line = line();
     itIs("2027-01-16T09:00:00Z");
+    String asked = "{\"reason\":\"CUSTOMER\"}";
+    String fraud = "{\"reason\":\"FRAUD\"}";
 
     assertThat(
             together(
                 List.of(
-                    () -> planChange(line, field35, "NOW").status(),
-                    () -> act(line, "suspend", "{\"reason\":\"CUSTOMER\"}").status())))
-        .containsExactlyInAnyOrder(200, 412);
+                    () -> act(line, "suspend", asked).status(),
+                    () -> act("agent-supervisor", line, "suspend", fraud).status())))
+        .containsExactlyInAnyOrder(202, 412);
   }
 
   @Test
@@ -281,7 +294,7 @@ class SubscriptionIT extends LineTest {
 
     Answer alone = newLine(account, extraLine);
     assertThat(alone.status()).isEqualTo(422);
-    assertThat(alone.problem()).isEqualTo("offer.dependency");
+    assertThat(alone.faults()).containsExactly("offer.dependency /items/0/offeringVersionId");
 
     Answer main = line(account, field35);
     Answer second = line(account, extraLine);
@@ -299,19 +312,19 @@ class SubscriptionIT extends LineTest {
   @Test
   void aFixedLineHasAnAccessThatNobodyElseHas() {
     String fibre = offer("LK-BB-250", "BROADBAND");
-    String body =
-        "{\"accountId\":\"%s\",\"offeringVersionId\":\"%s\",\"accessRef\":\"FTTH-7\"}"
-            .formatted(account, fibre);
 
-    Answer line = agent(HttpMethod.POST, LINES, null, body);
-    assertThat(line.status()).as(String.valueOf(line.body())).isEqualTo(201);
+    Answer line = newLine(account, fixed(fibre));
+    assertThat(line.status()).as(String.valueOf(line.body())).isEqualTo(200);
     assertThat(line.body().get("accessRef").asString()).isEqualTo("FTTH-7");
     assertThat(line.body().has("number")).isFalse();
-    Answer again = agent(HttpMethod.POST, LINES, null, body);
-    assertThat(again.status()).isEqualTo(409);
-    assertThat(again.problem()).isEqualTo("access.not-available");
+    assertThat(newLine(account, fixed(fibre)).faults())
+        .containsExactly("access.not-available /items/0/accessRef");
     act(line, "terminate", "{}");
-    assertThat(agent(HttpMethod.POST, LINES, null, body).status()).isEqualTo(201);
+    assertThat(newLine(account, fixed(fibre)).status()).isEqualTo(200);
+  }
+
+  private static ObjectNode fixed(String offer) {
+    return JSON.createObjectNode().put("offeringVersionId", offer).put("accessRef", "FTTH-7");
   }
 
   @Test
@@ -320,10 +333,12 @@ class SubscriptionIT extends LineTest {
     String number = heldNumber();
 
     assertThat(newLine(account, prepaid, number, freeCard()).faults())
-        .containsExactly("offer.wrong-kind /offeringVersionId");
+        .containsExactly("offer.wrong-kind /items/0/offeringVersionId");
+    draftsAreEmptied();
     assertThat(newLine(account, UUID.randomUUID().toString(), number, freeCard()).faults())
-        .containsExactly("offer.not-sellable /offeringVersionId");
-    assertThat(newLine(account, field20, number, freeCard()).status()).isEqualTo(201);
+        .containsExactly("offer.unknown /items/0/offeringVersionId");
+    draftsAreEmptied();
+    assertThat(newLine(account, field20, number, freeCard()).status()).isEqualTo(200);
   }
 
   @Test
@@ -341,7 +356,7 @@ class SubscriptionIT extends LineTest {
     assertThat(callWith(own, HttpMethod.GET, LINES + "?accountId=" + account, null, null).status())
         .isEqualTo(200);
     assertThat(callWith(own, HttpMethod.POST, path + "/suspend", line.tag(), asked).status())
-        .isEqualTo(200);
+        .isEqualTo(202);
     assertThat(callWith(own, HttpMethod.POST, path + "/terminate", "\"4\"", "{}").status())
         .isEqualTo(403);
     assertThat(
@@ -376,10 +391,10 @@ class SubscriptionIT extends LineTest {
     assertThat(read(line).status()).isEqualTo(404);
     assertThat(act(line, "terminate", "{}").status()).isEqualTo(404);
     assertThat(newLine(account, theirOffer, number, card).status()).isEqualTo(404);
-    assertThat(newLine(theirAccount, theirOffer, heldNumber(), card).problem())
-        .isEqualTo("sim.not-available");
-    assertThat(newLine(theirAccount, theirOffer, number, freeCard()).problem())
-        .isEqualTo("number.not-available");
+    assertThat(newLine(theirAccount, theirOffer, heldNumber(), card).faults())
+        .containsExactly("sim.not-available /items/0/simId");
+    assertThat(newLine(theirAccount, theirOffer, number, freeCard()).faults())
+        .containsExactly("number.not-available /items/0/numberId");
   }
 
   @Test
@@ -428,6 +443,8 @@ class SubscriptionIT extends LineTest {
     assertThat(linesOn(field20)).isEqualTo(2);
     assertThat(linesOn(field35)).isEqualTo(0);
     itIs("2027-02-01T09:00:00Z");
+    keeper.work();
+    settle();
     assertThat(linesOn(field20)).isEqualTo(1);
     assertThat(linesOn(field35)).isEqualTo(1);
   }

@@ -58,11 +58,13 @@ class OrderTable {
       select jsonb_build_object(
         'id', r.id, 'version', r.row_version, 'number', r.number,
         'accountId', r.billing_account_id, 'customerId', r.customer_id, 'channel', r.channel,
+        'staff', r.created_by,
         'state', r.state, 'holdReason', r.hold_reason, 'price', r.price_preview,
         'createdAt', r.created_at, 'submittedAt', r.submitted_at, 'completedAt', r.completed_at,
         'items', (
           select coalesce(jsonb_agg(jsonb_build_object(
                    'wish', %s, 'state', i.state, 'target', i.target_state,
+                   'startsAt', i.starts_at,
                    'number', m.number, 'iccid', c.iccid,
                    'line', coalesce(lm.number, l.access_ref),
                    'offer', case when v.id is not null then jsonb_build_object(
@@ -80,7 +82,9 @@ class OrderTable {
            where i.tenant_id = r.tenant_id and i.order_id = r.id),
         'tasks', (
           select coalesce(jsonb_agg(jsonb_build_object(
-                   'finishedAt', t.finished_at,
+                   'startedAt', t.started_at, 'finishedAt', t.finished_at,
+                   'notBefore', t.not_before, 'attempts', t.attempts,
+                   'lastError', t.last_error, 'undo', t.undo_state,
                    'task', jsonb_build_object(
                      'id', t.id, 'itemId', t.item_id, 'kind', t.kind, 'state', t.state,
                      'dependsOn', to_jsonb(t.depends_on)))
@@ -252,6 +256,22 @@ class OrderTable {
         .list();
   }
 
+  List<LineView.Order> openOrdersOf(UUID line) {
+    return database
+        .sql(
+            """
+            select r.id, r.number, l.mode = 'WAITING' as waiting
+              from open_line_order l
+              join product_order r on r.tenant_id = l.tenant_id and r.id = l.order_id
+             where l.subscription_id = ?
+             order by l.mode
+             limit 2
+            """)
+        .param(line)
+        .query(LineView.Order.class)
+        .list();
+  }
+
   List<Planned> planned(UUID account) {
     return database
         .sql(
@@ -380,16 +400,15 @@ class OrderTable {
         .update();
   }
 
-  void insertStateOrder(
-      UUID order, LineRow line, OrderItem item, Target target, Stamp stamp, boolean finished) {
+  void insertStateOrder(UUID order, LineRow line, OrderItem item, Target target, Stamp stamp) {
     database
         .sql(
             """
             insert into product_order
               (id, tenant_id, number, customer_id, billing_account_id, channel, state, created_by,
-               created_at, changed_at, submitted_at, completed_at)
-            values (:id, :tenant, :number, :customer, :account, :channel, :state, :staff, :now, :now,
-                    :now, case when :finished then cast(:now as timestamptz) end)
+               created_at, changed_at, submitted_at)
+            values (:id, :tenant, :number, :customer, :account, :channel, 'ACKNOWLEDGED', :staff,
+                    :now, :now, :now)
             """)
         .param("id", order)
         .param("tenant", TenantContext.require())
@@ -397,34 +416,39 @@ class OrderTable {
         .param("customer", line.line().customerId())
         .param("account", line.line().accountId())
         .param("channel", stamp.channel().name())
-        .param("state", finished ? "COMPLETED" : "ACKNOWLEDGED")
         .param("staff", stamp.staff())
         .param("now", Timestamp.from(stamp.now()))
-        .param("finished", finished)
         .update();
     insertItems(order, List.of(item), target);
     database
-        .sql("update product_order_item set state = ?, starts_at = ? where id = ?")
-        .params(finished ? "DONE" : "OPEN", Timestamp.from(stamp.now()), item.id())
+        .sql("update product_order_item set state = 'OPEN', starts_at = ? where id = ?")
+        .params(Timestamp.from(stamp.now()), item.id())
         .update();
   }
 
-  void insertTasks(UUID order, List<OrderTask> tasks, Instant now) {
+  void insertTasks(UUID order, List<OrderTask> tasks, List<Dated> later, Instant now) {
     database
         .sql(
             """
             insert into order_task
               (id, tenant_id, order_id, item_id, place, kind, state, depends_on, started_at,
-               finished_at)
-            select id, :tenant, :order, "itemId", place, kind, state,
+               finished_at, not_before)
+            select task.id, :tenant, :order, "itemId", place, kind,
+                   case when state = 'READY' and later.id is not null then 'PENDING' else state end,
                    array(select cast(jsonb_array_elements_text("dependsOn") as uuid)),
                    case when state = 'DONE' then cast(:now as timestamptz) end,
-                   case when state = 'DONE' then cast(:now as timestamptz) end
+                   case when state = 'DONE' then cast(:now as timestamptz) end,
+                   case when place = min(place) over (partition by "itemId")
+                        then later."startsAt" end
               from rows from (
                      jsonb_to_recordset(cast(:tasks as jsonb)) as (
                        id uuid, "itemId" uuid, kind text, state text, "dependsOn" jsonb)
                    ) with ordinality as task (id, "itemId", kind, state, "dependsOn", place)
+              left join jsonb_to_recordset(cast(:later as jsonb)) as later (
+                     id uuid, "startsAt" timestamptz)
+                on later.id = "itemId"
             """)
+        .param("later", OfferTable.JSON.writeValueAsString(later))
         .param("tenant", TenantContext.require())
         .param("order", order)
         .param("tasks", OfferTable.JSON.writeValueAsString(tasks))
@@ -436,6 +460,18 @@ class OrderTable {
     return database
         .sql("delete from product_order where state = 'DRAFT' and changed_at < ?")
         .param(Timestamp.from(moment))
+        .update();
+  }
+
+  void lockTheNumbers() {
+    database
+        .sql(
+            """
+            insert into account_series as s (tenant_id, prefix, next_no)
+            select t.id, t.number_prefix || '-O', 1 from tenant t where t.id = ?
+            on conflict (tenant_id, prefix) do update set next_no = s.next_no
+            """)
+        .param(TenantContext.require())
         .update();
   }
 

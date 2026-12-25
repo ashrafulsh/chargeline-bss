@@ -6,9 +6,11 @@ import dev.chargeline.commerce.application.LineKeeper;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+@Tag("long")
 class LineKeeperIT extends LineTest {
 
   @Autowired private LineKeeper keeper;
@@ -24,6 +26,7 @@ class LineKeeperIT extends LineTest {
     itIs("2027-01-20T23:04:00Z");
     keeper.work();
     keeper.work();
+    settle();
 
     Answer ended = read(line);
     assertThat(state(ended)).isEqualTo("TERMINATED");
@@ -59,12 +62,60 @@ class LineKeeperIT extends LineTest {
              where s.tenant_id = ? and s.id <> i.subscription_id
             """,
             operator);
+    everyLineHasAnOrderToEnd();
     itIs("2027-01-20T23:00:00Z");
 
     keeper.work();
+    settle();
 
     assertThat(count("select count(*) from subscription where state = 'TERMINATED'"))
         .isEqualTo(250);
+  }
+
+  private void everyLineHasAnOrderToEnd() {
+    owner()
+        .update(
+            """
+            with first as (
+              select r.* from product_order r
+                join product_order_item i on i.order_id = r.id and i.action = 'DELETE'
+               where r.tenant_id = ?
+            ), orders as (
+              insert into product_order
+                (id, tenant_id, number, customer_id, billing_account_id, channel, state, created_at,
+                 changed_at, submitted_at)
+              select s.id, s.tenant_id, 'C-' || s.access_ref, s.customer_id, s.billing_account_id,
+                     'STAFF', 'ACKNOWLEDGED', first.created_at, first.changed_at, first.submitted_at
+                from subscription s, first
+               where s.tenant_id = first.tenant_id and s.access_ref is not null
+            ), items as (
+              insert into product_order_item
+                (id, tenant_id, order_id, line_no, action, subscription_id, change_when, change_on,
+                 starts_at, state)
+              select s.id, s.tenant_id, s.id, 1, 'DELETE', s.id, 'ON_DATE', '2027-01-20',
+                     s.terminate_at, 'OPEN'
+                from subscription s, first
+               where s.tenant_id = first.tenant_id and s.access_ref is not null
+            ), held as (
+              insert into open_line_order (tenant_id, subscription_id, mode, order_id)
+              select s.tenant_id, s.id, 'WAITING', s.id
+                from subscription s, first
+               where s.tenant_id = first.tenant_id and s.access_ref is not null
+            ), old as (
+              select t.*, md5(t.id::text || s.id::text)::uuid as copy, s.id as line
+                from order_task t
+                join first on first.id = t.order_id
+                join subscription s on s.tenant_id = t.tenant_id and s.access_ref is not null
+            )
+            insert into order_task
+              (id, tenant_id, order_id, item_id, place, kind, state, depends_on, not_before)
+            select copy, tenant_id, line, line, place, kind, state,
+                   array(select md5(before::text || line::text)::uuid
+                           from unnest(depends_on) before),
+                   not_before
+              from old
+            """,
+            operator);
   }
 
   @Test

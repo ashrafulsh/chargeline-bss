@@ -80,7 +80,7 @@ class AccountTable {
                          join product_order_item i
                            on i.tenant_id = r.tenant_id and i.order_id = r.id
                         where r.billing_account_id = :account and r.state in %s
-                          and i.action = 'ADD' and i.subscription_id is null) as living,
+                          and i.action = 'ADD' and i.subscription_id is null and i.state = 'OPEN') as living,
                    coalesce(bool_or(activated_at is not null), false) as ever_active
               from subscription
              where billing_account_id = :account

@@ -3,7 +3,6 @@ package dev.chargeline.commerce.application;
 import dev.chargeline.commerce.application.OrderRow.Target;
 import dev.chargeline.commerce.application.OrderTable.Stamp;
 import dev.chargeline.commerce.domain.AccountState;
-import dev.chargeline.commerce.domain.Barred;
 import dev.chargeline.commerce.domain.BillingAccount;
 import dev.chargeline.commerce.domain.Decomposition;
 import dev.chargeline.commerce.domain.Decomposition.Part;
@@ -20,6 +19,8 @@ import dev.chargeline.commerce.domain.OfferNeeds;
 import dev.chargeline.commerce.domain.OfferVersion;
 import dev.chargeline.commerce.domain.OrderAction;
 import dev.chargeline.commerce.domain.OrderItem;
+import dev.chargeline.commerce.domain.OrderScene;
+import dev.chargeline.commerce.domain.OrderScene.Planned;
 import dev.chargeline.commerce.domain.OrderTask;
 import dev.chargeline.commerce.domain.OrderTask.State;
 import dev.chargeline.commerce.domain.SalesChannel;
@@ -42,18 +43,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 @Service
 public class Subscriptions {
-
-  public enum Start {
-    NOW,
-    NEXT_CYCLE
-  }
 
   public record Person(String id, UUID customer) {
 
@@ -70,16 +65,10 @@ public class Subscriptions {
     }
   }
 
-  public record NewLine(UUID account, UUID offer, Parts parts) {}
-
   private record Opened(LineRow row, BillingAccount account, Person person, Instant now) {
 
     Subscription line() {
       return row.line();
-    }
-
-    Opened confirmed(Barred barred) {
-      return new Opened(row.confirmed(barred), account, person, now);
     }
 
     Subscription at(long version) {
@@ -98,8 +87,6 @@ public class Subscriptions {
     }
   }
 
-  private static final String DIRECT = "direct";
-
   private final SubscriptionTable table;
   private final OrderTable orders;
   private final AccountTable accountTable;
@@ -110,7 +97,6 @@ public class Subscriptions {
   private final Audit audit;
   private final Outbox outbox;
   private final Clock clock;
-  private final String activation;
 
   Subscriptions(
       SubscriptionTable table,
@@ -122,8 +108,7 @@ public class Subscriptions {
       TransactionTemplate transaction,
       Audit audit,
       Outbox outbox,
-      Clock clock,
-      @Value("${chargeline.activation:}") String activation) {
+      Clock clock) {
     this.table = table;
     this.orders = orders;
     this.accountTable = accountTable;
@@ -134,7 +119,6 @@ public class Subscriptions {
     this.audit = audit;
     this.outbox = outbox;
     this.clock = clock;
-    this.activation = activation;
   }
 
   public List<LineRow> page(UUID account, Person person, UUID after, int size) {
@@ -153,91 +137,41 @@ public class Subscriptions {
         });
   }
 
-  public LineView create(NewLine wanted, Person person) {
-    requireTheSwitch();
-    return transaction.execute(status -> activate(accept(wanted, person).line().id(), person));
+  void cancel(UUID id, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    done(line, "subscription.cancel", List.of(line.line().cancel(line.now())));
   }
 
-  public LineView accept(NewLine wanted, Person person) {
-    return transaction.execute(
-        status -> {
-          Instant now = now();
-          accountOf(wanted.account(), person);
-          BillingAccount account = accountTable.accountToChange(wanted.account()).orElseThrow();
-          OfferVersion offer = offers.version(wanted.offer()).orElse(null);
-          Buyer buyer = new Buyer(account.kind(), account.segment(), person.channel());
-          refuse(LineRules.onANewLine(offer, wanted.parts(), buyer, now));
-          if (account.state() == AccountState.CLOSED) {
-            throw new LineRefused(Reason.ACCOUNT_CLOSED);
-          }
-          stock.take(wanted.parts(), person.id(), now);
-          Subscription created =
-              Subscription.created(
-                  Uuid7.at(now),
-                  account.id(),
-                  account.customerId(),
-                  Uuid7.at(now),
-                  Offer.of(offer),
-                  now);
-          LineRow row = LineRow.of(created, wanted.parts());
-          if (!table.insert(row, person.staff(), now)) {
-            throw new LineRefused(Reason.ACCESS_NOT_AVAILABLE);
-          }
-          Opened line =
-              new Opened(row, accounts.settle(account, AccountState.OPEN, now), person, now);
-          return done(line, "subscription.create", met(line, created.accept()));
+  UUID checked(UUID id, long version, OrderItem wish, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    Subscription running = line.at(version);
+    Instant now = line.now();
+    OfferVersion wanted =
+        wish.offerId() == null ? null : offers.version(wish.offerId()).orElse(null);
+    refuse(
+        switch (wish.action()) {
+          case ADD -> LineRules.onAnAddOn(wanted, line.buyer(), now);
+          case MODIFY ->
+              LineRules.onAPlanChange(wanted, running.offerAt(now).orElse(null), line.buyer(), now);
+          default -> LineRules.onAnEnd(wish.on(), line.account().today(now));
         });
+    Instant start =
+        switch (wish.start()) {
+          case NOW -> now;
+          case NEXT_CYCLE -> line.nextCycle();
+          case ON_DATE -> midnight(line.account(), wish.on().plusDays(1));
+        };
+    if (wish.start() == OrderItem.Start.ON_DATE) {
+      met(line, running.terminate(start));
+    } else {
+      met(line, stepOf(line, wish, start));
+    }
+    return line.account().id();
   }
 
-  public LineView activate(UUID id, Person person) {
-    return transaction.execute(
-        status -> {
-          Opened line = openAlone(id, person);
-          return done(line, "subscription.activate", List.of(line.line().activate(line.now())));
-        });
-  }
-
-  public LineView cancel(UUID id, Person person) {
-    return transaction.execute(
-        status -> {
-          Opened line = openWithItsAccount(id, person);
-          return done(line, "subscription.cancel", List.of(line.line().cancel(line.now())));
-        });
-  }
-
-  public LineView changePlan(UUID id, long version, UUID offer, Start start, Person person) {
-    requireTheSwitch();
-    return transaction.execute(
-        status -> {
-          Opened line = openWithItsAccount(id, person);
-          Subscription read = line.at(version);
-          OfferVersion wanted = offers.version(offer).orElse(null);
-          Offer running = read.offerAt(line.now()).orElse(null);
-          refuse(LineRules.onAPlanChange(wanted, running, line.buyer(), line.now()));
-          Instant change = start == Start.NOW ? line.now() : line.nextCycle();
-          return done(
-              line,
-              "subscription.plan-change",
-              met(line, read.changeTo(Uuid7.at(line.now()), Offer.of(wanted), line.now(), change)));
-        });
-  }
-
-  public LineView addOn(UUID id, long version, UUID offer, Person person) {
-    requireTheSwitch();
-    return transaction.execute(
-        status -> {
-          Opened line = openWithItsAccount(id, person);
-          OfferVersion wanted = offers.version(offer).orElse(null);
-          refuse(LineRules.onAnAddOn(wanted, line.buyer(), line.now()));
-          return done(
-              line,
-              "subscription.add-on",
-              met(
-                  line,
-                  line.at(version)
-                      .addOn(
-                          Uuid7.at(line.now()), Offer.of(wanted), line.now(), line.nextCycle())));
-        });
+  void checkedToWithdraw(UUID id, long version, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    met(line, line.at(version).withdraw(line.now()));
   }
 
   public LineView suspend(UUID id, long version, SuspensionReason reason, Person person) {
@@ -271,18 +205,12 @@ public class Subscriptions {
         status -> {
           Opened line = openAlone(id, person);
           LineStep step = change.apply(line.at(version));
-          boolean direct = activation.equals(DIRECT);
-          orderTheState(line, target, direct);
-          if (direct) {
-            Barred barred = step.after().wantedInTheNetwork();
-            table.confirm(id, barred);
-            line = line.confirmed(barred);
-          }
+          orderTheState(line, target);
           return done(line, action, List.of(step));
         });
   }
 
-  private void orderTheState(Opened line, Target target, boolean finished) {
+  private void orderTheState(Opened line, Target target) {
     Instant now = line.now();
     UUID order = Uuid7.at(now);
     OrderItem item =
@@ -296,76 +224,108 @@ public class Subscriptions {
             null);
     Person person = line.person();
     orders.insertStateOrder(
-        order,
-        line.row(),
-        item,
-        target,
-        new Stamp(person.channel(), person.staff(), now),
-        finished);
+        order, line.row(), item, target, new Stamp(person.channel(), person.staff(), now));
     orders.insertTasks(
         order,
         Decomposition.of(
                 List.of(new Part(item.id(), item.action(), null, false, null)), () -> Uuid7.at(now))
             .stream()
-            .map(task -> applied(task, finished))
+            .map(Subscriptions::applied)
             .toList(),
+        List.of(),
         now);
     outbox.publish(Orders.TOPIC, List.of(OrderEvent.of(orders.order(order).orElseThrow())));
   }
 
-  private static OrderTask applied(OrderTask task, boolean finished) {
+  private static OrderTask applied(OrderTask task) {
     State state =
         switch (task.kind()) {
           case APPLY_STATE -> State.DONE;
-          case NETWORK_SET_STATE -> finished ? State.DONE : State.READY;
-          default -> finished ? State.DONE : task.state();
+          case NETWORK_SET_STATE -> State.READY;
+          default -> task.state();
         };
     return new OrderTask(task.id(), task.itemId(), task.kind(), state, task.dependsOn());
   }
 
-  public LineView terminate(UUID id, long version, LocalDate lastDay, Person person) {
-    requireTheSwitch();
-    return transaction.execute(
-        status -> {
-          Opened line = openWithItsAccount(id, person);
-          refuse(LineRules.onAnEnd(lastDay, line.account().today(line.now())));
-          Subscription running = line.at(version);
-          if (lastDay != null) {
-            Instant end = midnight(line.account(), lastDay.plusDays(1));
-            return done(line, "subscription.terminate", met(line, running.terminate(end)));
-          }
-          LineStep planned = running.terminate(line.now());
-          return done(
-              line, "subscription.terminate", met(line, planned, planned.after().end(line.now())));
-        });
+  UUID open(BillingAccount account, UUID offer, Parts parts, Person person) {
+    Instant now = now();
+    Subscription created =
+        Subscription.created(
+            Uuid7.at(now),
+            account.id(),
+            account.customerId(),
+            Uuid7.at(now),
+            Offer.of(offers.version(offer).orElseThrow()),
+            now);
+    LineRow row = LineRow.of(created, parts);
+    if (!table.insert(row, person.staff(), now)) {
+      throw new LineRefused(Reason.ACCESS_NOT_AVAILABLE);
+    }
+    Opened line = new Opened(row, account, person, now);
+    done(line, "subscription.create", met(line, created.accept()));
+    return created.id();
   }
 
-  public LineView withdraw(UUID id, long version, Person person) {
-    requireTheSwitch();
-    return transaction.execute(
-        status -> {
-          Opened line = openWithItsAccount(id, person);
-          return done(
-              line, "subscription.withdraw", met(line, line.at(version).withdraw(line.now())));
-        });
+  void activate(UUID id, Instant at, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    done(line, "subscription.activate", List.of(line.line().activate(at)));
   }
 
-  List<UUID> due(UUID after) {
-    return activation.equals(DIRECT)
-        ? transaction.execute(status -> table.due(after, now()))
-        : List.of();
+  void change(UUID id, OrderItem wish, Instant start, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    if (wish.action() == OrderAction.ADD) {
+      done(line, "subscription.add-on", met(line, stepOf(line, wish, start)));
+    } else {
+      done(line, "subscription.plan-change", met(line, stepOf(line, wish, start)));
+    }
   }
 
-  void end(UUID id, Person keeper) {
-    transaction.executeWithoutResult(
-        status -> {
-          Opened line = openWithItsAccount(id, keeper);
-          Subscription running = line.line();
-          if (running.state() == SubscriptionState.PENDING_TERMINATE
-              && !running.terminateAt().isAfter(line.now())) {
-            done(line, "subscription.end", List.of(running.end(running.terminateAt())));
-          }
-        });
+  void check(UUID id, OrderItem wish, Instant start, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    met(line, stepOf(line, wish, start));
+  }
+
+  private LineStep stepOf(Opened line, OrderItem wish, Instant start) {
+    Subscription running = line.line();
+    return switch (wish.action()) {
+      case ADD -> running.addOn(wish.id(), offerOf(wish), line.now(), line.nextCycle());
+      case MODIFY -> running.changeTo(wish.id(), offerOf(wish), line.now(), start);
+      case DELETE ->
+          running.state() == SubscriptionState.PENDING_TERMINATE
+              ? running.end(start)
+              : running.terminate(start).after().end(start);
+      case NO_CHANGE, SET_STATE -> throw new IllegalArgumentException("changes no offer");
+    };
+  }
+
+  private Offer offerOf(OrderItem wish) {
+    return Offer.of(offers.version(wish.offerId()).orElseThrow());
+  }
+
+  void announceTheEnd(UUID id, Instant end, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    if (line.line().state() != SubscriptionState.PENDING_TERMINATE) {
+      done(line, "subscription.terminate", List.of(line.line().terminate(end)));
+    }
+  }
+
+  void takeBackTheEnd(UUID id, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    if (line.line().state() == SubscriptionState.PENDING_TERMINATE) {
+      done(line, "subscription.withdraw", met(line, line.line().withdraw(line.now())));
+    }
+  }
+
+  Instant end(UUID id, Instant at, Person person) {
+    Opened line = openWithItsAccount(id, person);
+    LineStep step = line.line().end(at);
+    done(line, "subscription.end", List.of(step));
+    return step.after().terminatedAt();
+  }
+
+  void giveBack(UUID id) {
+    LineRow row = table.line(id, now()).orElseThrow();
+    stock.leaveAfterUse(row.resources(), row.line().terminatedAt());
   }
 
   public List<JsonNode> export(UUID after, int size) {
@@ -431,10 +391,8 @@ public class Subscriptions {
     LineRow row = line.row().after(after);
     BillingAccount account = line.account();
     table.save(steps, line.person().staff(), line.now());
-    if (after.state() == SubscriptionState.TERMINATED) {
-      stock.leaveAfterUse(row.resources(), after.terminatedAt());
-    } else if (after.state() == SubscriptionState.CANCELLED) {
-      stock.leaveUnused(row.resources());
+    if (after.state() == SubscriptionState.CANCELLED) {
+      stock.leaveUnused(new Parts(row.resources().numberId(), row.resources().simId(), null));
     }
     audit.record(
         Change.of(action, "subscription", after.id().toString())
@@ -452,7 +410,37 @@ public class Subscriptions {
   }
 
   private LineView view(LineRow row, BillingAccount account) {
-    return new LineView(row, account, table.history(row.line().id()));
+    UUID id = row.line().id();
+    List<LineView.Order> open = orders.openOrdersOf(id);
+    LineRow shown =
+        open.stream().anyMatch(LineView.Order::waiting) ? withWhatWaits(row, account) : row;
+    return new LineView(shown, account, open, table.history(id));
+  }
+
+  private LineRow withWhatWaits(LineRow row, BillingAccount account) {
+    List<Planned> planned =
+        orders.planned(account.id()).stream()
+            .filter(change -> row.line().id().equals(change.item().lineId()))
+            .filter(change -> change.item().action() == OrderAction.MODIFY)
+            .toList();
+    Map<UUID, OfferVersion> versions =
+        offers.versions(planned.stream().map(change -> change.item().offerId()).toList()).stream()
+            .collect(Collectors.toMap(OfferVersion::id, version -> version));
+    Subscription changed =
+        OrderScene.withPlanned(List.of(row.line()), planned, versions, now()).getFirst();
+    return row.after(
+        new Subscription(
+            row.line().id(),
+            row.line().accountId(),
+            row.line().customerId(),
+            row.line().version(),
+            row.line().state(),
+            row.line().reasons(),
+            row.line().restriction(),
+            row.line().activatedAt(),
+            row.line().terminateAt(),
+            row.line().terminatedAt(),
+            changed.items()));
   }
 
   private BillingAccount accountOf(UUID id, Person person) {
@@ -460,12 +448,6 @@ public class Subscriptions {
         .account(id)
         .filter(account -> person.mayOpen(account.customerId()))
         .orElseThrow(() -> new LineRefused(Reason.ACCOUNT_UNKNOWN));
-  }
-
-  private void requireTheSwitch() {
-    if (!activation.equals(DIRECT)) {
-      throw new LineRefused(Reason.ACTIVATION_AWAY);
-    }
   }
 
   private static void refuse(List<Fault> faults) {

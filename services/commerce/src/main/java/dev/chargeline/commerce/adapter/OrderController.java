@@ -102,10 +102,12 @@ class OrderController implements OrdersApi {
   @Override
   @Idempotent
   @RequiresPermission(value = Permission.ORDER_CREATE, partToo = true)
-  public ResponseEntity<Order> submitOrder(UUID id, String idempotencyKey, String ifMatch) {
+  public ResponseEntity<Order> submitOrder(
+      UUID id, String idempotencyKey, String ifMatch, UUID replacesOrderId) {
     return answer(
         HttpStatus.ACCEPTED,
-        orders.submit(id, EntityTags.version(ifMatch), SubscriptionController.person()));
+        orders.submit(
+            id, EntityTags.version(ifMatch), replacesOrderId, SubscriptionController.person()));
   }
 
   @Override
@@ -123,9 +125,20 @@ class OrderController implements OrdersApi {
         orders.release(id, EntityTags.version(ifMatch), reason, SubscriptionController.person()));
   }
 
+  @Override
+  @Idempotent
+  @RequiresPermission(value = Permission.ORDER_CREATE, partToo = true)
+  public ResponseEntity<Order> cancelOrder(UUID id, String idempotencyKey) {
+    OrderView cancelled = orders.cancel(id, null, SubscriptionController.person());
+    boolean over = cancelled.order().state() == dev.chargeline.commerce.domain.OrderState.CANCELLED;
+    return answer(over ? HttpStatus.OK : HttpStatus.ACCEPTED, cancelled);
+  }
+
   private ResponseEntity<Order> answer(HttpStatus status, OrderView view) {
     return ResponseEntity.status(status)
         .eTag(EntityTags.of(view.order().version()))
-        .body(OrderBodies.order(view, clock.instant()));
+        .body(
+            OrderBodies.order(
+                view, SubscriptionController.person().customer() == null, clock.instant()));
   }
 }

@@ -56,6 +56,11 @@ Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer
 | `cl_numbers_available_least` | free numbers of the operator that has the fewest |
 | `cl_orders_total` | orders that were sent or released, per `state`. Orders that only suspend or resume a line are not counted |
 | `cl_order_submit_seconds` | how long sending an order takes, with all its checks |
+| `cl_tasks_seconds` | how long the tasks of orders take, per `kind`, from their start to their end |
+| `cl_order_cycle_seconds` | how long an order takes from sending to its end |
+| `cl_fallout_opened_total` | orders that got stuck, per `code` |
+| `cl_fallout_open` | orders that are stuck now, per `code`, over all operators |
+| `cl_fallout_overdue` | those of them whose time is over |
 
 ## Dashboards and alerts
 

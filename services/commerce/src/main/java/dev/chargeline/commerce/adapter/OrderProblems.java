@@ -8,7 +8,12 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = OrderController.class)
+@RestControllerAdvice(
+    assignableTypes = {
+      OrderController.class,
+      FalloutController.class,
+      SubscriptionController.class
+    })
 class OrderProblems {
 
   @ExceptionHandler
@@ -24,6 +29,15 @@ class OrderProblems {
       case PRICE_CHANGED -> withPrices(refused);
       case LINE_BUSY -> withOrder("order.line-busy", refused);
       case LINE_WAITING -> withOrder("order.line-waiting", refused);
+      case NOT_OPEN -> of(HttpStatus.CONFLICT, "order.not-open", refused);
+      case STAFF_ONLY -> of(HttpStatus.FORBIDDEN, "order.staff-only", refused);
+      case STATE_ORDER -> of(HttpStatus.CONFLICT, "order.state-order", refused);
+      case PAST_THE_RETURN -> of(HttpStatus.CONFLICT, "order.past-point-of-no-return", refused);
+      case REPLACES_ANOTHER -> of(HttpStatus.CONFLICT, "order.replaces-another", refused);
+      case CASE_UNKNOWN -> of(HttpStatus.NOT_FOUND, "fallout.unknown", refused);
+      case CASE_CLOSED -> of(HttpStatus.CONFLICT, "fallout.closed", refused);
+      case REPAIR_NOT_ALLOWED -> of(HttpStatus.CONFLICT, "fallout.repair-not-allowed", refused);
+      case REPAIR_INCOMPLETE -> withFaults("fallout.repair-incomplete", refused);
       case ITEMS_INVALID -> withFaults("order.items-invalid", refused);
       case NOT_POSSIBLE -> {
         ProblemDetail problem = withFaults("order.not-possible", refused);

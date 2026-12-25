@@ -61,6 +61,9 @@ public class Orders {
 
   private final OrderTable table;
   private final SubscriptionTable lines;
+  private final Subscriptions subscriptions;
+  private final TaskFlow flow;
+  private final FalloutTable cases;
   private final AccountTable accountTable;
   private final CustomerTable customers;
   private final OfferTable offers;
@@ -77,6 +80,9 @@ public class Orders {
   Orders(
       OrderTable table,
       SubscriptionTable lines,
+      Subscriptions subscriptions,
+      TaskFlow flow,
+      FalloutTable cases,
       AccountTable accountTable,
       CustomerTable customers,
       OfferTable offers,
@@ -91,6 +97,9 @@ public class Orders {
       MeterRegistry metrics) {
     this.table = table;
     this.lines = lines;
+    this.subscriptions = subscriptions;
+    this.flow = flow;
+    this.cases = cases;
     this.accountTable = accountTable;
     this.customers = customers;
     this.offers = offers;
@@ -126,7 +135,8 @@ public class Orders {
           Instant now = now();
           UUID id = Uuid7.at(now);
           table.insert(id, buyer, person.channel(), person.staff(), now);
-          return new OrderView(told("order.create", null, table.order(id).orElseThrow()), buyer);
+          return new OrderView(
+              told("order.create", null, table.order(id).orElseThrow()), buyer, List.of());
         });
   }
 
@@ -135,6 +145,7 @@ public class Orders {
         status -> {
           OrderRow read = orderOf(id, person);
           refuseItems(CartRules.check(wanted));
+          refuseAnEnd(wanted, person);
           OrderRow before = draft(id, version);
           Set<UUID> known =
               table.known(
@@ -159,17 +170,17 @@ public class Orders {
           OrderScene scene = scene(account, before.wishes(), person, Set.of(), now);
           table.savePrice(id, price(scene, before.wishes()), now);
           return new OrderView(
-              told("order.preview", before, table.order(id).orElseThrow()), account);
+              told("order.preview", before, table.order(id).orElseThrow()), account, List.of());
         });
   }
 
-  public OrderView submit(UUID id, long version, Person person) {
+  public OrderView submit(UUID id, long version, UUID replaces, Person person) {
     return metrics
         .timer("cl.order.submit")
-        .record(() -> transaction.execute(status -> submitted(id, version, person)));
+        .record(() -> transaction.execute(status -> submitted(id, version, replaces, person)));
   }
 
-  private OrderView submitted(UUID id, long version, Person person) {
+  private OrderView submitted(UUID id, long version, UUID replaces, Person person) {
     UUID buyer = orderOf(id, person).accountId();
     BillingAccount account = accountTable.accountToChange(buyer).orElseThrow();
     OrderRow draft = draft(id, version);
@@ -178,8 +189,13 @@ public class Orders {
       throw new OrderRefused(Reason.PRICE_NOT_SHOWN);
     }
     List<OrderItem> items = draft.wishes();
+    refuseAnEnd(items, person);
     List<OpenOrder> touched = touched(id, items);
     lines.lock(ids(touched, OpenOrder::line));
+    if (replaces != null) {
+      table.lockTheNumbers();
+      replace(replaces, touched, person);
+    }
     requireNobodyElse(touched, items);
     Instant now = now();
     OrderScene scene = scene(account, items, person, stock.keep(id, items, now), now);
@@ -190,38 +206,103 @@ public class Orders {
       throw OrderRefused.priceChanged(draft.price(), price);
     }
     boolean held = isOverTheLimit(account, price);
+    List<Dated> starts =
+        items.stream().map(item -> new Dated(item.id(), scene.startOf(item))).toList();
     table.accept(
         id,
         held ? OrderState.HELD : OrderState.ACKNOWLEDGED,
         held ? HoldReason.CREDIT : null,
         price,
         touched,
-        items.stream().map(item -> new Dated(item.id(), scene.startOf(item))).toList(),
+        starts,
         now);
-    table.insertTasks(id, Decomposition.of(checked.parts(), () -> Uuid7.at(now)), now);
+    Set<UUID> later =
+        items.stream()
+            .filter(item -> item.start() != OrderItem.Start.NOW)
+            .map(OrderItem::id)
+            .collect(Collectors.toSet());
+    table.insertTasks(
+        id,
+        Decomposition.of(checked.parts(), () -> Uuid7.at(now)),
+        starts.stream().filter(start -> later.contains(start.id())).toList(),
+        now);
+    if (!held) {
+      announceTheEnds(id, person);
+    }
     BillingAccount after =
         items.stream().anyMatch(OrderItem::addsALine)
             ? accounts.settle(account, AccountState.OPEN, now)
             : account;
     OrderRow sent = told("order.submit", draft, table.order(id).orElseThrow());
     announce(sent);
-    return new OrderView(sent, after);
+    return new OrderView(sent, after, List.of());
   }
 
   public OrderView release(UUID id, long version, String reason, Person person) {
     return transaction.execute(
         status -> {
-          orderOf(id, person);
+          accountTable.accountToChange(orderOf(id, person).accountId()).orElseThrow();
           OrderRow before = locked(id, version);
           if (before.state() != OrderState.HELD) {
             throw new OrderRefused(Reason.NOT_HELD);
           }
           table.release(id, now());
+          announceTheEnds(id, person);
           OrderRow after = table.order(id).orElseThrow();
           audit.record(change("order.release", before, after).because(reason));
           announce(after);
           return view(after);
         });
+  }
+
+  private void announceTheEnds(UUID id, Person person) {
+    table.order(id).orElseThrow().items().stream()
+        .filter(item -> item.wish().action() == OrderAction.DELETE)
+        .filter(item -> item.wish().start() != OrderItem.Start.NOW)
+        .forEach(
+            item -> subscriptions.announceTheEnd(item.wish().lineId(), item.startsAt(), person));
+  }
+
+  private void replace(UUID order, List<OpenOrder> touched, Person person) {
+    boolean waitsHere =
+        table.openOrdersOf(ids(touched, OpenOrder::line)).stream()
+            .anyMatch(open -> open.order().equals(order) && open.mode() == Mode.WAITING);
+    if (!waitsHere) {
+      throw new OrderRefused(Reason.REPLACES_ANOTHER);
+    }
+    cancelled(order, "Replaced by another order.", person);
+  }
+
+  public OrderView cancel(UUID id, String reason, Person person) {
+    return transaction.execute(
+        status -> {
+          orderOf(id, person);
+          cancelled(id, reason, person);
+          return view(table.order(id).orElseThrow());
+        });
+  }
+
+  private void cancelled(UUID id, String reason, Person person) {
+    OrderWork work = flow.open(id).orElseThrow(() -> new OrderRefused(Reason.UNKNOWN));
+    OrderRow before = work.order();
+    if (work.state() == OrderState.PENDING_CANCELLATION) {
+      return;
+    }
+    if (work.isAStateOrder()) {
+      throw new OrderRefused(Reason.STATE_ORDER);
+    }
+    refuseAnEnd(before.wishes(), person);
+    if (work.isTooLateToTakeBack()) {
+      throw new OrderRefused(Reason.PAST_THE_RETURN);
+    }
+    if (!work.isOpen()) {
+      throw new OrderRefused(Reason.NOT_OPEN);
+    }
+    work.isTakenBackBy(person);
+    flow.becomes(work, OrderState.PENDING_CANCELLATION);
+    flow.undo(work, Set.copyOf(work.openItems()), TaskFlow.rolledBack(reason));
+    flow.save(work);
+    audit.record(change("order.cancel", before, table.order(id).orElseThrow()).because(reason));
   }
 
   void deleteOldDrafts() {
@@ -255,6 +336,12 @@ public class Orders {
       throw new OrderRefused(Reason.NOT_A_DRAFT);
     }
     return order;
+  }
+
+  private static void refuseAnEnd(List<OrderItem> items, Person person) {
+    if (person.customer() != null && OrderItem.endsALine(items)) {
+      throw new OrderRefused(Reason.STAFF_ONLY);
+    }
   }
 
   private static void requireNotClosed(BillingAccount account) {
@@ -427,7 +514,8 @@ public class Orders {
   }
 
   private OrderView view(OrderRow order) {
-    return new OrderView(order, accountTable.account(order.accountId()).orElseThrow());
+    return new OrderView(
+        order, accountTable.account(order.accountId()).orElseThrow(), cases.ofOrder(order.id()));
   }
 
   private OrderRow told(String action, OrderRow before, OrderRow after) {

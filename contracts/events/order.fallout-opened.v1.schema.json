@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A step of an order needs a person",
+  "type": "object",
+  "required": [
+    "caseId",
+    "orderId",
+    "orderNumber",
+    "taskId",
+    "task",
+    "code",
+    "compensation",
+    "dueAt",
+    "at"
+  ],
+  "properties": {
+    "caseId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "orderId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "orderNumber": {
+      "type": "string"
+    },
+    "taskId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "task": {
+      "type": "string",
+      "description": "The kind of the step, for example NETWORK_ACTIVATE"
+    },
+    "code": {
+      "enum": [
+        "NET-409-NUMBER",
+        "NET-409-SIM",
+        "NET-422-PROFILE",
+        "TECH-EXHAUSTED",
+        "LINE-BUSY",
+        "STATE-MISMATCH"
+      ]
+    },
+    "compensation": {
+      "type": "boolean",
+      "description": "True when the step was to undo something"
+    },
+    "dueAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

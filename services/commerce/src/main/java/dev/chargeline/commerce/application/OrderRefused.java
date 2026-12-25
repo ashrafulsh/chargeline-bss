@@ -20,7 +20,16 @@ public final class OrderRefused extends RuntimeException {
     PRICE_CHANGED("The price is not the one that was shown. Show it again, then order."),
     LINE_BUSY("Another order is working on this line. Wait until it is done."),
     LINE_WAITING("Another change waits for its day on this line."),
-    NOT_POSSIBLE("This order is not possible as it is.");
+    NOT_POSSIBLE("This order is not possible as it is."),
+    STAFF_ONLY("Ask us to end a line or to keep it. This is not done by an order of your own."),
+    NOT_OPEN("This order is not open."),
+    STATE_ORDER("What this order did is taken back by the opposite call, not by a cancel."),
+    PAST_THE_RETURN("This order has gone too far to be taken back. End the line instead."),
+    REPLACES_ANOTHER("The order to be replaced does not wait on one of these lines."),
+    CASE_UNKNOWN("There is no such case."),
+    CASE_CLOSED("Somebody has closed this case in the meantime."),
+    REPAIR_NOT_ALLOWED("This repair does not fit this case."),
+    REPAIR_INCOMPLETE("Something is missing for this repair.");
 
     private final String message;
 
@@ -58,6 +67,10 @@ public final class OrderRefused extends RuntimeException {
 
   static OrderRefused items(List<Fault> faults) {
     return new OrderRefused(Reason.ITEMS_INVALID, faults, List.of(), null, null, null);
+  }
+
+  static OrderRefused repair(List<Fault> faults) {
+    return new OrderRefused(Reason.REPAIR_INCOMPLETE, faults, List.of(), null, null, null);
   }
 
   static OrderRefused notPossible(List<Fault> faults, List<Kept> numbers) {

@@ -7,6 +7,7 @@ import dev.chargeline.commerce.domain.OrderTask;
 import dev.chargeline.commerce.domain.PricePreview;
 import dev.chargeline.commerce.domain.SalesChannel;
 import dev.chargeline.commerce.domain.SuspensionReason;
+import dev.chargeline.commerce.domain.Talk;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -19,6 +20,7 @@ public record OrderRow(
     UUID accountId,
     UUID customerId,
     SalesChannel channel,
+    String staff,
     OrderState state,
     HoldReason holdReason,
     PricePreview price,
@@ -49,9 +51,17 @@ public record OrderRow(
       String line,
       String number,
       String iccid,
-      Target target) {}
+      Target target,
+      Instant startsAt) {}
 
-  public record Task(OrderTask task, Instant finishedAt) {}
+  public record Task(
+      OrderTask task,
+      Instant startedAt,
+      Instant finishedAt,
+      Instant notBefore,
+      int attempts,
+      String lastError,
+      Talk.State undo) {}
 
   public record Entry(
       UUID id,

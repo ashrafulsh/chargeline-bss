@@ -95,10 +95,6 @@ include-operation-id = "listSubscriptions"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 503]
 
 [[operations]]
-include-operation-id = "createSubscription"
-checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
-
-[[operations]]
 include-operation-id = "readSubscription"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
 
@@ -177,3 +173,27 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 
 [[operations]]
 include-operation-id = "releaseOrder"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "cancelOrder"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "listFalloutCases"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "readFalloutCase"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "assignFalloutCase"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "repairFalloutCase"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "retryFalloutCases"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 422, 503]

@@ -10,6 +10,7 @@ import dev.chargeline.commerce.adapter.generated.LineAccount;
 import dev.chargeline.commerce.adapter.generated.LineAction;
 import dev.chargeline.commerce.adapter.generated.LineCustomer;
 import dev.chargeline.commerce.adapter.generated.LineLeft;
+import dev.chargeline.commerce.adapter.generated.LineOrder;
 import dev.chargeline.commerce.adapter.generated.NumberReservation;
 import dev.chargeline.commerce.adapter.generated.NumberState;
 import dev.chargeline.commerce.adapter.generated.OfferingKind;
@@ -65,6 +66,9 @@ final class LineBodies {
             account(view.account(), now),
             new LineCustomer(view.account().customerId(), view.account().customerName()),
             line.items().stream().map(LineBodies::item).toList(),
+            view.openOrders().stream()
+                .map(order -> new LineOrder(order.id(), order.number(), order.waiting()))
+                .toList(),
             view.history().stream().map(step -> step(step, withActors)).toList(),
             actions(dev.chargeline.commerce.domain.LineAction.allowedIn(line.state())))
         .number(resources.number())

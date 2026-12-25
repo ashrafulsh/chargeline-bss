@@ -226,3 +226,37 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/numbers-running-out.md }
         annotations:
           summary: 'An operator has {{ $values.value.Value }} free phone numbers left.'
+      - uid: fallout-surge
+        title: Many orders are stuck for one reason
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum by (code) (increase(cl_fallout_opened_total[15m]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [20] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/fallout-surge.md }
+        annotations:
+          summary: 'More than 20 orders got stuck with {{ $labels.code }} within 15 minutes. This is one fault, not 20 customers.'
+      - uid: fallout-overdue
+        title: A stuck order is past its time
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cl_fallout_overdue)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: { severity: warning, runbook: docs/runbooks/fallout-surge.md }
+        annotations:
+          summary: '{{ $values.value.Value }} stuck orders should have been repaired by now.'
