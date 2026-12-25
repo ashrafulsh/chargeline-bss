@@ -389,3 +389,29 @@ test('a file of SIM cards is sent as it is, and its faults are named by line', a
   expect(next.getByLabelText<HTMLInputElement>('CSV file').value).toBe('')
   expect(sent()[0]).toMatchObject({ body: 'iccid,supi\n12,imsi-999700000000001\n', type: 'text/csv' })
 })
+
+test('an extra for a prepaid line shows what the wallet has before it is ordered', async () => {
+  answers['GET /auth/me'] = [200, { ...AGENT, permissions: [...AGENT.permissions, 'balance.read'] }]
+  answers[`GET ${LINE}`] = [200, { ...MIRAS, account: { ...MIRAS.account, kind: 'PREPAID' } }]
+  answers[`GET ${OFFERS}`] = [
+    200,
+    {
+      currency: 'EUR',
+      items: [
+        offer('v-5g', 'LK-ADD-5G', 'ADDON', 'Extra 5 GiB', {
+          terms: { name: 'Extra 5 GiB', requiresCodes: ['LK-POST-20'] },
+          monthlyPrice: undefined,
+          oneTimePrice: { net: '4.99', gross: '5.99' },
+        }),
+      ],
+    },
+  ]
+  answers['GET /api/charging/v1/accounts/a-1/balances'] = [200, { currency: 'EUR', buckets: [{ id: 'b-w', kind: 'WALLET', free: '5.000000' }] }]
+  open('/console/subscriptions/s-1')
+  await press('Add an extra')
+  const [extra] = await optionsOf(screen.getByRole('combobox', { name: 'Offer' }))
+  await userEvent.click(extra as HTMLElement)
+  const wallet = within(await screen.findByRole('note', { name: 'Wallet' }))
+  expect(wallet.getByText(/^EUR.5\.00$/)).toBeTruthy()
+  expect(wallet.getByText(/one-time price will fail/)).toBeTruthy()
+})

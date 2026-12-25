@@ -1,7 +1,8 @@
-import { quantityText, type Measure } from './QuantityInput'
+import { aboutText, quantityText, type Measure } from './QuantityInput'
 import { useSettings } from './settings'
 
 const MOST_DIGITS = 6
+const DIGITS_TO_READ = 2
 
 export function useFormats() {
   const { locale, zone } = useSettings()
@@ -9,6 +10,8 @@ export function useFormats() {
   return {
     count,
     quantity: (units: number, measure: Measure) => quantityText(units, measure, count),
+    about: (units: number, measure: Measure) =>
+      aboutText(units, measure, (value) => new Intl.NumberFormat(locale, { maximumFractionDigits: DIGITS_TO_READ, roundingMode: 'trunc' }).format(value)),
     price: (amount: string, currency: string) =>
       new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'code', maximumFractionDigits: MOST_DIGITS }).format(
         amount as Intl.StringNumericLiteral,

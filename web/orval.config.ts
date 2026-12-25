@@ -15,4 +15,4 @@ const client = (contract: string) =>
     },
   }) as const
 
-export default defineConfig({ commerce: client('commerce'), insight: client('insight'), ops: client('ops') })
+export default defineConfig({ commerce: client('commerce'), charging: client('charging'), insight: client('insight'), ops: client('ops') })

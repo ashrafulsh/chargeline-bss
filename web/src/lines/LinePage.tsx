@@ -14,10 +14,12 @@ import {
   type LineAction,
   type OfferingKind,
   type PlanChangeWhen,
+  type SellableOffering,
   type Subscription,
   type SubscriptionItem,
   type SuspensionReason,
 } from '../generated/commerce'
+import { Wallet } from '../balances/Wallet'
 import { usePerson } from '../session/person'
 import { asFailure, ConfirmAction, Flex, Input, OneOf, PageHeader, StateView, StatusTag, useFormats, wallTime, When } from '../ui'
 import { OfferSelect } from './OfferSelect'
@@ -97,7 +99,7 @@ function ChangePlan({ line }: { line: Subscription }) {
                 setWhen(chosen as PlanChangeWhen)
               }}
               choices={[
-                { value: 'NOW', label: 'Now', text: `${running?.name ?? 'The offer'} ends at the same moment.` },
+                { value: 'NOW', label: 'Now', text: `${running?.name ?? 'The offer'} ends at the same moment, and what is left of its allowances is lost.${line.account.kind === 'PREPAID' ? ' The money for its last days does not come back.' : ''}` },
                 { value: 'NEXT_CYCLE', label: 'With the next period', text: `On ${day(line.account.nextCycleStart)}, without a gap.` },
               ]}
             />
@@ -111,7 +113,7 @@ function ChangePlan({ line }: { line: Subscription }) {
 function AddExtra({ line }: { line: Subscription }) {
   const act = useAct(line)
   const { day } = useFormats()
-  const [offer, setOffer] = useState<string>()
+  const [offer, setOffer] = useState<SellableOffering>()
   const running = runningOf(line)
   return (
     <ConfirmAction
@@ -125,7 +127,7 @@ function AddExtra({ line }: { line: Subscription }) {
       }}
       onConfirm={async () => {
         if (!offer) return
-        const wanted = { offeringVersionId: offer }
+        const wanted = { offeringVersionId: offer.versionId }
         await act((options) => addAddOn(line.id, wanted, options), wanted)
       }}
       effect={() => (
@@ -133,13 +135,14 @@ function AddExtra({ line }: { line: Subscription }) {
           <p>It starts now and ends when the period ends, on {day(line.account.nextCycleStart)}.</p>
           <OfferSelect
             segment={line.account.segment}
-            value={offer}
+            value={offer?.versionId}
             nothing={NO_OTHER}
             isFitting={({ kind, terms }) => kind === 'ADDON' && terms.requiresCodes.includes(running?.code ?? '')}
-            onChange={({ versionId }) => {
-              setOffer(versionId)
-            }}
+            onChange={setOffer}
           />
+          {line.account.kind === 'PREPAID' && offer?.oneTimePrice ? (
+            <Wallet account={line.account.id} now={offer.oneTimePrice.gross} />
+          ) : null}
         </>
       )}
     />

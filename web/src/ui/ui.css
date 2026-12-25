@@ -453,6 +453,60 @@ section + section {
   grid-template-columns: 184px minmax(0, 1fr);
   gap: var(--cl-space-6);
 }
+.cl-balances {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--cl-space-5) var(--cl-space-6);
+  margin-bottom: var(--cl-space-5);
+}
+.cl-balances > section {
+  margin: 0;
+}
+.cl-movements {
+  margin-top: var(--cl-space-6);
+}
+.cl-balance h3 {
+  margin: 0;
+  font-size: var(--cl-text-base);
+  font-weight: 600;
+}
+.cl-balance h3 .cl-muted {
+  font-weight: 400;
+}
+.cl-balance p {
+  margin: 0;
+}
+.cl-balance-free strong {
+  font-size: var(--cl-text-lead);
+}
+.cl-balance-bar {
+  display: flex;
+  height: 12px;
+  margin: var(--cl-space-2) 0;
+  border: 1px solid var(--cl-edge);
+  background: var(--cl-surface);
+}
+.cl-balance-bar span:first-child {
+  background: var(--cl-primary);
+}
+.cl-balance-bar span:last-child {
+  background: var(--cl-edge);
+}
+.cl-balance-over span:first-child {
+  background: var(--cl-danger);
+}
+.cl-balance-parts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 var(--cl-space-3);
+  margin: 0 0 var(--cl-space-1);
+}
+.cl-balance-parts dt {
+  color: var(--cl-muted);
+}
+.cl-balance-parts dd {
+  margin: 0;
+}
 .cl-versions ul,
 .cl-faults {
   display: grid;

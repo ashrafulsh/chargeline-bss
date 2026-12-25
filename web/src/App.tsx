@@ -86,6 +86,10 @@ export const routes: RouteObject[] = [
                 children: [{ path: '/console/fallout', lazy: async () => ({ Component: (await import('./fallout/FalloutPage')).FalloutPage }) }],
               },
               {
+                element: <Needs permission="balance.adjust.approve" />,
+                children: [{ path: '/console/approvals', lazy: async () => ({ Component: (await import('./balances/ApprovalsPage')).ApprovalsPage }) }],
+              },
+              {
                 element: <Needs permission="order.create" />,
                 children: [
                   { path: '/console/orders/new', lazy: async () => ({ Component: (await import('./orders/NewOrderPage')).NewOrderPage }) },
