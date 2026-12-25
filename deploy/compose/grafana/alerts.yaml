@@ -39,6 +39,23 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/audit-chain-broken.md }
         annotations:
           summary: 'The hourly anchor could not be written to its folder.'
+      - uid: bucket-faults
+        title: A balance does not add up
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (what) (cl_bucket_faults)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/bucket-mismatch.md }
+        annotations:
+          summary: 'Faulty: {{ $labels.what }}. The log of charging names them.'
       - uid: partition-rest
         title: Rows lie outside the months
         condition: over

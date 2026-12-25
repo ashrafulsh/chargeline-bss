@@ -62,6 +62,12 @@ Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer
 | `cl_fallout_open` | orders that are stuck now, per `code`, over all operators |
 | `cl_fallout_overdue` | those of them whose time is over |
 
+| Metric of charging | Says |
+|---|---|
+| `cl_bucket_faults` | measured once an hour over all operators: `balances` that do not add up, and `unchecked_operators` whose check did not finish |
+| `cl_bucket_lock_wait_seconds` | how long a change waits for the lock of its account |
+| `cl_renewals_total` | periods that began, per `result`: `OPEN`, or `UNPAID` when the wallet had too little |
+
 ## Dashboards and alerts
 
 `scripts/stack.sh up full` starts Grafana on <http://localhost:21017>. The user is `admin`, the password is in `.local/secrets/grafana_admin`. The folder "Chargeline" holds:
