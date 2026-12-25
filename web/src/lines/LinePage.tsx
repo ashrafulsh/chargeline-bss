@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ifStill, oncePerContent, RequestFailed } from '../api/request'
 import {
@@ -25,11 +25,14 @@ import { REASONS, STATES, STEPS } from './words'
 
 const COMMERCE = '/api/commerce/v1/'
 const DAY = 10
+const EVERY_TWO_SECONDS = 2_000
 const NO_OTHER = 'No other offer fits this line'
 
 const nameOf = ({ number, accessRef }: Subscription) => number ?? accessRef ?? 'Line without a number'
 
 const runningOf = ({ items }: Subscription) => items.filter(({ role }) => role === 'MAIN').find(({ to }) => !to || Date.parse(to) > Date.now())
+
+const whileItMoves = ({ applying, openOrders }: Subscription) => (applying || openOrders.some(({ waiting }) => !waiting) ? EVERY_TWO_SECONDS : false)
 
 function useAct(line: Subscription) {
   const client = useQueryClient()
@@ -313,7 +316,7 @@ function newestFirst(items: SubscriptionItem[]) {
 const EXTRAS: OfferingKind = 'ADDON'
 
 function Shown({ line }: { line: Subscription }) {
-  const { state, applying, reasons, customer, account, iccid, accessRef, number, activatedAt, terminateAt, terminatedAt, items, history } = line
+  const { state, applying, reasons, customer, account, iccid, accessRef, number, activatedAt, terminateAt, terminatedAt, items, history, openOrders } = line
   return (
     <>
       <PageHeader title={nameOf(line)}>
@@ -363,6 +366,14 @@ function Shown({ line }: { line: Subscription }) {
               </dd>
             </>
           ) : null}
+          {openOrders.map((order) => (
+            <Fragment key={order.id}>
+              <dt>{order.waiting ? 'Waits for its day' : 'Being changed by'}</dt>
+              <dd>
+                <Link to={`/console/orders/${order.id}`}>{order.number}</Link>
+              </dd>
+            </Fragment>
+          ))}
         </dl>
         <Actions line={line} />
       </section>
@@ -397,7 +408,9 @@ function Shown({ line }: { line: Subscription }) {
 
 export function LinePage() {
   const { id = '' } = useParams()
-  const { data, error, refetch } = useReadSubscription<Subscription, Error>(id)
+  const { data, error, refetch } = useReadSubscription<Subscription, Error>(id, {
+    query: { refetchInterval: ({ state }) => (state.data ? whileItMoves(state.data as unknown as Subscription) : false) },
+  })
   if (data) return <Shown key={data.id} line={data} />
   return error ? (
     <StateView kind="error" title="This line could not be loaded" failure={asFailure(error)} onRetry={refetch} />

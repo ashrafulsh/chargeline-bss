@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { randomInt, randomUUID } from 'node:crypto'
 import { seriousFindings } from './axe.ts'
 import { choose } from './choose.ts'
-import { make, newCustomer, read, type Listed } from './commerce.ts'
+import { newCustomer, numberEndingOn, orderLine, read, works } from './commerce.ts'
 import { count } from './database.ts'
 import { signIn } from './staff.ts'
 
@@ -10,16 +10,11 @@ const digits = (length: number) => Array.from({ length }, () => randomInt(10)).j
 
 async function newLine(page: Page, name: string) {
   const customer = await newCustomer(page, name)
-  const offers = await read<Listed<{ code: string; versionId: string }>>(page, '/sellable-offerings?channel=STAFF&segment=CONSUMER&limit=100')
-  const held = await make<{ numbers: { id: string; number: string }[] }>(page, '/numbers/reservations', { count: 1 })
-  const cards = await read<Listed<{ id: string }>>(page, '/sims?state=AVAILABLE&limit=1')
-  const line = await make<{ id: string }>(page, '/subscriptions', {
-    accountId: customer.accounts[0]?.id,
-    offeringVersionId: offers.items.find(({ code }) => code === 'LK-POST-20')?.versionId,
-    numberId: held.numbers[0]?.id,
-    simId: cards.items[0]?.id,
-  })
-  return { id: line.id, number: held.numbers[0]?.number ?? '' }
+  const { id: numberId, number } = await numberEndingOn(page, works)
+  const { id: order } = await orderLine(page, customer.accounts[0]?.id, 'LK-POST-20', numberId)
+  await expect.poll(async () => (await read<{ state: string }>(page, `/orders/${order}`)).state, { timeout: 30_000 }).toBe('COMPLETED')
+  const { items } = await read<{ items: { subscriptionId: string }[] }>(page, `/orders/${order}`)
+  return { id: items[0]?.subscriptionId ?? '', number }
 }
 
 test('an agent changes the plan of a line, adds an extra, suspends, resumes and ends it', async ({ page }) => {
@@ -68,7 +63,7 @@ test('an agent changes the plan of a line, adds an extra, suspends, resumes and 
   await dialog.getByRole('radio', { name: /^Now/ }).check()
   expect(await seriousFindings(page)).toEqual([])
   await dialog.getByRole('button', { name: 'End line' }).click()
-  await expect(history.nth(1)).toContainText('Ended')
+  await expect(history.nth(1)).toContainText('Ended', { timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Change plan' })).toHaveCount(0)
   const resting = `select count(*) from subscription s join msisdn n on n.id = s.msisdn_id join billing_account a on a.id = s.billing_account_id
     where s.id = :'value' and s.state = 'TERMINATED' and n.state = 'QUARANTINE' and a.state = 'FINAL_BILLING'`

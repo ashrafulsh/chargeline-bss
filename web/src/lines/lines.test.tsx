@@ -20,6 +20,7 @@ const MIRAS: Subscription = {
   reasons: [],
   restriction: 'NONE',
   applying: false,
+  openOrders: [],
   number: '+9995550100',
   iccid: '899990000000000017',
   account: {
