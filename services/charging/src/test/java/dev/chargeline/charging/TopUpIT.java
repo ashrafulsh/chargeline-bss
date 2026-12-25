@@ -84,13 +84,14 @@ class TopUpIT extends ChargingTest {
                     .execute(
                         (java.sql.Connection connection) -> {
                           connection.setAutoCommit(false);
-                          try (var statement = connection.createStatement()) {
-                            statement.execute(
-                                "select from charging_account where id = '"
-                                    + account
-                                    + "' for update");
+                          try (var lock =
+                                  connection.prepareStatement(
+                                      "select from charging_account where id = ? for update");
+                              var pause = connection.prepareStatement("select pg_sleep(3)")) {
+                            lock.setObject(1, account);
+                            lock.execute();
                             locked.countDown();
-                            statement.execute("select pg_sleep(3)");
+                            pause.execute();
                             connection.commit();
                           }
                           return null;
