@@ -78,8 +78,18 @@ public class Charges {
         "taxCategory" text, "periodStart" date, explanation jsonb, reverses uuid)
       """;
 
-  private static final String STANDING =
-      """
+  private final JdbcClient database;
+  private final Outbox outbox;
+
+  Charges(JdbcClient database, Outbox outbox) {
+    this.database = database;
+    this.outbox = outbox;
+  }
+
+  List<Charge> of(Account account, Charge.Source source, List<String> refs) {
+    return database
+        .sql(
+            """
       select jsonb_build_object(
                'id', id, 'source', source, 'sourceRef', source_ref, 'ratingVersion', rating_version,
                'accountId', account_id, 'subscriptionId', subscription_id,
@@ -95,19 +105,7 @@ public class Charges {
            select from charge back
             where back.tenant_id = c.tenant_id and back.source = 'REVERSAL'
               and back.source_ref = c.id::text and back.event_end = c.event_end)
-      """;
-
-  private final JdbcClient database;
-  private final Outbox outbox;
-
-  Charges(JdbcClient database, Outbox outbox) {
-    this.database = database;
-    this.outbox = outbox;
-  }
-
-  List<Charge> of(Account account, Charge.Source source, List<String> refs) {
-    return database
-        .sql(STANDING)
+      """)
         .params(account.id(), source.name(), refs.toArray(String[]::new))
         .query(String.class)
         .list()

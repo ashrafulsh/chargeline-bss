@@ -62,7 +62,7 @@ public class BookCheck {
         transaction.execute(
             status ->
                 database
-                    .sql("select bucket_id, fault from verify_buckets()")
+                    .sql("select bucket_id, fault from verify_buckets() limit 100")
                     .query(Finding.class)
                     .list());
     findings.forEach(

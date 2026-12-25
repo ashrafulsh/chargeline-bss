@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 class BucketTable {
 
-  record Moved(UUID id, boolean stopsAtItsLimit) {}
+  record Moved(int count, UUID stopsAtItsLimit) {}
 
   private record AccountRow(
       UUID id,
@@ -106,7 +106,7 @@ class BucketTable {
                sum(d_reserved) as reserved
           from booked
          group by bucket_id
-      )
+      ), moved as (
       update bucket b
          set granted = b.granted + s.granted, used = b.used + s.used,
              reserved = b.reserved + s.reserved
@@ -114,7 +114,9 @@ class BucketTable {
        where b.id = s.bucket_id
       returning b.id,
         (b.role = 'LIMIT' and b.lifted_at is null and s.reserved > 0
-          and b.granted - b.used - b.reserved < 0) as stops_at_its_limit
+          and b.granted - b.used - b.reserved < 0) as stops)
+      select count(*) as count, (array_agg(id) filter (where stops))[1] as stops_at_its_limit
+        from moved
       """;
 
   private final JdbcClient database;
@@ -155,13 +157,13 @@ class BucketTable {
         .update();
   }
 
-  List<Moved> move(List<Movement> movements) {
+  Moved move(List<Movement> movements) {
     return database
         .sql(MOVE)
         .param("tenant", TenantContext.require())
         .param("movements", Json.text(movements))
         .query(Moved.class)
-        .list();
+        .single();
   }
 
   void end(List<NewEnd> ends) {

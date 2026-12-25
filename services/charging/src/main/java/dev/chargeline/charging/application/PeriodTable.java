@@ -65,17 +65,15 @@ class PeriodTable {
             Line[].class));
   }
 
-  List<KnownPeriod> periods(UUID account, LocalDate from) {
+  List<KnownPeriod> periods(List<Line> lines, LocalDate from) {
     return database
         .sql(
             """
-            select p.subscription_id, p.item_ref, p.period_start, p.period_end, p.state
-              from allowance_period p
-              join charged_subscription s
-                on s.tenant_id = p.tenant_id and s.id = p.subscription_id
-             where s.account_id = ? and p.period_start >= ?
+            select subscription_id, item_ref, period_start, period_end, state
+              from allowance_period
+             where subscription_id = any(?) and period_start >= ?
             """)
-        .params(account, from)
+        .params(lines.stream().map(Line::id).toArray(UUID[]::new), from)
         .query(
             (row, number) ->
                 new KnownPeriod(

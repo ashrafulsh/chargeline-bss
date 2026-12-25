@@ -66,6 +66,7 @@ public class Projections {
 
   private static final String ACCOUNTS =
       """
+      with stored as (
       insert into charging_account as a (id, tenant_id, customer_id, kind, currency, zone,
         cycle_day, next_cycle_day, next_cycle_from, cycle_from, credit_limit, status, source_version)
       select "accountId", :tenant, "customerId", kind, currency, zone, "cycleDay", "nextCycleDay",
@@ -80,11 +81,13 @@ public class Projections {
             cycle_from = excluded.cycle_from, credit_limit = excluded.credit_limit,
             status = excluded.status, source_version = excluded.source_version
         where excluded.source_version > a.source_version
-      returning id
+      returning id)
+      select coalesce(jsonb_agg(id), '[]') from stored
       """;
 
   private static final String LINES =
       """
+      with stored as (
       insert into charged_subscription as s (id, tenant_id, account_id, supi, msisdn, access_ref,
         state, suspended, restriction, items, source_version)
       select "subscriptionId", :tenant, "accountId", supi, msisdn, "accessRef", state, suspended,
@@ -98,7 +101,8 @@ public class Projections {
             restriction = excluded.restriction, items = excluded.items,
             source_version = excluded.source_version
         where excluded.source_version > s.source_version
-      returning account_id
+      returning account_id)
+      select coalesce(jsonb_agg(account_id), '[]') from stored
       """;
 
   private final JdbcClient database;
@@ -131,12 +135,15 @@ public class Projections {
     if (facts.isEmpty()) {
       return List.of();
     }
-    return database
-        .sql(upsert)
-        .param("tenant", TenantContext.require())
-        .param("facts", Json.text(facts))
-        .query(UUID.class)
-        .list();
+    return List.of(
+        Json.MAPPER.readValue(
+            database
+                .sql(upsert)
+                .param("tenant", TenantContext.require())
+                .param("facts", Json.text(facts))
+                .query(String.class)
+                .single(),
+            UUID[].class));
   }
 
   private static <F> Collection<F> newest(

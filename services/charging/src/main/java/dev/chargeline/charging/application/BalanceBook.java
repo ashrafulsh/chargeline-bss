@@ -81,15 +81,11 @@ public class BalanceBook {
     if (movements.isEmpty()) {
       return 0;
     }
-    List<BucketTable.Moved> moved = buckets.move(movements);
-    moved.stream()
-        .filter(BucketTable.Moved::stopsAtItsLimit)
-        .findFirst()
-        .ifPresent(
-            bucket -> {
-              throw new LimitReached(bucket.id());
-            });
-    return moved.size();
+    BucketTable.Moved moved = buckets.move(movements);
+    if (moved.stopsAtItsLimit() != null) {
+      throw new LimitReached(moved.stopsAtItsLimit());
+    }
+    return moved.count();
   }
 
   public void end(List<NewEnd> ends) {

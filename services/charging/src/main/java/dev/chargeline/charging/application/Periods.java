@@ -80,11 +80,11 @@ public class Periods {
     Instant now = clock.instant();
     Instant start = account.cycle().at(now).start();
     List<Line> lines = table.lines(account.id());
-    List<KnownPeriod> known = table.periods(account.id(), account.cycle().at(now).days().start());
+    List<KnownPeriod> known = table.periods(lines, account.cycle().at(now).days().start());
     List<KnownPeriod> undone = Arrangement.paidForNothing(account, lines, known, now);
     if (!undone.isEmpty()) {
       giveBack(account, undone);
-      known = table.periods(account.id(), account.cycle().at(now).days().start());
+      known = table.periods(lines, account.cycle().at(now).days().start());
     }
     List<Bucket> buckets = book.living(account, now);
     Changes changes =
