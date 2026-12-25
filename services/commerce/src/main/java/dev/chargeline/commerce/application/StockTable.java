@@ -138,27 +138,30 @@ class StockTable {
         .list();
   }
 
-  boolean takeNumber(UUID id, String person, Instant now) {
+  boolean assign(Kind kind, UUID id, String holder) {
     return database
             .sql(
                 """
-                update msisdn set state = 'ASSIGNED', reserved_until = null, reserved_by = null
-                 where id = ? and state = 'RESERVED' and reserved_by = ? and reserved_until > ?
-                """)
-            .params(id, person, Timestamp.from(now))
+                update %s set state = 'ASSIGNED', reserved_until = null, reserved_by = null
+                 where id = ? and state = 'RESERVED' and reserved_by = ?
+                """
+                    .formatted(kind.table))
+            .params(id, holder)
             .update()
         == 1;
   }
 
-  boolean takeSim(UUID id, Instant now) {
+  boolean assignFree(Kind kind, UUID id, String person, Instant now) {
     return database
             .sql(
                 """
-                update sim_card set state = 'ASSIGNED', reserved_until = null, reserved_by = null
+                update %s set state = 'ASSIGNED', reserved_until = null, reserved_by = null
                  where id = ?
-                   and (state = 'AVAILABLE' or (state = 'RESERVED' and reserved_until <= ?))
-                """)
-            .params(id, Timestamp.from(now))
+                   and (state = 'AVAILABLE'
+                        or (state = 'RESERVED' and (reserved_until <= ? or reserved_by = ?)))
+                """
+                    .formatted(kind.table))
+            .params(id, Timestamp.from(now), person)
             .update()
         == 1;
   }
@@ -240,13 +243,14 @@ class StockTable {
             with card as (
               update sim_card
                  set state = case when cast(:until as timestamptz) is null
-                                  then 'AVAILABLE' else 'RETIRED' end
+                                  then 'AVAILABLE' else 'RETIRED' end,
+                     reserved_until = null, reserved_by = null
                where id = :sim
             )
             update msisdn
                set state = case when cast(:until as timestamptz) is null
                                 then 'AVAILABLE' else 'QUARANTINE' end,
-                   quarantine_until = :until
+                   quarantine_until = :until, reserved_until = null, reserved_by = null
              where id = :number
             """)
         .param("until", quarantineUntil == null ? null : Timestamp.from(quarantineUntil))

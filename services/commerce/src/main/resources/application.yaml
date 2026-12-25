@@ -33,3 +33,6 @@ chargeline:
       "[DEMO-STATE]": 0.07
   commerce:
     keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}
+    network: http://${SANDBOX_ADDRESS:127.0.0.1:21007}
+    network-patience: 2s
+    engine-pause: 500ms

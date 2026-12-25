@@ -44,9 +44,11 @@ Taking away a reason of somebody else is refused with 403, so a paid bill never 
 A line keeps its offers in `subscription_item`, each with `from_at` and `to_at`. An item runs from the first moment until just before the second. The database refuses two main offers at the same moment.
 
 - **Change now** closes the running item and opens the next one at the same instant.
-- **Change with the next period** writes the next item with a later begin. The running one gets its end. Only one change can wait; a second is refused with 409 `subscription.change-waiting`.
+- **Change with the next period** is an order that waits for that day. The line shows what will come; the items change when the day has come. Only one change can wait; a second is refused with 409 `subscription.change-waiting`.
 - **An extra** runs until the end of the period of its account.
 - **A line that needs another one**, such as an extra line for the family, cannot outlive it. A change or an end that would break this is refused with 422 `offer.dependency` and the lines it concerns.
+
+Each of these changes, and the end of a line, is an order. The answer is 202 with the line, and `openOrders` names what still works on it. See [orders.md](orders.md).
 
 ## End of a line
 

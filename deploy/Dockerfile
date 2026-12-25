@@ -7,7 +7,7 @@ RUN java -Djarmode=tools -jar service.jar extract --layers --launcher --destinat
 
 FROM ${JRE_IMAGE}
 RUN apk upgrade --no-cache
-RUN addgroup -S -g 10001 chargeline && adduser -S -D -H -u 10001 -G chargeline chargeline
+RUN addgroup -S -g 10001 chargeline && adduser -S -D -H -u 10001 -G chargeline chargeline && install -d -o chargeline -g chargeline /data
 WORKDIR /service
 COPY --from=layers /layers/extracted/dependencies/ ./
 COPY --from=layers /layers/extracted/spring-boot-loader/ ./

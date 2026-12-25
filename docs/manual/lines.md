@@ -19,6 +19,8 @@ The page of a line shows only what is possible now.
 | End line | now, or after a day you choose |
 | Take back the end | as long as the day has not passed |
 
+Each button makes an order. While it runs, the page names it under **Being changed by** and follows it by itself. A change that comes later stands under **Waits for its day**.
+
 While the network has not confirmed a change yet, "being applied" stands beside the state, on the page of the line and in the list.
 
 "Unpaid bill" is set and lifted by billing only.

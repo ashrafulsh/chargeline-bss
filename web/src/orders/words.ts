@@ -1,4 +1,4 @@
-import type { Order, OrderItem, OrderItemWish, OrderState, OrderTask, OrderTaskKind, OrderTaskState } from '../generated/commerce'
+import type { Order, OrderItem, OrderItemWish, OrderState, OrderTaskKind, OrderTaskState } from '../generated/commerce'
 import { REASONS } from '../lines/words'
 import type { StateMap } from '../ui'
 
@@ -69,20 +69,13 @@ export function wishOf({ action, offer, subscriptionId, numberId, simId, accessR
   }
 }
 
-export function columnsOf(tasks: OrderTask[]) {
-  const byId = new Map(tasks.map((task) => [task.id, task]))
-  const known = new Map<string, number>()
-  const columnOf = ({ id, dependsOn }: OrderTask): number => {
-    const found = known.get(id)
-    if (found !== undefined) return found
-    const column = Math.max(-1, ...dependsOn.flatMap((before) => byId.get(before) ?? []).map(columnOf)) + 1
-    known.set(id, column)
-    return column
-  }
-  tasks.forEach(columnOf)
-  return known
-}
-
 export const nameOf = ({ number }: Pick<Order, 'number'>) => number ?? 'Draft order'
 
 export const FREE_STOCK = 'free'
+
+const EVERY_TWO_SECONDS = 2_000
+
+export function whileItMoves({ state, tasks }: Pick<Order, 'state' | 'tasks'>) {
+  const moves = tasks.some((task) => task.state === 'RUNNING' || task.undo === 'OPEN' || (task.state === 'READY' && !task.waitsUntil))
+  return moves && state !== 'HELD' ? EVERY_TWO_SECONDS : false
+}

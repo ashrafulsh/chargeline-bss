@@ -188,6 +188,10 @@ section + section {
   align-items: center;
   overflow-wrap: anywhere;
 }
+.cl-state p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .cl-when {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
@@ -345,6 +349,10 @@ section + section {
 }
 .cl-plan td > * {
   display: flex;
+}
+.cl-plan .cl-stuck {
+  box-shadow: inset 3px 0 0 var(--cl-danger);
+  padding-left: var(--cl-space-3);
 }
 .cl-pages {
   display: flex;

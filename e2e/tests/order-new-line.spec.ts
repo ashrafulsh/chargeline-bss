@@ -8,7 +8,11 @@ import { signIn } from './staff.ts'
 
 async function pickTheSecond(page: Page, field: string) {
   await page.getByRole('combobox', { name: field, exact: true }).click()
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').nth(1).click()
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasNotText: /9[789]$/ })
+    .nth(1)
+    .click()
 }
 
 async function addLine(page: Page, offer: string) {
@@ -44,15 +48,19 @@ test('an agent orders a main line with an extra one and sees what happens next',
   await expect(items.last()).toContainText('EUR\u00a054.00')
   await page.getByRole('button', { name: 'Submit order' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'The order was sent.' })).toBeVisible()
-  await expect(page.getByText('Accepted', { exact: true })).toBeVisible()
   const steps = page.getByRole('table', { name: 'Steps' }).getByRole('row')
   await expect(steps).toHaveCount(3)
   await expect(steps.nth(1)).toContainText('After item 2')
+  await expect(page.locator('.cl-under-title').getByText('Done', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Cancel order' })).toHaveCount(0)
   expect(await seriousFindings(page)).toEqual([])
   const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
-  expect(count('commerce', `select count(*) from order_task where order_id = :'value'`, id)).toBe(10)
+  expect(count('commerce', `select count(*) from order_task where order_id = :'value' and state = 'DONE'`, id)).toBe(10)
+  const active = `select count(*) from subscription s join product_order_item i on i.subscription_id = s.id
+    where i.order_id = :'value' and s.state = 'ACTIVE' and s.activated_at is not null`
+  expect(count('commerce', active, id)).toBe(2)
 
   await page.getByRole('link', { name: 'Orders' }).click()
-  await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Accepted')
+  await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Done')
   expect(await seriousFindings(page)).toEqual([])
 })

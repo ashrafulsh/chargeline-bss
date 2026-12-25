@@ -41,6 +41,14 @@ class DemoLinesIT extends LineTest {
                  where n.number = '+9995550100'
                 """))
         .containsExactly("imsi-001010000000001");
+    assertThat(
+            text(
+                """
+                select a.number || ' ' || f.code || ' ' || f.state from fallout_case f
+                  join product_order r on r.id = f.order_id
+                  join billing_account a on a.id = r.billing_account_id
+                """))
+        .containsExactly("LK-100006 NET-409-NUMBER OPEN");
     has(TestIdentity.QUILLON, "QW-100001 QW-UNL-25 1");
   }
 

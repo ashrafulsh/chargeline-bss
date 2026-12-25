@@ -54,7 +54,14 @@ public final class LocalPostgres implements AutoCloseable {
         .withSharedMemorySize(128L * 1024 * 1024)
         .withCreateContainerCmdModifier(
             command -> command.getHostConfig().withMemory(MEMORY_OF_THE_STACK))
-        .withCommand("postgres", "-c", "shared_buffers=192MB", "-c", "max_connections=200");
+        .withCommand(
+            "postgres",
+            "-c",
+            "shared_buffers=192MB",
+            "-c",
+            "max_connections=200",
+            "-c",
+            "fsync=off");
     LocalPostgres postgres = new LocalPostgres(container);
     container.start();
     return postgres;

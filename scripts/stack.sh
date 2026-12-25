@@ -52,6 +52,15 @@ check_ports() {
   [ -z "$busy" ] || refuse "a port between 21000 and 21040 is taken" "$busy" "stop the program that listens there"
 }
 
+wait_for_demo() {
+  local filled=0 waited=0
+  while [ "$filled" != 2 ]; do
+    [ "$waited" -lt 180 ] || { echo "the demo lines are not there after 3 minutes, see scripts/stack.sh logs commerce" >&2; exit 1; }
+    filled=$(compose exec -T postgres psql -U postgres -d commerce -Atc 'select count(distinct tenant_id) from msisdn')
+    [ "$filled" = 2 ] || { sleep 2; waited=$((waited + 2)); }
+  done
+}
+
 check_ground() {
   local needed
   case "$1" in
@@ -101,6 +110,7 @@ up() {
   [ "$1" != full ] || export TELEMETRY_ENABLED=true
   compose --profile "$1" up --detach --wait --wait-timeout 300
   "$root/scripts/tenant.sh" demo
+  wait_for_demo
 }
 
 usage() {

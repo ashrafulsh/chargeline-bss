@@ -169,7 +169,7 @@ export function Cart({ order, account, onSubmitted }: CartProps) {
 
   async function submit() {
     if (!order) return
-    const sent = await submitOrder(order.id, { headers: { ...ifStill(order.version).headers, ...once({ submit: order.version }).headers } })
+    const sent = await submitOrder(order.id, undefined, { headers: { ...ifStill(order.version).headers, ...once({ submit: order.version }).headers } })
     await put(sent)
     onSubmitted?.(sent)
   }

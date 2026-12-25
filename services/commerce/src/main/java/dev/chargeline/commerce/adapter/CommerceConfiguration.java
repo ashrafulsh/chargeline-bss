@@ -2,12 +2,16 @@ package dev.chargeline.commerce.adapter;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
+import dev.chargeline.commerce.adapter.generated.FalloutCode;
 import dev.chargeline.commerce.application.Accounts;
 import dev.chargeline.commerce.application.Catalog;
 import dev.chargeline.commerce.application.LineKeeper;
+import dev.chargeline.commerce.application.OrderEngine;
 import dev.chargeline.commerce.application.Orders;
+import dev.chargeline.commerce.application.TaskFlow;
 import dev.chargeline.commerce.application.TaxDisplay;
 import dev.chargeline.platform.messaging.EventTopic;
+import dev.chargeline.platform.messaging.JobQueue;
 import dev.chargeline.platform.web.TenantKeys;
 import java.time.Clock;
 import java.time.Duration;
@@ -18,8 +22,10 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.type.LogicalType;
@@ -27,6 +33,11 @@ import tools.jackson.databind.type.LogicalType;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(TaxDisplay.class)
 class CommerceConfiguration {
+
+  @Bean
+  Converter<String, FalloutCode> falloutCodeOfAQuery() {
+    return FalloutCode::fromValue;
+  }
 
   @Bean
   EventTopic catalogTopic() {
@@ -41,6 +52,27 @@ class CommerceConfiguration {
   @Bean
   EventTopic orderTopic() {
     return Orders.TOPIC;
+  }
+
+  @Bean
+  JobQueue networkQueue() {
+    return TaskFlow.QUEUE;
+  }
+
+  @Bean
+  ThreadPoolTaskScheduler fulfilmentScheduler() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setThreadNamePrefix("fulfilment-");
+    scheduler.setDaemon(true);
+    return scheduler;
+  }
+
+  @Bean
+  ApplicationRunner ordersAreWorkedOn(
+      OrderEngine engine,
+      ThreadPoolTaskScheduler fulfilmentScheduler,
+      @Value("${chargeline.commerce.engine-pause}") Duration pause) {
+    return started -> fulfilmentScheduler.scheduleWithFixedDelay(engine::work, pause);
   }
 
   @Bean

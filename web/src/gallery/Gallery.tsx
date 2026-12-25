@@ -24,6 +24,7 @@ import {
   QuantityInput,
   StateView,
   StatusTag,
+  StepGraph,
   UiProvider,
   useAddress,
   When,
@@ -438,6 +439,36 @@ function Actions() {
   )
 }
 
+const STEP_STATES = {
+  DONE: { word: 'Done', tone: 'good' },
+  FAILED: { word: 'Failed', tone: 'danger' },
+  WAITS: { word: 'Waits', tone: 'quiet' },
+  RUNNING: { word: 'Running', tone: 'waiting' },
+} as const
+
+function Steps() {
+  return (
+    <>
+      <PageHeader title="Steps" />
+      <StepGraph
+        title="Steps of a delivery"
+        rowTitle="Parcel"
+        rows={[
+          { id: 'one', name: 'parcel 1', title: '1. Phone with charger' },
+          { id: 'two', name: 'parcel 2', title: '2. Case that fits the phone of parcel 1 and nothing else' },
+        ]}
+        states={STEP_STATES}
+        steps={[
+          { id: '1a', row: 'one', title: 'Pack', state: 'DONE', after: [] },
+          { id: '1b', row: 'one', title: 'Send', state: 'FAILED', after: ['1a'], note: 'Sent 6 times', stuck: true },
+          { id: '2a', row: 'two', title: 'Pack', state: 'RUNNING', after: [] },
+          { id: '2b', row: 'two', title: 'Send', state: 'WAITS', after: ['2a', '1b'] },
+        ]}
+      />
+    </>
+  )
+}
+
 const PAGES: Record<string, { label: string; Page: () => ReactNode }> = {
   worklist: { label: 'Worklist', Page: Worklist },
   'table-states': { label: 'States of a table', Page: TableStates },
@@ -446,6 +477,7 @@ const PAGES: Record<string, { label: string; Page: () => ReactNode }> = {
   form: { label: 'Form', Page: Forms },
   values: { label: 'Values', Page: Values },
   actions: { label: 'Actions', Page: Actions },
+  steps: { label: 'Steps', Page: Steps },
 }
 
 export function Gallery() {

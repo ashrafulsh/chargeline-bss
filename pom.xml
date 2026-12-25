@@ -114,6 +114,11 @@
         <version>${project.version}</version>
       </dependency>
       <dependency>
+        <groupId>dev.chargeline</groupId>
+        <artifactId>sandbox</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit</artifactId>
         <version>${archunit.version}</version>

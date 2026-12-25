@@ -1,6 +1,5 @@
 package dev.chargeline.commerce;
 
-import static dev.chargeline.platform.test.TestIdentity.LARKFIELD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
@@ -371,7 +370,7 @@ class OrderIT extends OrderTest {
   void anotherOperatorAndAnotherCustomerSeeNothing() {
     Answer order = ordered(newLineOf(field20));
     String path = ORDERS + "/" + order.id();
-    String stranger = LocalServices.identity().staff(LARKFIELD, "agent-supervisor");
+    String stranger = LocalServices.identity().staff(newOperator(), "agent-supervisor");
     String other = ownLogin(UUID.randomUUID().toString());
     String own = ownLogin(mira.id());
 

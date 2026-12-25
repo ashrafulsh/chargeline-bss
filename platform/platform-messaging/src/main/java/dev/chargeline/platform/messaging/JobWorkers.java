@@ -28,6 +28,7 @@ final class JobWorkers implements SmartLifecycle {
     SimpleMessageListenerContainer container = new SimpleMessageListenerContainer(rabbit);
     container.setQueueNames(queue);
     container.setPrefetchCount(worker.prefetch());
+    container.setConcurrentConsumers(worker.atOnce());
     container.setAcknowledgeMode(AcknowledgeMode.AUTO);
     container.setMissingQueuesFatal(false);
     container.setErrorHandler(known -> {});

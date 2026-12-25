@@ -1,6 +1,5 @@
 package dev.chargeline.commerce.application;
 
-import dev.chargeline.commerce.domain.Barred;
 import dev.chargeline.commerce.domain.LineItem;
 import dev.chargeline.commerce.domain.LineStep;
 import dev.chargeline.commerce.domain.Subscription;
@@ -26,7 +25,6 @@ class SubscriptionTable {
 
   private static final UUID BEFORE_ALL = new UUID(0, 0);
   private static final int NEWEST_STEPS = 100;
-  private static final int DUE_AT_ONCE = 100;
   private static final Duration ITEMS_KEPT = Duration.ofDays(400);
 
   private static final String LINES =
@@ -91,20 +89,6 @@ class SubscriptionTable {
         .query(row -> {});
   }
 
-  void confirm(UUID line, Barred barred) {
-    database
-        .sql(
-            """
-            update subscription
-               set sent_seq = sent_seq + 1, sent_barred = :barred,
-                   net_seq = sent_seq + 1, net_barred = :barred
-             where id = :line
-            """)
-        .param("barred", barred.name())
-        .param("line", line)
-        .update();
-  }
-
   List<LineRow> page(UUID account, UUID after, int size, Instant now) {
     return lines(
         " where s.billing_account_id = :account and s.id > :after",
@@ -154,20 +138,6 @@ class SubscriptionTable {
             """)
         .params(id, NEWEST_STEPS)
         .query(LineView.Step.class)
-        .list();
-  }
-
-  List<UUID> due(UUID after, Instant now) {
-    return database
-        .sql(
-            """
-            select id from subscription
-             where state = 'PENDING_TERMINATE' and terminate_at <= ? and id > ?
-             order by id
-             limit ?
-            """)
-        .params(Timestamp.from(now), after, DUE_AT_ONCE)
-        .query(UUID.class)
         .list();
   }
 

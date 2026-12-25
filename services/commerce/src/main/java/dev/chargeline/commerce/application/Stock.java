@@ -113,16 +113,31 @@ public class Stock {
     return imported;
   }
 
-  void take(Parts parts, String person, Instant now) {
-    if (parts.numberId() == null) {
-      return;
-    }
-    if (!table.takeNumber(parts.numberId(), person, now)) {
+  void assign(UUID order, Parts parts) {
+    if (!table.assign(Kind.NUMBER, parts.numberId(), holder(order))) {
       throw new LineRefused(Reason.NUMBER_NOT_AVAILABLE);
     }
-    if (!table.takeSim(parts.simId(), now)) {
+    if (!table.assign(Kind.SIM, parts.simId(), holder(order))) {
       throw new LineRefused(Reason.SIM_NOT_AVAILABLE);
     }
+  }
+
+  void exchangeNumber(UUID before, UUID wanted, String person, Instant now) {
+    if (!table.assignFree(Kind.NUMBER, wanted, person, now)) {
+      throw new LineRefused(Reason.NUMBER_NOT_AVAILABLE);
+    }
+    table.leave(before, null, null);
+  }
+
+  void exchangeCard(UUID before, UUID wanted, String person, Instant now) {
+    if (!table.assignFree(Kind.SIM, wanted, person, now)) {
+      throw new LineRefused(Reason.SIM_NOT_AVAILABLE);
+    }
+    table.leave(null, before, null);
+  }
+
+  void leaveUnused(Parts parts) {
+    table.leave(parts.numberId(), parts.simId(), null);
   }
 
   Set<UUID> hold(
@@ -162,10 +177,6 @@ public class Stock {
         .map(which)
         .filter(Objects::nonNull)
         .collect(Collectors.toSet());
-  }
-
-  void leaveUnused(LineRow.Resources resources) {
-    table.leave(resources.numberId(), resources.simId(), null);
   }
 
   void leaveAfterUse(LineRow.Resources resources, Instant end) {

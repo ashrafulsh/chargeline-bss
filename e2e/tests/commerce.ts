@@ -13,11 +13,23 @@ export async function read<Answer>(page: Page, path: string) {
   return (await answer.json()) as Answer
 }
 
-export async function make<Answer>(page: Page, path: string, data: object) {
+export async function send<Answer>(page: Page, method: 'POST' | 'PUT', path: string, { data, version }: { data?: object; version?: string } = {}) {
   const token = (await page.context().cookies()).find(({ name }) => name === '__Host-cl-csrf')?.value ?? ''
-  const answer = await page.request.post(`${COMMERCE}${path}`, { headers: { 'X-XSRF-TOKEN': token, 'Idempotency-Key': randomUUID() }, data })
-  expect(answer.status()).toBe(201)
+  const answer = await page.request.fetch(`${COMMERCE}${path}`, {
+    method,
+    headers: {
+      'X-XSRF-TOKEN': token,
+      ...(method === 'POST' ? { 'Idempotency-Key': randomUUID() } : {}),
+      ...(version === undefined ? {} : { 'If-Match': `"${version}"` }),
+    },
+    ...(data ? { data } : {}),
+  })
+  expect(answer.ok(), await answer.text()).toBe(true)
   return (await answer.json()) as Answer
+}
+
+export function make<Answer>(page: Page, path: string, data: object) {
+  return send<Answer>(page, 'POST', path, { data })
 }
 
 export async function newCustomer(page: Page, name: string) {
@@ -30,3 +42,35 @@ export async function newCustomer(page: Page, name: string) {
     account: { kind: 'POSTPAID', cycleDay: 1 },
   })
 }
+
+interface Order {
+  id: string
+  version: string
+  number: string
+  state: string
+  items: { subscriptionId?: string }[]
+}
+
+export async function orderLine(page: Page, account: string | undefined, offer: string, numberId: string | undefined) {
+  const offers = await read<Listed<{ code: string; versionId: string }>>(page, '/sellable-offerings?channel=STAFF&segment=CONSUMER&limit=100')
+  const cards = await read<Listed<{ id: string }>>(page, '/sims?state=AVAILABLE&limit=1')
+  const draft = await make<Order>(page, '/orders', { accountId: account })
+  const wish = {
+    action: 'ADD',
+    offeringVersionId: offers.items.find(({ code }) => code === offer)?.versionId,
+    numberId,
+    simId: cards.items[0]?.id,
+  }
+  const filled = await send<Order>(page, 'PUT', `/orders/${draft.id}/items`, { data: { items: [wish] }, version: draft.version })
+  const priced = await send<Order>(page, 'POST', `/orders/${draft.id}/preview`, { version: filled.version })
+  return send<Order>(page, 'POST', `/orders/${draft.id}/submit`, { version: priced.version })
+}
+
+export async function numberEndingOn(page: Page, wanted: (number: string) => boolean, digits = '') {
+  const free = await read<Listed<{ id: string; number: string }>>(page, `/numbers?state=AVAILABLE&limit=100${digits ? `&pattern=${digits}` : ''}`)
+  const found = free.items.find(({ number }) => wanted(number))
+  if (!found) throw new Error('no free number ends like this')
+  return found
+}
+
+export const works = (number: string) => !/9[789]$/.test(number)

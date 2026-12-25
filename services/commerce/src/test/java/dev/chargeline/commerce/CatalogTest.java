@@ -30,6 +30,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -37,9 +39,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-@SpringBootTest(
-    webEnvironment = WebEnvironment.RANDOM_PORT,
-    properties = "chargeline.activation=direct")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 @Import(RoundTrips.class)
 @ContextConfiguration(initializers = LocalServices.class)
@@ -51,6 +51,12 @@ abstract class CatalogTest {
   static final String SELLABLE = "/api/commerce/v1/sellable-offerings";
 
   private static final MovableClock CLOCK = new MovableClock();
+
+  @DynamicPropertySource
+  static void network(DynamicPropertyRegistry properties) {
+    properties.add("chargeline.commerce.network", TestNetwork::address);
+    properties.add("chargeline.commerce.engine-pause", () -> "1h");
+  }
 
   record Answer(int status, String tag, JsonNode body) {
 
@@ -119,6 +125,10 @@ abstract class CatalogTest {
   void theRealTime() {
     CLOCK.fixed = null;
     LocalServices.resumeAll();
+  }
+
+  static Clock clock() {
+    return CLOCK;
   }
 
   static void itIs(String moment) {

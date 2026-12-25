@@ -59,8 +59,12 @@ class NumberPickIT extends LineTest {
     itIs("2027-01-10T09:30:00Z");
 
     String late = held.body().at("/numbers/9/id").asString();
-    assertThat(newLine(account, field20, late, freeCard()).problem())
-        .isEqualTo("number.not-available");
+    String wish = "{\"number\":\"" + held.body().at("/numbers/9/number").asString() + "\"}";
+    assertThat(
+            callWith(otherAgent(), HttpMethod.POST, NUMBERS + "/reservations", null, wish).status())
+        .isEqualTo(201);
+    assertThat(newLine(account, field20, late, freeCard()).faults())
+        .containsExactly("number.not-available /items/0/numberId");
     assertThat(
             callWith(
                     otherAgent(),

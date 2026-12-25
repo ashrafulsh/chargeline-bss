@@ -41,6 +41,11 @@
       <artifactId>platform-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>dev.chargeline</groupId>
+      <artifactId>sandbox</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

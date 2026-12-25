@@ -2,13 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ifStill, oncePerContent } from '../api/request'
-import { getReadOrderQueryKey, releaseOrder, useReadOrder, type Order } from '../generated/commerce'
+import { cancelOrder, getReadOrderQueryKey, releaseOrder, useReadOrder, type Order } from '../generated/commerce'
 import { usePerson } from '../session/person'
 import { asFailure, ConfirmAction, PageHeader, StateView, StatusTag, When } from '../ui'
 import { Cart, usePutOrder } from './Cart'
 import { ItemTable } from './ItemTable'
 import { Plan } from './Plan'
-import { nameOf, ORDER_STATES } from './words'
+import { CODES } from '../fallout/words'
+import { nameOf, ORDER_STATES, whileItMoves } from './words'
 
 interface ReleaseProps {
   order: Order
@@ -41,9 +42,48 @@ function Release({ order, onReleased }: ReleaseProps) {
   )
 }
 
-function Placed({ order, onReleased }: ReleaseProps) {
+function Cancel({ order, onCancelled }: { order: Order; onCancelled: (answer: Order) => void }) {
+  const client = useQueryClient()
+  const put = usePutOrder()
+  const [once] = useState(oncePerContent)
+  return (
+    <ConfirmAction
+      action="Cancel order"
+      object={nameOf(order)}
+      keep="Keep the order"
+      effect="The whole order is taken back. What the network has already heard is undone there first."
+      onConfirm={async () => {
+        try {
+          const answer = await cancelOrder(order.id, once({}))
+          await put(answer)
+          onCancelled(answer)
+        } catch (thrown) {
+          void client.invalidateQueries({ queryKey: getReadOrderQueryKey(order.id) })
+          throw thrown
+        }
+      }}
+    />
+  )
+}
+
+function Stuck({ order }: { order: Order }) {
+  const open = order.cases?.filter(({ state }) => state !== 'RESOLVED') ?? []
+  if (open.length === 0) return null
+  return (
+    <div className="cl-state" role="note">
+      {open.map(({ id, code }) => (
+        <p key={id}>
+          This order is stuck: <Link to={`/console/fallout/${id}`}>{CODES[code].word.toLowerCase()}</Link>. {CODES[code].text}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+function Placed({ order, onReleased, onCancelled }: ReleaseProps & { onCancelled: (answer: Order) => void }) {
   const { state, submittedAt, completedAt, items, price, currency, account, tasks } = order
-  const mayRelease = usePerson().permissions.includes('order.credit.release')
+  const { permissions } = usePerson()
+  const mayRelease = permissions.includes('order.credit.release')
   return (
     <>
       <section aria-label="About this order">
@@ -71,6 +111,12 @@ function Placed({ order, onReleased }: ReleaseProps) {
             </>
           ) : null}
         </dl>
+        <Stuck order={order} />
+        {order.cancellable && permissions.includes('order.create') ? (
+          <div className="cl-state">
+            <Cancel order={order} onCancelled={onCancelled} />
+          </div>
+        ) : null}
         <ItemTable items={items} price={price} currency={currency} segment={account.segment} />
       </section>
       <Plan items={items} tasks={tasks} />
@@ -113,6 +159,9 @@ function Shown({ order }: { order: Order }) {
           onReleased={() => {
             setDone('The order was released and goes on.')
           }}
+          onCancelled={(answer) => {
+            setDone(answer.state === 'CANCELLED' ? 'The order is cancelled.' : 'The order is being taken back.')
+          }}
         />
       )}
     </>
@@ -121,7 +170,9 @@ function Shown({ order }: { order: Order }) {
 
 export function OrderPage() {
   const { id = '' } = useParams()
-  const { data, error, refetch } = useReadOrder<Order, Error>(id)
+  const { data, error, refetch } = useReadOrder<Order, Error>(id, {
+    query: { refetchInterval: ({ state }) => (state.data ? whileItMoves(state.data as unknown as Order) : false) },
+  })
   if (data) return <Shown key={data.id} order={data} />
   return error ? (
     <StateView kind="error" title="This order could not be loaded" failure={asFailure(error)} onRetry={refetch} />

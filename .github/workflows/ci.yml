@@ -48,7 +48,7 @@ jobs:
         working-directory: web
       - run: ./mvnw -q verify -DskipTests -DskipITs
       - name: Fetch what the format check and a test run need
-        run: ./mvnw -q spotless:check test -pl :platform-core
+        run: ./mvnw -q spotless:check install -DskipITs -pl :platform-core
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jars
@@ -90,11 +90,15 @@ jobs:
   integration:
     needs: compile
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        modules: [":platform-core,:platform-test,:platform-telemetry,:platform-web", ":platform-messaging", ":gateway,:sandbox", ":commerce", ":charging,:rating-kernel", ":mediation,:insight", ":billing"]
+        modules: [":platform-core,:platform-test,:platform-telemetry,:platform-web", ":platform-messaging", ":gateway,:sandbox", ":charging,:rating-kernel", ":mediation,:insight", ":billing"]
+        only: [""]
+        include:
+          - { modules: ":commerce", only: "-DexcludedGroups=long" }
+          - { modules: ":commerce", only: "-Dgroups=long -Djacoco.skip" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -103,9 +107,12 @@ jobs:
       - run: ./mvnw -q install -DskipTests -DskipITs -am -pl "$MODULES"
         env:
           MODULES: ${{ matrix.modules }}
-      - run: ./mvnw verify -pl "$MODULES"
+      - run: |
+          read -ra only <<<"$ONLY"
+          ./mvnw verify -pl "$MODULES" "${only[@]}"
         env:
           MODULES: ${{ matrix.modules }}
+          ONLY: ${{ matrix.only }}
 
   images:
     needs: compile

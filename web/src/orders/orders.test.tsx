@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App, routes } from '../App'
 import type { Order, OrderItem, OrderPrice, OrderTask } from '../generated/commerce'
 import { AMIR } from '../session/testing'
-import { columnsOf, wishOf } from './words'
+import { columnsOf } from '../ui'
+import { wishOf } from './words'
 
 const API = '/api/commerce/v1'
 const ORDER = `${API}/orders/o-1`
@@ -498,6 +499,10 @@ test('a new order without an account leads to the customers', async () => {
 })
 
 test('a step stands one column after the last one it waits for', () => {
-  const columns = columnsOf([task('c', 'i', 'NOTIFY', 'b', 'a'), task('b', 'i', 'APPLY_CHANGE', 'a'), task('a', 'i', 'NETWORK_MODIFY')])
+  const columns = columnsOf([
+    { id: 'c', after: ['b', 'a'] },
+    { id: 'b', after: ['a'] },
+    { id: 'a', after: [] },
+  ])
   expect([columns.get('a'), columns.get('b'), columns.get('c')]).toEqual([0, 1, 2])
 })

@@ -37,9 +37,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The personal data of a closed customer can be erased. `docs/security/data-inventory.md` lists every personal field and its copies.
 - Lines with their offers, states and history; plan changes now or with the next period, extras, suspensions with separate reasons, and ends that can be taken back. Stock of phone numbers and SIM cards with CSV import. See `docs/domain/subscription.md`.
 - Orders for new lines: a draft that keeps its numbers, the exact price now and each month before sending, every fault beside its item, a plan of tasks, and a wait for credit that a supervisor ends with a reason. See `docs/domain/orders.md`.
+- Orders finish by themselves: their steps run in turn, the network is asked before anything is sent twice, and a late command cannot undo a newer one. An order that is stuck appears in "Stuck orders" with its reason and only the repairs that fit. An order can be cancelled as long as nothing works yet, and what the network has heard is undone first. See `docs/manual/stuck-orders.md`.
 
 ### Changed
 
+- A change or the end of a line is an order now. The API answers 202 with the line and names the orders that work on it. A new line comes from an order only; `POST /api/commerce/v1/subscriptions` is gone.
 - Times are shown in the zone of the operator, no longer in the zone of the browser.
 - Self-care has its own frame without the staff menu.
 - Every call to a service needs a signed-in person.

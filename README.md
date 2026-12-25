@@ -40,6 +40,9 @@ Why there are six and not one: [ADR-001](docs/adr/ADR-001.md).
 
 - [Catalog](docs/manual/catalog.md): write, publish and compare offers
 - [Customers](docs/manual/customers.md): find, create, close and erase customers, and their accounts
+- [Orders](docs/manual/orders.md): order lines, follow and cancel an order
+- [Lines](docs/manual/lines.md): change, suspend and end a line, stock of numbers and SIM cards
+- [Stuck orders](docs/manual/stuck-orders.md): repair an order that cannot go on
 
 ## Security
 

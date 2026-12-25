@@ -22,8 +22,7 @@ public final class LineRefused extends RuntimeException {
     SIM_NOT_AVAILABLE("This SIM card is not free."),
     ACCESS_NOT_AVAILABLE("Another line already uses this access."),
     ACCOUNT_CLOSED("A closed account gets no line. Open another account."),
-    IMPORT_INVALID("Nothing was imported. Correct these lines and send the file again."),
-    ACTIVATION_AWAY("Nothing can be switched in the network at present.");
+    IMPORT_INVALID("Nothing was imported. Correct these lines and send the file again.");
 
     private final String message;
 
