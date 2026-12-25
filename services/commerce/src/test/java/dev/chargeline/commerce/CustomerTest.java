@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
@@ -22,6 +23,12 @@ abstract class CustomerTest extends CatalogTest {
   static final String LOOKUPS = "/api/commerce/v1/customer-lookups";
   static final String ACCOUNTS = "/api/commerce/v1/accounts/";
   static final String TOPIC = "commerce.account.v1";
+  private static final Pattern CHANCE =
+      Pattern.compile("\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}|\\.\\d+Z");
+
+  static String withoutChance(String text) {
+    return CHANCE.matcher(text).replaceAll("");
+  }
 
   static ObjectNode person(String name) {
     return (ObjectNode)

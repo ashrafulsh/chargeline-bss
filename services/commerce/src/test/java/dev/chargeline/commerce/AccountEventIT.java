@@ -32,7 +32,10 @@ class AccountEventIT extends CustomerTest {
                  "state":"OPEN","openedAt":"2027-01-10T09:00:00Z"}
                 """
                     .formatted(event.key(), mira.id())));
-    assertThat(event.value()).doesNotContain("@").doesNotContain("1990").doesNotContain("Harbour");
+    assertThat(withoutChance(event.value()))
+        .doesNotContain("@")
+        .doesNotContain("1990")
+        .doesNotContain("Harbour");
   }
 
   @Test
