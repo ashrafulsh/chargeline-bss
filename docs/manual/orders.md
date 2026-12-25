@@ -31,4 +31,16 @@ The reason stands beside the item it belongs to.
 
 When the account would owe more than its credit limit allows, the order waits. A supervisor opens it, chooses **Release order** and writes the reason. The reason is kept in the audit trail.
 
+## Cancel an order
+
+Choose **Cancel order** on the page of the order. It always covers the whole order. What the network has already heard is undone there first; until then the order says **Being cancelled**. The button is gone once a line works or a change applies. End the line instead.
+
+A change that waits for its day is an order too. Cancel it here, or take back the end on the page of the line.
+
+A customer who signs in for themselves can cancel their own orders, but not the end of a line. Staff ends a line and staff takes the end back.
+
+## When an order is stuck
+
+The page says so and why. An order operator repairs it, see [stuck-orders.md](stuck-orders.md).
+
 More about the rules is in [domain/orders.md](../domain/orders.md).
