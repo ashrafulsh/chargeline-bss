@@ -55,6 +55,7 @@ public final class LocalServices
         .and("rabbitmq_password=" + RABBIT_PASSWORD)
         .and("IDENTITY_ISSUER=" + IDENTITY.issuer())
         .and("keycloak_users_client=unused")
+        .and("keycloak_commerce_client=unused")
         .and("cursor_key=a signing key that only the tests have")
         .and("audit_key=a masking key that only the tests have")
         .and("customer_master_key=" + "5e".repeat(32))

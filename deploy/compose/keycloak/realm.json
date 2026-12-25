@@ -111,6 +111,10 @@
       },
       {
         "name": "partner-api"
+      },
+      {
+        "name": "svc-commerce",
+        "description": "The ordering service itself, never a person"
       }
     ]
   },
@@ -221,9 +225,65 @@
         "kc-admin-api"
       ],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "chargeline-commerce",
+      "name": "Chargeline ordering",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${COMMERCE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "chargeline-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
+    {
+      "username": "service-account-chargeline-commerce",
+      "enabled": true,
+      "serviceAccountClientId": "chargeline-commerce",
+      "realmRoles": [
+        "svc-commerce"
+      ]
+    },
     {
       "username": "service-account-chargeline-users",
       "enabled": true,
@@ -341,6 +401,12 @@
         "order-operator",
         "customer",
         "partner-api"
+      ]
+    },
+    {
+      "client": "chargeline-commerce",
+      "roles": [
+        "svc-commerce"
       ]
     }
   ],
