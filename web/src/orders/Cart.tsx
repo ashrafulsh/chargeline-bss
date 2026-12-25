@@ -15,6 +15,7 @@ import {
   type OrderItemWish,
   type OrderPrice,
 } from '../generated/commerce'
+import { Wallet } from '../balances/Wallet'
 import { usePerson } from '../session/person'
 import { Amount, asFailure, Button, Fault, Flex, StateView, type FieldFault } from '../ui'
 import { ItemTable } from './ItemTable'
@@ -249,6 +250,7 @@ export function Cart({ order, account, onSubmitted }: CartProps) {
           <p>Each line is one item. Numbers and SIM cards are kept for 30 minutes.</p>
         </StateView>
       )}
+      {order && items.length > 0 && account.kind === 'PREPAID' ? <Wallet account={account.id} now={order.price?.now.gross} /> : null}
       <p role="status" className={isPricing ? 'cl-muted' : 'cl-unseen'}>
         {isPricing ? 'The price is being worked out.' : ''}
       </p>

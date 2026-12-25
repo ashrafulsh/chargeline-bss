@@ -2399,7 +2399,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         itemId: { type: string, format: uuid }
-        kind: { type: string, enum: [RESERVE_RESOURCES, CREATE_SUBSCRIPTION, NETWORK_ACTIVATE, CONFIRM_ACTIVE, NETWORK_MODIFY, APPLY_CHANGE, APPLY_STATE, NETWORK_SET_STATE, NETWORK_DEACTIVATE, CONFIRM_TERMINATED, RELEASE_RESOURCES, NOTIFY] }
+        kind: { type: string, enum: [RESERVE_RESOURCES, CREATE_SUBSCRIPTION, COLLECT_PREPAID, NETWORK_ACTIVATE, CONFIRM_ACTIVE, NETWORK_MODIFY, APPLY_CHANGE, APPLY_STATE, NETWORK_SET_STATE, NETWORK_DEACTIVATE, CONFIRM_TERMINATED, RELEASE_RESOURCES, NOTIFY] }
         state: { type: string, enum: [PENDING, READY, RUNNING, DONE, FAILED, SKIPPED, COMPENSATED] }
         dependsOn:
           type: array
@@ -2408,9 +2408,9 @@ components:
         startedAt: { type: string, format: date-time }
         finishedAt: { type: string, format: date-time }
         waitsUntil: { type: string, format: date-time, description: The day on which this task starts }
-        attempts: { type: integer, minimum: 0, description: How often the network was asked }
-        note: { type: string, description: What went wrong last. Staff only. }
-        undo: { type: string, enum: [OPEN, DONE, CASE], description: How far the network has taken this task back }
+        attempts: { type: integer, minimum: 0, description: How often the network or charging was asked }
+        note: { type: string, description: "What went wrong last. Staff only, except for a payment from the wallet" }
+        undo: { type: string, enum: [OPEN, DONE, CASE], description: How far this task has been taken back }
     Order:
       type: object
       required: [id, version, state, channel, currency, account, customer, items, tasks, createdAt]

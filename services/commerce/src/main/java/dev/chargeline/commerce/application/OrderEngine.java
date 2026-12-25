@@ -86,7 +86,30 @@ public class OrderEngine {
   }
 
   public void workForOne() {
+    transaction.execute(status -> table.ordersToAskAgain(clock.instant())).forEach(this::askAgain);
     transaction.execute(status -> table.ordersWithWork(clock.instant())).forEach(this::run);
+  }
+
+  private void askAgain(UUID order) {
+    try {
+      transaction.executeWithoutResult(
+          status ->
+              flow.openUnlessInWork(order)
+                  .ifPresent(
+                      work -> {
+                        work.tasks().stream()
+                            .filter(task -> task.isDueAgain(work.now()))
+                            .forEach(task -> askAgain(work, task));
+                        flow.save(work);
+                      }));
+    } catch (RuntimeException failed) {
+      LOG.warn("Order {} is asked about again in the next round", order, failed);
+    }
+  }
+
+  private void askAgain(OrderWork work, TaskWork task) {
+    work.put(task.waitingUntil(null));
+    flow.enqueue(work, task, task.isBeingUndone());
   }
 
   void run(UUID order) {
@@ -116,8 +139,8 @@ public class OrderEngine {
     TaskWork task = next.get();
     tried[0] = task.id();
     flow.isInProgress(work);
-    if (task.kind().isInTheNetwork()) {
-      startInTheNetwork(work, task);
+    if (task.kind().isAskedElsewhere()) {
+      ask(work, task);
     } else {
       perform(work, task);
       flow.finish(work, task.started(work.now()), null);
@@ -140,7 +163,7 @@ public class OrderEngine {
         .findFirst();
   }
 
-  private void startInTheNetwork(OrderWork work, TaskWork task) {
+  private void ask(OrderWork work, TaskWork task) {
     if (task.kind() == TaskKind.NETWORK_DEACTIVATE) {
       lines.announceTheEnd(work.line(task.item()), startOf(work, task), work.person());
     }

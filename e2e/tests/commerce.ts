@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
+
+const anyOf = <Row>(rows: Row[]) => (rows.length > 0 ? rows[randomInt(rows.length)] : undefined)
 
 const COMMERCE = '/api/commerce/v1'
 
@@ -32,14 +34,14 @@ export function make<Answer>(page: Page, path: string, data: object) {
   return send<Answer>(page, 'POST', path, { data })
 }
 
-export async function newCustomer(page: Page, name: string) {
+export async function newCustomer(page: Page, name: string, kind: 'POSTPAID' | 'PREPAID' = 'POSTPAID') {
   return make<{ id: string; accounts: { id: string; number: string }[] }>(page, '/customers', {
     kind: 'INDIVIDUAL',
     name,
     segment: 'CONSUMER',
     birthDate: '1990-04-12',
     contacts: [],
-    account: { kind: 'POSTPAID', cycleDay: 1 },
+    account: { kind, cycleDay: 1 },
   })
 }
 
@@ -53,13 +55,13 @@ interface Order {
 
 export async function orderLine(page: Page, account: string | undefined, offer: string, numberId: string | undefined) {
   const offers = await read<Listed<{ code: string; versionId: string }>>(page, '/sellable-offerings?channel=STAFF&segment=CONSUMER&limit=100')
-  const cards = await read<Listed<{ id: string }>>(page, '/sims?state=AVAILABLE&limit=1')
+  const cards = await read<Listed<{ id: string }>>(page, '/sims?state=AVAILABLE&limit=100')
   const draft = await make<Order>(page, '/orders', { accountId: account })
   const wish = {
     action: 'ADD',
     offeringVersionId: offers.items.find(({ code }) => code === offer)?.versionId,
     numberId,
-    simId: cards.items[0]?.id,
+    simId: anyOf(cards.items)?.id,
   }
   const filled = await send<Order>(page, 'PUT', `/orders/${draft.id}/items`, { data: { items: [wish] }, version: draft.version })
   const priced = await send<Order>(page, 'POST', `/orders/${draft.id}/preview`, { version: filled.version })
@@ -68,7 +70,7 @@ export async function orderLine(page: Page, account: string | undefined, offer: 
 
 export async function numberEndingOn(page: Page, wanted: (number: string) => boolean, digits = '') {
   const free = await read<Listed<{ id: string; number: string }>>(page, `/numbers?state=AVAILABLE&limit=100${digits ? `&pattern=${digits}` : ''}`)
-  const found = free.items.find(({ number }) => wanted(number))
+  const found = anyOf(free.items.filter(({ number }) => wanted(number)))
   if (!found) throw new Error('no free number ends like this')
   return found
 }

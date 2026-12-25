@@ -40,6 +40,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Orders finish by themselves: their steps run in turn, the network is asked before anything is sent twice, and a late command cannot undo a newer one. An order that is stuck appears in "Stuck orders" with its reason and only the repairs that fit. An order can be cancelled as long as nothing works yet, and what the network has heard is undone first. See `docs/manual/stuck-orders.md`.
 - A library that works out what usage costs, which balance pays for it and how much a session may use next, without rounding a session more often than once. See `docs/domain/rating.md`.
 - Balances: data, minutes and prepaid money of an account in one model, where every change leaves an entry and a check every hour proves the sums. Each line gets its allowance for the period, a part of it when it starts in the middle, and a prepaid account pays for the period from its wallet. See `docs/domain/balances.md`.
+- The tab "Balances" of a customer shows what is left of each balance and every movement. A balance is changed by hand only when a second person approves, on the page "Approvals". See `docs/manual/balances.md`.
+- Extras with a one-time price are paid from the wallet of a prepaid account before they are switched on. A wallet that is too small ends the order and keeps its money, and an order that is taken back returns what it took, also when the answer was lost.
 
 ### Changed
 

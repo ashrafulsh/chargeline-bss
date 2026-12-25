@@ -26,7 +26,7 @@ class FulfilmentTest {
   private static final UUID EXTRA = new UUID(1, 2);
   private static final UUID THIRD = new UUID(1, 3);
   private static final Part FIELD =
-      new Part(MAIN, OrderAction.ADD, OfferKind.POSTPAID, false, null);
+      new Part(MAIN, OrderAction.ADD, OfferKind.POSTPAID, false, false, null);
 
   private long next;
 
@@ -66,7 +66,7 @@ class FulfilmentTest {
         plan(
             FIELD,
             waiting(EXTRA),
-            new Part(THIRD, OrderAction.ADD, OfferKind.POSTPAID, false, EXTRA));
+            new Part(THIRD, OrderAction.ADD, OfferKind.POSTPAID, false, false, EXTRA));
     assertThat(Fulfilment.covered(MAIN, plan)).containsExactlyInAnyOrder(MAIN, EXTRA, THIRD);
     assertThat(Fulfilment.covered(EXTRA, plan)).containsExactlyInAnyOrder(EXTRA, THIRD);
     assertThat(Fulfilment.covered(THIRD, plan)).containsExactly(THIRD);
@@ -108,9 +108,18 @@ class FulfilmentTest {
         .containsExactly("2 RESERVE_RESOURCES", "1 CREATE_SUBSCRIPTION", "1 RESERVE_RESOURCES");
   }
 
+  @ParameterizedTest
+  @CsvSource({"READY,''", "RUNNING,COLLECT_PREPAID", "FAILED,COLLECT_PREPAID"})
+  void moneyThatMayHaveBeenTakenIsGivenBack(State state, String wanted) {
+    List<OrderTask> plan =
+        plan(new Part(MAIN, OrderAction.ADD, OfferKind.ADDON, false, true, null));
+    assertThat(undone(with(plan, Map.of(0, state)), Set.of())).isEqualTo(wanted);
+  }
+
   @Test
   void aPlanChangeGivesTheOldProfileBack() {
-    List<OrderTask> plan = plan(new Part(MAIN, OrderAction.MODIFY, OfferKind.POSTPAID, true, null));
+    List<OrderTask> plan =
+        plan(new Part(MAIN, OrderAction.MODIFY, OfferKind.POSTPAID, true, false, null));
     assertThat(undone(with(plan, Map.of(0, RUNNING)), Set.of())).isEqualTo("NETWORK_MODIFY");
   }
 
@@ -118,7 +127,7 @@ class FulfilmentTest {
   void aLineThatWorksOrAnOfferThatRunsIsPastThePointOfNoReturn() {
     assertThat(past(FIELD, Map.of(0, DONE, 1, DONE, 2, DONE, 3, READY))).isFalse();
     assertThat(past(FIELD, Map.of(0, DONE, 1, DONE, 2, DONE, 3, DONE))).isTrue();
-    Part addOn = new Part(MAIN, OrderAction.ADD, OfferKind.ADDON, false, null);
+    Part addOn = new Part(MAIN, OrderAction.ADD, OfferKind.ADDON, false, false, null);
     assertThat(past(addOn, Map.of())).isFalse();
     assertThat(past(addOn, Map.of(0, DONE))).isTrue();
   }
@@ -126,7 +135,7 @@ class FulfilmentTest {
   @ParameterizedTest
   @CsvSource({"PENDING,false", "READY,false", "RUNNING,true", "FAILED,true", "DONE,true"})
   void anEndIsFinalAsSoonAsTheNetworkWasAsked(State state, boolean wanted) {
-    Part end = new Part(MAIN, OrderAction.DELETE, OfferKind.POSTPAID, false, null);
+    Part end = new Part(MAIN, OrderAction.DELETE, OfferKind.POSTPAID, false, false, null);
     assertThat(past(end, Map.of(0, state))).isEqualTo(wanted);
   }
 
@@ -140,7 +149,7 @@ class FulfilmentTest {
   }
 
   private static Part waiting(UUID item) {
-    return new Part(item, OrderAction.ADD, OfferKind.POSTPAID, false, MAIN);
+    return new Part(item, OrderAction.ADD, OfferKind.POSTPAID, false, false, MAIN);
   }
 
   private List<OrderTask> plan(Part... parts) {

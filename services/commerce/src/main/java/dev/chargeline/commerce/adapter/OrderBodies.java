@@ -18,6 +18,7 @@ import dev.chargeline.commerce.adapter.generated.OrderState;
 import dev.chargeline.commerce.adapter.generated.OrderTask;
 import dev.chargeline.commerce.adapter.generated.SalesChannel;
 import dev.chargeline.commerce.adapter.generated.SuspensionReason;
+import dev.chargeline.commerce.application.Charging;
 import dev.chargeline.commerce.application.OrderRow;
 import dev.chargeline.commerce.application.OrderView;
 import dev.chargeline.commerce.domain.LineItem.Offer;
@@ -143,8 +144,12 @@ final class OrderBodies {
         .finishedAt(row.finishedAt())
         .waitsUntil(task.state() == State.PENDING ? row.notBefore() : null)
         .attempts(row.attempts())
-        .note(staff ? row.lastError() : null)
+        .note(staff || isForEverybody(row.lastError()) ? row.lastError() : null)
         .undo(same(OrderTask.UndoEnum.class, row.undo()));
+  }
+
+  private static boolean isForEverybody(String note) {
+    return note != null && Charging.REFUSALS.contains(note);
   }
 
   private static OrderPriceRow row(PricePreview.Row row) {

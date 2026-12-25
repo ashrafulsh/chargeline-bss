@@ -47,6 +47,12 @@ export function quantityText(units: number, measure: Measure, count: (value: num
   return `${count(units / size)} ${measure === 'MESSAGE' && units === 1 ? 'message' : name}`
 }
 
+export function aboutText(units: number, measure: Measure, count: (value: number) => string) {
+  const size = Math.abs(units)
+  const unit = UNITS[measure].find((one) => size >= one.size)
+  return unit ? `${count(units / unit.size)} ${measure === 'MESSAGE' && size === 1 ? 'message' : unit.name}` : quantityText(units, measure, count)
+}
+
 export function QuantityInput({ label, measure, id, value, onChange, ref, ...described }: QuantityInputProps) {
   const [unit, setUnit] = useState(() => fittingUnit(value ?? 0, measure))
   const [text, setText] = useState(() => written(value, unit.size))

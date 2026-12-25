@@ -23,6 +23,7 @@ public record TaskWork(
 
   public static final int MOST_FAILURES = 6;
 
+  private static final int[] SECONDS_TO_WAIT = {1, 5, 30, 120, 600};
   private static final int NEWEST_TRIES = 50;
   private static final int LONGEST_ERROR = 200;
 
@@ -52,6 +53,12 @@ public record TaskWork(
 
   public boolean isBeingUndone() {
     return undo.state() == Talk.State.OPEN || undo.state() == Talk.State.CASE;
+  }
+
+  public boolean isDueAgain(Instant now) {
+    return notBefore != null
+        && !notBefore.isAfter(now)
+        && (state() == State.RUNNING || undo.state() == Talk.State.OPEN);
   }
 
   public Talk talk(boolean compensation) {
@@ -96,7 +103,7 @@ public record TaskWork(
 
   public TaskWork takenBack(Instant now) {
     TaskWork back = with(task.in(State.COMPENSATED), lastError, null, startedAt, now);
-    return kind().isInTheNetwork()
+    return kind().isAskedElsewhere()
         ? back.counting(attempts, 0).talking(true, undo.anew(Talk.State.OPEN))
         : back;
   }
@@ -111,6 +118,13 @@ public record TaskWork(
     return with(task, error, notBefore, startedAt, finishedAt)
         .counting(attempts, failures + 1)
         .remembering(new Try(commandId, "SILENT", now));
+  }
+
+  public TaskWork unanswered(String error, Instant now) {
+    TaskWork next = unheard(item().toString(), error, now);
+    return next.isExhausted()
+        ? next
+        : next.waitingUntil(now.plusSeconds(SECONDS_TO_WAIT[next.failures() - 1]));
   }
 
   public TaskWork answered(NetworkAnswer answer, Instant now) {

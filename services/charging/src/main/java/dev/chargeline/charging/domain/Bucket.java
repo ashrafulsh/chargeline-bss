@@ -135,6 +135,10 @@ public record Bucket(
         ref);
   }
 
+  public UUID item() {
+    return source == Source.PERIOD ? PeriodRef.of(sourceRef).item() : null;
+  }
+
   public BigDecimal free() {
     return granted.subtract(used).subtract(reserved);
   }

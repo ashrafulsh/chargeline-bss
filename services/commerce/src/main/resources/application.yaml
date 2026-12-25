@@ -23,6 +23,11 @@ spring:
             client-id: chargeline-users
             client-secret: ${keycloak_users_client}
             authorization-grant-type: client_credentials
+          charging:
+            provider: keycloak
+            client-id: chargeline-commerce
+            client-secret: ${keycloak_commerce_client}
+            authorization-grant-type: client_credentials
         provider:
           keycloak:
             token-uri: ${chargeline.commerce.keycloak}/realms/chargeline/protocol/openid-connect/token
@@ -31,5 +36,7 @@ chargeline:
     keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}
     network: http://${SANDBOX_ADDRESS:127.0.0.1:21007}
     network-patience: 2s
+    charging: http://${CHARGING_ADDRESS:127.0.0.1:21002}
+    charging-patience: 3s
     engine-pause: 500ms
     keeper-pause: 1m

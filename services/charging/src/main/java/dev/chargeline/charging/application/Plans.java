@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.Currency;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -91,6 +92,17 @@ public class Plans {
   }
 
   Function<UUID, Plan> of(Collection<UUID> versions) {
+    Function<UUID, Optional<Plan>> found = among(versions);
+    return version ->
+        found
+            .apply(version)
+            .orElseThrow(
+                () ->
+                    new IllegalStateException(
+                        "offer version " + version + " is not known here yet"));
+  }
+
+  Function<UUID, Optional<Plan>> among(Collection<UUID> versions) {
     UUID operator = TenantContext.require();
     UUID[] missing =
         versions.stream()
@@ -111,12 +123,6 @@ public class Plans {
                   Collectors.toMap(
                       plan -> new Key(operator, plan.versionId()), Function.identity())));
     }
-    return version -> {
-      Plan plan = known.get(new Key(operator, version));
-      if (plan == null) {
-        throw new IllegalStateException("offer version " + version + " is not known here yet");
-      }
-      return plan;
-    };
+    return version -> Optional.ofNullable(known.get(new Key(operator, version)));
   }
 }

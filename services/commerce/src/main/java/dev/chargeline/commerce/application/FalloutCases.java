@@ -11,6 +11,7 @@ import dev.chargeline.commerce.domain.Fault;
 import dev.chargeline.commerce.domain.Fulfilment;
 import dev.chargeline.commerce.domain.Repair;
 import dev.chargeline.commerce.domain.Talk;
+import dev.chargeline.commerce.domain.TaskKind;
 import dev.chargeline.commerce.domain.TaskWork;
 import dev.chargeline.platform.messaging.Audit;
 import dev.chargeline.platform.messaging.Change;
@@ -172,8 +173,14 @@ public class FalloutCases {
       flow.enqueue(order, again, true);
       return;
     }
-    if (!task.kind().isInTheNetwork()) {
+    if (!task.kind().isAskedElsewhere()) {
       order.put(task.fresh().ready());
+      return;
+    }
+    if (task.kind() == TaskKind.COLLECT_PREPAID) {
+      TaskWork again = task.fresh().started(task.startedAt());
+      order.put(again);
+      flow.enqueue(order, again, false);
       return;
     }
     TaskWork fresh = task.fresh();

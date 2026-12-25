@@ -4,6 +4,7 @@ import type { Permission } from './permissions'
 
 export interface Person {
   id: string
+  username: string
   name: string
   tenant?: Operator | null
   roles: string[]

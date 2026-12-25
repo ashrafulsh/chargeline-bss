@@ -19,6 +19,7 @@ export const ORDER_STATES: Record<OrderState, StateMap[string]> = {
 export const TASKS: Record<OrderTaskKind, string> = {
   RESERVE_RESOURCES: 'Keep number and SIM',
   CREATE_SUBSCRIPTION: 'Create the line',
+  COLLECT_PREPAID: 'Take the price from the wallet',
   NETWORK_ACTIVATE: 'Switch on',
   CONFIRM_ACTIVE: 'Confirm it works',
   NETWORK_MODIFY: 'Change the speed',

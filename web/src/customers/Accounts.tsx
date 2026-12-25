@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useLocation, type Location } from 'react-router'
 import { ifStill, oncePerContent } from '../api/request'
 import { changeAccount, openAccount, readAccount, type Account, type AccountKind, type Customer, type CustomerSegment, type Risk } from '../generated/commerce'
+import { Balances } from '../balances/Balances'
 import { usePerson } from '../session/person'
 import { Amount, Button, ConfirmAction, Flex, FormPage, LeaveGuard, StateView, StatusTag, useAddress, useFormats, useFormValue, When } from '../ui'
 import { Lines } from '../lines/Lines'
@@ -192,12 +193,35 @@ function OpenAccount({ customer, onChanged, onDone }: { customer: Customer; onCh
   )
 }
 
+function useShown({ accounts }: Customer) {
+  const { params } = useAddress()
+  return accounts.find(({ id }) => id === params.get('account')) ?? accounts[0]
+}
+
+function AccountList({ customer, shown, tab, children }: { customer: Customer; shown: Account; tab: string; children?: ReactNode }) {
+  return (
+    <nav aria-label="Accounts" className="cl-versions">
+      <ul>
+        {customer.accounts.map((account) => (
+          <li key={account.id}>
+            <Link to={{ search: `?tab=${tab}&account=${account.id}` }} aria-current={account === shown ? 'page' : undefined}>
+              {account.number}
+            </Link>
+            <StatusTag state={account.state} states={ACCOUNT_STATES} />
+          </li>
+        ))}
+      </ul>
+      {children}
+    </nav>
+  )
+}
+
 export function Accounts({ customer, mayWrite, onChanged }: Given) {
   const { tenant } = usePerson()
-  const { params, change } = useAddress()
+  const { change } = useAddress()
+  const shown = useShown(customer)
   const [opening, setOpening] = useState(false)
-  const { accounts, state } = customer
-  const shown = accounts.find(({ id }) => id === params.get('account')) ?? accounts[0]
+  const { state } = customer
   const mayOpen = mayWrite && state === 'ACTIVE'
 
   if (opening) {
@@ -231,22 +255,25 @@ export function Accounts({ customer, mayWrite, onChanged }: Given) {
   }
   return (
     <div className="cl-offer">
-      <nav aria-label="Accounts" className="cl-versions">
-        <ul>
-          {accounts.map((account) => (
-            <li key={account.id}>
-              <Link to={{ search: `?tab=accounts&account=${account.id}` }} aria-current={account === shown ? 'page' : undefined}>
-                {account.number}
-              </Link>
-              <StatusTag state={account.state} states={ACCOUNT_STATES} />
-            </li>
-          ))}
-        </ul>
+      <AccountList customer={customer} shown={shown} tab="accounts">
         {another}
-      </nav>
+      </AccountList>
       <div key={shown.id}>
         <OneAccount account={shown} mayWrite={mayWrite} onChanged={onChanged} />
         <Lines account={shown} />
+      </div>
+    </div>
+  )
+}
+
+export function AccountBalances({ customer }: { customer: Customer }) {
+  const shown = useShown(customer)
+  if (!shown) return <StateView kind="empty" title="No account yet" />
+  return (
+    <div className="cl-offer">
+      <AccountList customer={customer} shown={shown} tab="balances" />
+      <div key={shown.id}>
+        <Balances account={shown} />
       </div>
     </div>
   )

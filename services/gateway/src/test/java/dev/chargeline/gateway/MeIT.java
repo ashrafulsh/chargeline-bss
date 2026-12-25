@@ -28,7 +28,8 @@ class MeIT extends GatewayTest {
               .readValue(browser.get(GATEWAY + "/auth/me").body(), new TypeReference<>() {});
 
       assertThat(me)
-          .containsOnlyKeys("id", "name", "tenant", "roles", "permissions")
+          .containsOnlyKeys("id", "username", "name", "tenant", "roles", "permissions")
+          .containsEntry("username", "nadia.agent")
           .containsEntry("name", "Nadia Brook")
           .containsEntry("roles", List.of("agent"))
           .containsEntry(

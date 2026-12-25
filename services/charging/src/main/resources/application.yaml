@@ -10,6 +10,19 @@ spring:
       data-source-properties:
         socketTimeout: 8
         options: -c lock_timeout=5s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=15min
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:21014}
+      password: ${redis_password}
+      connect-timeout: 1s
+      timeout: 1s
+  jackson:
+    default-property-inclusion: non_null
+management:
+  health:
+    redis:
+      enabled: false
 chargeline:
   charging:
     renewal-pause: 1m

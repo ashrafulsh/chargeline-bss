@@ -55,6 +55,10 @@ public class BalanceBook {
     return lock(account);
   }
 
+  public Optional<Account> look(UUID account) {
+    return buckets.look(account);
+  }
+
   public List<Bucket> living(Account account, Instant now) {
     return buckets.living(account.id(), now);
   }

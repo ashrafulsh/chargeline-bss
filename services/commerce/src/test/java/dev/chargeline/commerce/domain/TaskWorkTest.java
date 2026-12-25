@@ -64,6 +64,31 @@ class TaskWorkTest {
     assertThat(next.lastError()).isEqualTo("away");
   }
 
+  @ParameterizedTest
+  @CsvSource({"0,1", "1,5", "2,30", "3,120", "4,600"})
+  void aWalletThatIsSilentIsAskedAgainAfterALongerPause(int failures, long seconds) {
+    TaskWork next = work(TaskKind.COLLECT_PREPAID, failures).unanswered("silent", NOON);
+
+    assertThat(next.notBefore()).isEqualTo(NOON.plusSeconds(seconds));
+    assertThat(next.failures()).isEqualTo(failures + 1);
+    assertThat(next.isExhausted()).isFalse();
+    assertThat(next.tries()).containsExactly(new Try(ITEM.toString(), "SILENT", NOON));
+    TaskWork running = next.started(NOON).waitingUntil(next.notBefore());
+    assertThat(running.isDueAgain(next.notBefore())).isTrue();
+    assertThat(running.isDueAgain(next.notBefore().minusMillis(1))).isFalse();
+    assertThat(running.failed("no", NOON).waitingUntil(NOON).isDueAgain(NOON)).isFalse();
+    assertThat(running.takenBack(NOON).isDueAgain(LATER)).isFalse();
+    assertThat(running.takenBack(NOON).waitingUntil(NOON).isDueAgain(NOON)).isTrue();
+  }
+
+  @Test
+  void theSixthSilenceOfTheWalletHasNoPause() {
+    TaskWork last = work(TaskKind.COLLECT_PREPAID, 5).unanswered("silent", NOON);
+
+    assertThat(last.isExhausted()).isTrue();
+    assertThat(last.notBefore()).isNull();
+  }
+
   @Test
   void theSixthMissIsTheLast() {
     TaskWork five = work(TaskKind.NETWORK_ACTIVATE, 5);

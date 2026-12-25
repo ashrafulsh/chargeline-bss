@@ -21,6 +21,7 @@ public final class LocalKeycloak
   static final String GATEWAY_SECRET = UUID.randomUUID().toString();
   static final int GATEWAY_PORT = LocalPostgres.freePort();
   private static final String USERS_SECRET = UUID.randomUUID().toString();
+  private static final String COMMERCE_SECRET = UUID.randomUUID().toString();
   private static final String ADMIN_PASSWORD = UUID.randomUUID().toString();
   private static final int PORT = LocalPostgres.freePort();
   private static final Path SECRETS = secrets();
@@ -29,7 +30,10 @@ public final class LocalKeycloak
   @Override
   public void initialize(ConfigurableApplicationContext context) {
     start();
-    TestPropertyValues.of("KEYCLOAK_ADDRESS=" + address(), "keycloak_users_client=" + USERS_SECRET)
+    TestPropertyValues.of(
+            "KEYCLOAK_ADDRESS=" + address(),
+            "keycloak_users_client=" + USERS_SECRET,
+            "keycloak_commerce_client=" + COMMERCE_SECRET)
         .applyTo(context);
   }
 
@@ -78,6 +82,7 @@ public final class LocalKeycloak
             .withEnv("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
             .withEnv("GATEWAY_CLIENT_SECRET", GATEWAY_SECRET)
             .withEnv("USERS_CLIENT_SECRET", USERS_SECRET)
+            .withEnv("COMMERCE_CLIENT_SECRET", COMMERCE_SECRET)
             .withEnv("GATEWAY_ADDRESS", gatewayAddress())
             .withEnv("GATEWAY_INSIDE_ADDRESS", "http://host.docker.internal:" + GATEWAY_PORT)
             .withExtraHost("host.docker.internal", "host-gateway")

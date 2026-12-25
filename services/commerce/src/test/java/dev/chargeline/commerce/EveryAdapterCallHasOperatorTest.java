@@ -8,11 +8,13 @@ import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import dev.chargeline.commerce.application.Charging;
 import dev.chargeline.commerce.application.Network;
 import dev.chargeline.platform.core.TenantContext;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class EveryAdapterCallHasOperatorTest {
 
@@ -21,9 +23,10 @@ class EveryAdapterCallHasOperatorTest {
           .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
           .importPackages("dev.chargeline.commerce");
 
-  @Test
-  void nobodyNamesTheOperatorOfACall() {
-    assertThat(SERVICE.get(Network.class).getMethods())
+  @ParameterizedTest
+  @ValueSource(classes = {Network.class, Charging.class})
+  void nobodyNamesTheOperatorOfACall(Class<?> port) {
+    assertThat(SERVICE.get(port).getMethods())
         .isNotEmpty()
         .noneMatch(
             method ->
@@ -31,11 +34,12 @@ class EveryAdapterCallHasOperatorTest {
                     .anyMatch(type -> type.isEquivalentTo(UUID.class)));
   }
 
-  @Test
-  void everyCallTakesItFromTheContext() {
+  @ParameterizedTest
+  @ValueSource(classes = {Network.class, Charging.class})
+  void everyCallTakesItFromTheContext(Class<?> port) {
     List<JavaMethod> calls =
         SERVICE.stream()
-            .filter(type -> !type.isInterface() && type.isAssignableTo(Network.class))
+            .filter(type -> !type.isInterface() && type.isAssignableTo(port))
             .map(JavaClass::getMethods)
             .flatMap(methods -> methods.stream())
             .filter(method -> method.getModifiers().contains(JavaModifier.PUBLIC))

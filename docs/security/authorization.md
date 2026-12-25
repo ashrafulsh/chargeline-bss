@@ -95,6 +95,10 @@ A `tenant-admin` keeps the logins of the own operator under `/api/commerce/v1/us
 
 Keycloak cannot limit `chargeline-users` to one operator. The client may change every login of the realm (`manage-users`) and read its settings (`view-realm`, needed to find who holds a role). Commerce makes the difference between operators, and its secret must be kept like an administrator's password.
 
+## Services that call each other
+
+Commerce asks charging to take money from a wallet and to give it back. No person stands behind such a call, so commerce signs in as itself with the client `chargeline-commerce`, which has the one role `svc-commerce`. The paths below `/internal/` need that role, name the operator in the path, and are not reachable through the gateway. No person can get the role: the staff list does not know it.
+
 ## Platform administrators
 
 A login with the role `platform-admin` and no operator may use the paths below `/ops/`: at present the dead letters of each service. It cannot read data of an operator there except the content of the messages, in which sensitive fields are shown as `***`. No operator can give this role. It is given in the Keycloak console; the demo stack has `ops.admin`.

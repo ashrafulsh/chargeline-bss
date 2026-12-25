@@ -12,6 +12,7 @@ import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.RoundTrips;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -35,6 +37,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -63,6 +68,28 @@ class UsersIT {
   void resume() {
     LocalKeycloak.resume();
     administrators.values().forEach(left -> keycloak.enable(left.username(), false));
+  }
+
+  @Test
+  void theServiceAsksTheWalletAsItselfAndForNoOperator(
+      @Value("${keycloak_commerce_client}") String secret) {
+    Map<String, Object> login =
+        RestClient.create(LocalKeycloak.issuer())
+            .post()
+            .uri("/protocol/openid-connect/token")
+            .headers(headers -> headers.setBasicAuth("chargeline-commerce", secret))
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+            .body("grant_type=client_credentials")
+            .retrieve()
+            .body(OBJECT);
+    String claims = login.get("access_token").toString().split("\\.")[1];
+    JsonNode token = JsonMapper.shared().readTree(Base64.getUrlDecoder().decode(claims));
+
+    assertThat(token.get("roles").valueStream().map(JsonNode::asString))
+        .containsExactly("svc-commerce");
+    assertThat(token.get("aud").asString()).isEqualTo("chargeline-api");
+    assertThat(token.has("tenant_id")).isFalse();
+    assertThat(token.has("realm_access")).isFalse();
   }
 
   @Test

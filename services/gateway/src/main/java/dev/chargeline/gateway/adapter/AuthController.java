@@ -51,6 +51,7 @@ class AuthController {
     boolean works = token.getClaim("tenant_id") != null;
     return new Person(
         user.getSubject(),
+        token.getStringClaim("preferred_username"),
         user.getFullName(),
         works ? operators.of(session, authorization) : null,
         roles,
@@ -68,5 +69,10 @@ class AuthController {
   }
 
   record Person(
-      String id, String name, Operator tenant, List<String> roles, List<String> permissions) {}
+      String id,
+      String username,
+      String name,
+      Operator tenant,
+      List<String> roles,
+      List<String> permissions) {}
 }

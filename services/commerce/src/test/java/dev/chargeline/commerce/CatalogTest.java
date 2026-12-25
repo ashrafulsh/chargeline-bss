@@ -55,6 +55,12 @@ abstract class CatalogTest {
   @DynamicPropertySource
   static void network(DynamicPropertyRegistry properties) {
     properties.add("chargeline.commerce.network", TestNetwork::address);
+    properties.add("chargeline.commerce.charging", TestCharging::address);
+    properties.add("spring.security.oauth2.client.registration.charging.provider", () -> "test");
+    properties.add(
+        "spring.security.oauth2.client.registration.charging.client-secret",
+        () -> TestCharging.SECRET);
+    properties.add("spring.security.oauth2.client.provider.test.token-uri", TestCharging::login);
     properties.add("chargeline.commerce.engine-pause", () -> "1h");
     properties.add("chargeline.commerce.keeper-pause", () -> "1h");
   }

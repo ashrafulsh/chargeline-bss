@@ -1,0 +1,433 @@
+openapi: 3.0.3
+info:
+  title: Chargeline charging
+  version: 0.1.0
+  description: What a customer has left, how it got there, and the changes that people make to it.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /
+security:
+  - accessToken: []
+tags:
+  - name: Balances
+    description: The buckets of an account with their entries, and manual changes with approval
+  - name: Purchases
+    description: One time prices that are paid from the wallet of a prepaid account, for the ordering service only
+paths:
+  /api/charging/v1/accounts/{id}/balances:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Balances]
+      operationId: readBalances
+      summary: What an account has now and in the period that is prepared already
+      description: The answer may be five seconds old.
+      responses:
+        "200":
+          description: The buckets that have not ended
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Balances" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/accounts/{id}/balance-entries:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Balances]
+      operationId: listBalanceEntries
+      summary: Every movement of the buckets of an account, the newest first
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalanceEntryPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/accounts/{id}/balance-changes:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Balances]
+      operationId: requestBalanceChange
+      summary: Ask for a change of a bucket by hand
+      description: Nothing moves before another person has approved it.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewBalanceChange" }
+      responses:
+        "202":
+          description: The request, PENDING
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalanceChange" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/balance-changes:
+    get:
+      tags: [Balances]
+      operationId: listBalanceChanges
+      summary: Requests for a change by hand, the oldest first
+      parameters:
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/BalanceChangeState" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of requests
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalanceChangePage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/balance-changes/{id}/approve:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Balances]
+      operationId: approveBalanceChange
+      summary: Approve a change and make it
+      description: Only another person than the one who asked. The bucket may not go below zero.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The request, APPROVED. The bucket has changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalanceChange" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/balance-changes/{id}/reject:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Balances]
+      operationId: rejectBalanceChange
+      summary: Refuse a change
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The request, REJECTED
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalanceChange" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /internal/{tenantId}/purchases:
+    parameters:
+      - { $ref: "#/components/parameters/TenantId" }
+    post:
+      tags: [Purchases]
+      operationId: purchase
+      summary: Take the one time price of an offer from the wallet
+      description: >-
+        The order item is the key, so a repeat gets the first answer. The price comes from the offer as it was
+        published, never from the caller. An account or an offer that has not arrived here yet is answered with 503.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPurchase" }
+      responses:
+        "201":
+          description: The money was taken, now or by an earlier call
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Purchase" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /internal/{tenantId}/purchases/{orderItemId}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/TenantId" }
+      - name: orderItemId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Purchases]
+      operationId: cancelPurchase
+      summary: Give the money of a purchase back
+      description: >-
+        An order item that is not known here is kept as cancelled, so a purchase that is still on its way finds it
+        and takes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseCancel" }
+      responses:
+        "200":
+          description: The purchase is cancelled, now or by an earlier call
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Purchase" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  securitySchemes:
+    accessToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TenantId:
+      name: tenantId
+      in: path
+      required: true
+      description: The operator the call is for
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: One value for each intention, repeated when the call is repeated. Without it the answer is 400.
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[!-~]+$" }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    After:
+      name: after
+      in: query
+      description: The value of next from the page before
+      schema: { type: string, minLength: 1, maxLength: 500 }
+  responses:
+    NotUnderstood:
+      description: A value is not allowed
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    SignInFirst:
+      description: There is no access token, or it is not valid any more
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotOpen:
+      description: The caller may not do this, or the operator is not active
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotThere:
+      description: There is nothing with this id for the caller
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: It does not fit what is there now. The type says why
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooLarge:
+      description: The request is too large
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotJson:
+      description: The body is not JSON
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotAllowed:
+      description: The change breaks a rule, or the key was used for another request
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: The database did not answer in time, or something this call needs has not arrived yet
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Quantity:
+      type: string
+      description: Money in the currency of the account, or bytes, seconds or messages
+      pattern: '^-?[0-9]{1,18}(\.[0-9]{1,6})?$'
+      example: "5.00"
+    BucketKind: { type: string, enum: [ALLOWANCE, WALLET, CREDIT, CAP] }
+    BucketUnit: { type: string, enum: [BYTE, SECOND, MESSAGE, MONEY] }
+    Balances:
+      type: object
+      required: [accountId, kind, currency, periodStart, periodEnd, buckets]
+      properties:
+        accountId: { type: string, format: uuid }
+        kind: { type: string, enum: [POSTPAID, PREPAID] }
+        currency: { type: string, example: EUR }
+        periodStart: { type: string, format: date-time }
+        periodEnd: { type: string, format: date-time, description: The next period begins here }
+        buckets:
+          type: array
+          items: { $ref: "#/components/schemas/Bucket" }
+    Bucket:
+      type: object
+      required: [id, kind, unit, granted, used, reserved, free, validFrom, validTo]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/BucketKind" }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        subscriptionId: { type: string, format: uuid, description: Missing when the whole account shares it }
+        line: { type: string, description: The number or the access of the line }
+        offer: { type: string, description: The name of the offer that gave it }
+        ratingGroups:
+          type: array
+          items: { type: integer }
+        granted: { $ref: "#/components/schemas/Quantity" }
+        used: { $ref: "#/components/schemas/Quantity" }
+        reserved: { $ref: "#/components/schemas/Quantity" }
+        free: { $ref: "#/components/schemas/Quantity" }
+        validFrom: { type: string, format: date-time }
+        validTo: { type: string, format: date-time }
+    BalanceEntry:
+      type: object
+      required: [id, at, bucketId, bucketKind, unit, kind, granted, used, reserved, refType, refId]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        bucketId: { type: string, format: uuid }
+        bucketKind: { $ref: "#/components/schemas/BucketKind" }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        kind:
+          type: string
+          enum: [GRANT, LIMIT, TOPUP, MANUAL, REFUND, RENEWAL, PURCHASE, REVERSAL, RESERVE, RELEASE, SETTLE]
+        granted: { $ref: "#/components/schemas/Quantity" }
+        used: { $ref: "#/components/schemas/Quantity" }
+        reserved: { $ref: "#/components/schemas/Quantity" }
+        refType: { type: string, enum: [BUCKET, ACCOUNT, PAYMENT, REQUEST, REFUND, CHARGE, RESERVATION] }
+        refId: { type: string }
+    BalanceEntryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/BalanceEntry" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    BalanceChangeState: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+    BalanceChangeReason: { type: string, enum: [GOODWILL, SERVICE_FAILURE, WRONG_CHARGE, WRONG_CREDIT] }
+    NewBalanceChange:
+      type: object
+      required: [bucketId, amount, reasonCode, note]
+      properties:
+        bucketId: { type: string, format: uuid }
+        amount:
+          type: string
+          description: What is added, or taken away with a minus. In the unit of the bucket
+          pattern: '^-?[0-9]{1,15}(\.[0-9]{1,6})?$'
+          maxLength: 23
+          example: "1.00"
+        reasonCode: { $ref: "#/components/schemas/BalanceChangeReason" }
+        note: { type: string, minLength: 1, maxLength: 500, example: Two days without data }
+    BalanceChange:
+      type: object
+      required: [id, accountId, customerId, bucketId, bucketKind, unit, currency, amount, reasonCode, note, state, requestedBy, requestedAt]
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        bucketId: { type: string, format: uuid }
+        line: { type: string, description: The number or access of the line. Missing when the balance serves the whole account }
+        offer: { type: string, description: The offer that gave the balance. Missing for money }
+        bucketKind: { $ref: "#/components/schemas/BucketKind" }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        currency: { type: string, example: EUR }
+        amount: { $ref: "#/components/schemas/Quantity" }
+        reasonCode: { $ref: "#/components/schemas/BalanceChangeReason" }
+        note: { type: string }
+        state: { $ref: "#/components/schemas/BalanceChangeState" }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+    BalanceChangePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/BalanceChange" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    NewPurchase:
+      type: object
+      required: [orderItemId, accountId, subscriptionId, offeringVersionId]
+      properties:
+        orderItemId: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        subscriptionId: { type: string, format: uuid }
+        offeringVersionId: { type: string, format: uuid }
+    PurchaseCancel:
+      type: object
+      required: [accountId, subscriptionId]
+      properties:
+        accountId: { type: string, format: uuid }
+        subscriptionId: { type: string, format: uuid }
+    Purchase:
+      type: object
+      required: [orderItemId, state]
+      properties:
+        orderItemId: { type: string, format: uuid }
+        state: { type: string, enum: [CHARGED, CANCELLED] }
+        chargeId: { type: string, format: uuid, description: Missing when nothing was ever taken }
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [status]
+      properties:
+        type: { type: string, example: "urn:chargeline:problem:wallet.insufficient" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        traceId: { type: string, description: Names this request in the logs and traces, example: 4bf92f3577b34da6a3ce929d0e0e4736 }
+        permission: { type: string, description: The permission the caller lacks, example: balance.read }

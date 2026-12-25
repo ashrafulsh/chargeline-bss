@@ -266,7 +266,15 @@ public final class SubmitRules {
         item.action(),
         offer == null ? null : offer.kind(),
         item.action() == OrderAction.MODIFY && !hasTheProfileOf(offer, item),
+        isPaidFromTheWallet(offer, item),
         waitsFor(item));
+  }
+
+  private boolean isPaidFromTheWallet(OfferVersion offer, OrderItem item) {
+    return item.action() == OrderAction.ADD
+        && scene.account().kind() == AccountKind.PREPAID
+        && offer.terms().oneTimePrice() != null
+        && offer.terms().oneTimePrice().amount().signum() > 0;
   }
 
   private boolean hasTheProfileOf(OfferVersion offer, OrderItem item) {

@@ -44,7 +44,7 @@ class DecompositionTest {
   void anExtraLineWaitsForTheLineItNeedsAlsoWhenItStandsFirst() {
     assertThat(
             plan(
-                new Part(ONE, OrderAction.ADD, OfferKind.POSTPAID, false, TWO),
+                new Part(ONE, OrderAction.ADD, OfferKind.POSTPAID, false, false, TWO),
                 part(TWO, OrderAction.ADD, OfferKind.POSTPAID)))
         .isEqualTo(
             """
@@ -65,13 +65,13 @@ class DecompositionTest {
     assertThat(
             plan(
                 part(ONE, OrderAction.MODIFY, OfferKind.POSTPAID),
-                new Part(TWO, OrderAction.ADD, OfferKind.BROADBAND, false, ONE)))
+                new Part(TWO, OrderAction.ADD, OfferKind.BROADBAND, false, false, ONE)))
         .contains("2 CREATE_SUBSCRIPTION PENDING after 1 APPLY_CHANGE");
   }
 
   @Test
   void aPlanChangeTellsTheNetworkOnlyAboutAnotherSpeed() {
-    assertThat(plan(new Part(ONE, OrderAction.MODIFY, OfferKind.POSTPAID, true, null)))
+    assertThat(plan(new Part(ONE, OrderAction.MODIFY, OfferKind.POSTPAID, true, false, null)))
         .isEqualTo(
             """
             1 NETWORK_MODIFY READY
@@ -91,6 +91,39 @@ class DecompositionTest {
             """
             1 APPLY_CHANGE READY
             1 NOTIFY PENDING after 1 APPLY_CHANGE""");
+  }
+
+  @Test
+  void theWalletPaysBeforeAnythingIsGiven() {
+    assertThat(plan(paid(ONE, OfferKind.PREPAID, null)))
+        .isEqualTo(
+            """
+            1 RESERVE_RESOURCES READY
+            1 CREATE_SUBSCRIPTION PENDING after 1 RESERVE_RESOURCES
+            1 COLLECT_PREPAID PENDING after 1 CREATE_SUBSCRIPTION
+            1 NETWORK_ACTIVATE PENDING after 1 COLLECT_PREPAID
+            1 CONFIRM_ACTIVE PENDING after 1 NETWORK_ACTIVATE
+            1 NOTIFY PENDING after 1 CONFIRM_ACTIVE""");
+    assertThat(plan(paid(ONE, OfferKind.ADDON, null)))
+        .isEqualTo(
+            """
+            1 COLLECT_PREPAID READY
+            1 APPLY_CHANGE PENDING after 1 COLLECT_PREPAID
+            1 NOTIFY PENDING after 1 APPLY_CHANGE""");
+  }
+
+  @Test
+  void nothingIsPaidBeforeWhatItNeedsIsThere() {
+    assertThat(
+            plan(
+                part(ONE, OrderAction.MODIFY, OfferKind.PREPAID),
+                paid(TWO, OfferKind.ADDON, ONE),
+                paid(THREE, OfferKind.PREPAID, ONE)))
+        .contains(
+            "2 COLLECT_PREPAID PENDING after 1 APPLY_CHANGE\n",
+            "2 APPLY_CHANGE PENDING after 2 COLLECT_PREPAID\n",
+            "3 CREATE_SUBSCRIPTION PENDING after 3 RESERVE_RESOURCES and 1 APPLY_CHANGE\n",
+            "3 COLLECT_PREPAID PENDING after 3 CREATE_SUBSCRIPTION\n");
   }
 
   @Test
@@ -121,9 +154,9 @@ class DecompositionTest {
 
   @Test
   void aCircleIsFoundAndWhatOnlyLeadsToItIsNot() {
-    Part one = new Part(ONE, OrderAction.ADD, OfferKind.POSTPAID, false, TWO);
-    Part two = new Part(TWO, OrderAction.ADD, OfferKind.POSTPAID, false, ONE);
-    Part three = new Part(THREE, OrderAction.ADD, OfferKind.POSTPAID, false, ONE);
+    Part one = new Part(ONE, OrderAction.ADD, OfferKind.POSTPAID, false, false, TWO);
+    Part two = new Part(TWO, OrderAction.ADD, OfferKind.POSTPAID, false, false, ONE);
+    Part three = new Part(THREE, OrderAction.ADD, OfferKind.POSTPAID, false, false, ONE);
 
     assertThat(Decomposition.inACircle(List.of(one, two, three)))
         .containsExactlyInAnyOrder(ONE, TWO);
@@ -133,12 +166,16 @@ class DecompositionTest {
         .isEmpty();
     assertThat(
             Decomposition.inACircle(
-                List.of(new Part(ONE, OrderAction.ADD, OfferKind.POSTPAID, false, ONE))))
+                List.of(new Part(ONE, OrderAction.ADD, OfferKind.POSTPAID, false, false, ONE))))
         .containsExactly(ONE);
   }
 
+  private static Part paid(UUID item, OfferKind offer, UUID waitsFor) {
+    return new Part(item, OrderAction.ADD, offer, false, true, waitsFor);
+  }
+
   private static Part part(UUID item, OrderAction action, OfferKind offer) {
-    return new Part(item, action, offer, false, null);
+    return new Part(item, action, offer, false, false, null);
   }
 
   private static String plan(Part... parts) {
