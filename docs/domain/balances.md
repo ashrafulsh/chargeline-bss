@@ -67,9 +67,42 @@ When several offers of an account are due and the money is not enough for all, t
 
 An end that was announced counts from its day, so the wallet does not pay for a period after it. A plan change that waits for the next period is known here only when it is done, some seconds or longer after midnight. Has the wallet paid for the old plan by then, the renewal is reversed, its period is marked `VOID`, and the new plan is paid from the whole wallet.
 
+## Buying from the wallet
+
+An extra with a one-time price on a prepaid account is paid before the network hears of it. The order gets the step `COLLECT_PREPAID`, which asks charging with the id of the order item as its key. The price comes from the offer that charging knows, never from the caller.
+
+| Charging answers | The order |
+|---|---|
+| paid | goes on |
+| `wallet.insufficient` | ends as failed, nothing was changed, the wallet keeps its money |
+| `purchase.cancelled`, `purchase.not-possible` | ends as failed |
+| nothing, or an error | asks again after 1, 5, 30, 120 and 600 seconds, then a person decides in "Stuck orders" |
+
+The key makes every repeat safe: an item is paid once, however often it is asked for.
+
+**An answer can be lost after the money was taken.** So whenever an order is taken back and this step was ever started, commerce asks charging to undo the purchase, also when it never heard that it was paid. Charging then gives the money back once. If it has never heard of the item it remembers it as cancelled, and a purchase that was still on its way is refused. An item that was taken back is never tried again; the customer orders anew.
+
+Example: Extra 5 GiB costs 5.99 with tax. A wallet of 10.00 keeps 4.01. A wallet of 5.00 is refused and keeps 5.00.
+
+On a postpaid account the bill asks for the one-time price.
+
+## Changing a balance by hand
+
+One person asks, with an amount, a reason and a note; another one approves or rejects. Nothing moves before that.
+
+- There is no amount that needs no approval.
+- Nobody decides about an own request. The service refuses it with `four-eyes` and the database does too.
+- A change can take away at most what is free. This is checked when it is asked for and again when it is approved, because the customer may have used it in between.
+- A change of the wallet is told as `wallet.changed`. The limits of a postpaid account are not changed here, but on the account.
+- The audit trail has both people.
+
+## What the screen shows
+
+The tab "Balances" reads a copy in Redis that is at most five seconds old. It is for the eye only: every change looks at the database.
+
 ## Charges
 
-A `charge` is money that was used, with its price, tax and reason. A renewal of a prepaid account is one; so will be usage and one-time purchases. A mistake is not corrected in place: a second charge of the kind `REVERSAL` has the same amounts with the other sign, names the first one and gives the money back, once.
+A `charge` is money that was used, with its price, tax and reason. A renewal and a one-time purchase of a prepaid account are such charges; usage will be one. A mistake is not corrected in place: a second charge of the kind `REVERSAL` has the same amounts with the other sign, names the first one and gives the money back, once.
 
 The topic `charging.charge.v1` tells everything that moves a wallet: `charge.recorded`, `charge.reversed`, and `wallet.changed` for money that comes in. Added up, they are the wallet.
 
