@@ -56,6 +56,7 @@ abstract class CatalogTest {
   static void network(DynamicPropertyRegistry properties) {
     properties.add("chargeline.commerce.network", TestNetwork::address);
     properties.add("chargeline.commerce.engine-pause", () -> "1h");
+    properties.add("chargeline.commerce.keeper-pause", () -> "1h");
   }
 
   record Answer(int status, String tag, JsonNode body) {

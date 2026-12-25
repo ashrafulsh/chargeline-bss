@@ -77,8 +77,10 @@ class CommerceConfiguration {
 
   @Bean
   ApplicationRunner linesAreKept(
-      LineKeeper keeper, @Qualifier("messagingScheduler") TaskScheduler scheduler) {
-    return started -> scheduler.scheduleWithFixedDelay(keeper::work, Duration.ofMinutes(1));
+      LineKeeper keeper,
+      @Qualifier("messagingScheduler") TaskScheduler scheduler,
+      @Value("${chargeline.commerce.keeper-pause}") Duration pause) {
+    return started -> scheduler.scheduleWithFixedDelay(keeper::work, pause);
   }
 
   @Bean

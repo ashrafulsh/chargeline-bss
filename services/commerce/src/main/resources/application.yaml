@@ -36,3 +36,4 @@ chargeline:
     network: http://${SANDBOX_ADDRESS:127.0.0.1:21007}
     network-patience: 2s
     engine-pause: 500ms
+    keeper-pause: 1m
