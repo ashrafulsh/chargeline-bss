@@ -45,8 +45,9 @@ class LastLineIT extends OrderTest {
     assertThat(count("select count(*) from subscription where state = 'PENDING_ACTIVE'")).isOne();
     assertThat(state(account(account))).isEqualTo("OPEN");
 
+    Answer cancelled = agent(HttpMethod.POST, ORDERS + "/" + waiting.id() + "/cancel", null, null);
+    assertThat(cancelled.status()).isEqualTo(202);
     TestNetwork.of(operator).isLikeTheSandbox();
-    agent(HttpMethod.POST, ORDERS + "/" + waiting.id() + "/cancel", null, null);
     settle();
 
     assertThat(state(account(account))).isEqualTo("FINAL_BILLING");
