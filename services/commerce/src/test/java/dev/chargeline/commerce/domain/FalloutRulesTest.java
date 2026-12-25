@@ -44,6 +44,14 @@ class FalloutRulesTest {
         .containsExactlyInAnyOrder(RETRY, MARK_DONE);
   }
 
+  @Test
+  void moneyIsNeverGivenBackByAWord() {
+    assertThat(FalloutCode.TECH_EXHAUSTED.repairs(TaskKind.COLLECT_PREPAID, true))
+        .containsExactly(RETRY);
+    assertThat(FalloutCode.TECH_EXHAUSTED.repairs(TaskKind.COLLECT_PREPAID, false))
+        .containsExactlyInAnyOrder(RETRY, Repair.ROLL_BACK);
+  }
+
   @ParameterizedTest
   @EnumSource(TaskKind.class)
   void anOrderThatWaitsForALineIsOnlyTriedAgain(TaskKind kind) {

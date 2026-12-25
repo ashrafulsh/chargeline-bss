@@ -16,10 +16,12 @@ import org.junit.jupiter.params.provider.EnumSource;
 import tools.jackson.databind.node.ObjectNode;
 
 @Tag("long")
-class CancelEveryStepIT extends DrivenCase {
+class CancelEveryStepIT extends PrepaidCase {
 
   enum Row {
     NEW_LINE,
+    PREPAID_LINE,
+    PREPAID_ADD_ON,
     BROADBAND,
     PLAN,
     SAME_PROFILE,
@@ -34,6 +36,9 @@ class CancelEveryStepIT extends DrivenCase {
   @ParameterizedTest
   @EnumSource(Row.class)
   void afterEveryTaskAnOrderIsCancelledWholeOrNotAtAll(Row row) {
+    if (row != Row.PREPAID_LINE && row != Row.PREPAID_ADD_ON) {
+      account = mira.body().at("/accounts/0/id").asString();
+    }
     Supplier<ObjectNode> wish = wishOf(row);
     List<String> ends = new ArrayList<>();
     int orders = 0;
@@ -43,6 +48,7 @@ class CancelEveryStepIT extends DrivenCase {
         String before = picture();
         Answer order = ordered(wish.get());
         network.decides(command -> fate);
+        charging.decides(call -> TestCharging.Fate.valueOf(fate.name()));
         for (int step = 0; step < steps; step++) {
           asOperatorOneStep(order);
         }
@@ -52,6 +58,7 @@ class CancelEveryStepIT extends DrivenCase {
 
         Answer answer = cancel(order);
         network.isLikeTheSandbox();
+        charging.hearsEverything();
         settle();
 
         String what = row + " after " + steps + " steps, " + fate;
@@ -91,6 +98,11 @@ class CancelEveryStepIT extends DrivenCase {
   private Supplier<ObjectNode> wishOf(Row row) {
     return switch (row) {
       case NEW_LINE -> () -> newLineOf(field20);
+      case PREPAID_LINE -> () -> newLineOf(pocket);
+      case PREPAID_ADD_ON -> {
+        Answer line = line(account, pocket);
+        yield () -> change("ADD", line).put("offeringVersionId", extra);
+      }
       case BROADBAND -> {
         String fibre = offer("LK-FIB-250", "BROADBAND");
         AtomicInteger house = new AtomicInteger();
@@ -111,7 +123,7 @@ class CancelEveryStepIT extends DrivenCase {
         yield () -> planChange(line, codeOf(line).equals("LK-POST-20") ? other : field20);
       }
       case ADD_ON -> {
-        String more = offer("LK-ADD-5G", "ADDON", "LK-POST-20");
+        String more = offer("LK-ADD-2G", "ADDON", "LK-POST-20");
         Answer line = line();
         yield () -> change("ADD", line).put("offeringVersionId", more);
       }
@@ -148,6 +160,7 @@ class CancelEveryStepIT extends DrivenCase {
         + rows("select number from msisdn where state = 'ASSIGNED' order by number")
         + rows("select iccid from sim_card where state = 'ASSIGNED' order by iccid")
         + rows("select subscription_id::text from open_line_order")
+        + charging.paid()
         + network.active().stream()
             .map(line -> line.lineRef() + " " + line.profile() + " " + line.barred())
             .toList();
@@ -155,6 +168,7 @@ class CancelEveryStepIT extends DrivenCase {
 
   @Test
   void aCompletedOrderIsNotCancelled() {
+    account = mira.body().at("/accounts/0/id").asString();
     Answer order = ordered(newLineOf(field20));
     settle();
 

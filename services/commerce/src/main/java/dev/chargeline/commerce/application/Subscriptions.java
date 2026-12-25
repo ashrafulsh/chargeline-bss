@@ -228,7 +228,8 @@ public class Subscriptions {
     orders.insertTasks(
         order,
         Decomposition.of(
-                List.of(new Part(item.id(), item.action(), null, false, null)), () -> Uuid7.at(now))
+                List.of(new Part(item.id(), item.action(), null, false, false, null)),
+                () -> Uuid7.at(now))
             .stream()
             .map(Subscriptions::applied)
             .toList(),

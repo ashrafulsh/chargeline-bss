@@ -28,6 +28,7 @@ public final class Fulfilment {
       Set.of(
           TaskKind.RESERVE_RESOURCES,
           TaskKind.CREATE_SUBSCRIPTION,
+          TaskKind.COLLECT_PREPAID,
           TaskKind.NETWORK_ACTIVATE,
           TaskKind.NETWORK_MODIFY);
   private static final Set<TaskKind> FINAL_WHEN_DONE =

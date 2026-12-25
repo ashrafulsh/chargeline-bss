@@ -40,6 +40,9 @@ public enum FalloutCode {
     if (this == LINE_BUSY) {
       return repairs;
     }
+    if (compensation && task == TaskKind.COLLECT_PREPAID) {
+      return Set.of(RETRY);
+    }
     if (compensation || ONLY_FORWARD.contains(task)) {
       return FORWARD;
     }

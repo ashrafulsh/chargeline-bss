@@ -2,6 +2,7 @@ package dev.chargeline.commerce.domain;
 
 import static dev.chargeline.commerce.domain.TaskKind.APPLY_CHANGE;
 import static dev.chargeline.commerce.domain.TaskKind.APPLY_STATE;
+import static dev.chargeline.commerce.domain.TaskKind.COLLECT_PREPAID;
 import static dev.chargeline.commerce.domain.TaskKind.CONFIRM_ACTIVE;
 import static dev.chargeline.commerce.domain.TaskKind.CONFIRM_TERMINATED;
 import static dev.chargeline.commerce.domain.TaskKind.CREATE_SUBSCRIPTION;
@@ -27,9 +28,15 @@ import java.util.stream.Collectors;
 public final class Decomposition {
 
   public record Part(
-      UUID item, OrderAction action, OfferKind offer, boolean otherProfile, UUID waitsFor) {}
+      UUID item,
+      OrderAction action,
+      OfferKind offer,
+      boolean otherProfile,
+      boolean paidFromTheWallet,
+      UUID waitsFor) {}
 
-  private static final Set<TaskKind> STARTS_THE_OFFER = Set.of(CREATE_SUBSCRIPTION, APPLY_CHANGE);
+  private static final Set<TaskKind> STARTS_THE_OFFER =
+      Set.of(CREATE_SUBSCRIPTION, COLLECT_PREPAID, APPLY_CHANGE);
 
   private Decomposition() {}
 
@@ -50,9 +57,10 @@ public final class Decomposition {
     for (Part part : parts) {
       List<TaskKind> kinds = kindsOf(part);
       List<UUID> own = tasks.get(part.item());
+      int start = startOf(kinds);
       for (int place = 0; place < kinds.size(); place++) {
         List<UUID> before = new ArrayList<>(place == 0 ? List.of() : own.subList(place - 1, place));
-        if (part.waitsFor() != null && STARTS_THE_OFFER.contains(kinds.get(place))) {
+        if (part.waitsFor() != null && place == start) {
           before.add(works.get(part.waitsFor()));
         }
         plan.add(
@@ -65,6 +73,14 @@ public final class Decomposition {
       }
     }
     return List.copyOf(plan);
+  }
+
+  private static int startOf(List<TaskKind> kinds) {
+    int start = 0;
+    while (start < kinds.size() && !STARTS_THE_OFFER.contains(kinds.get(start))) {
+      start++;
+    }
+    return start;
   }
 
   public static Set<UUID> inACircle(List<Part> parts) {
@@ -90,6 +106,16 @@ public final class Decomposition {
   }
 
   private static List<TaskKind> kindsOf(Part part) {
+    List<TaskKind> kinds = kindsWithoutPayment(part);
+    if (!part.paidFromTheWallet()) {
+      return kinds;
+    }
+    List<TaskKind> paid = new ArrayList<>(kinds);
+    paid.add(kinds.indexOf(CREATE_SUBSCRIPTION) + 1, COLLECT_PREPAID);
+    return List.copyOf(paid);
+  }
+
+  private static List<TaskKind> kindsWithoutPayment(Part part) {
     return switch (part.action()) {
       case ADD ->
           switch (part.offer()) {

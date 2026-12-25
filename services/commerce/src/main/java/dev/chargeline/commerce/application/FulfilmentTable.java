@@ -64,6 +64,20 @@ class FulfilmentTable {
         .list();
   }
 
+  List<UUID> ordersToAskAgain(Instant now) {
+    return database
+        .sql(
+            """
+            select distinct t.order_id
+              from order_task t
+             where t.not_before <= ? and (t.state = 'RUNNING' or t.undo_state = 'OPEN')
+             limit ?
+            """)
+        .params(Timestamp.from(now), AT_ONCE)
+        .query(UUID.class)
+        .list();
+  }
+
   List<UUID> ordersWhoseDayHasCome(UUID after, Instant now) {
     return database
         .sql(

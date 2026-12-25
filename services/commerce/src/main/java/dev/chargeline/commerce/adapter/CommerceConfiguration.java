@@ -60,6 +60,11 @@ class CommerceConfiguration {
   }
 
   @Bean
+  JobQueue purchaseQueue() {
+    return TaskFlow.PURCHASES;
+  }
+
+  @Bean
   ThreadPoolTaskScheduler fulfilmentScheduler() {
     ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
     scheduler.setThreadNamePrefix("fulfilment-");

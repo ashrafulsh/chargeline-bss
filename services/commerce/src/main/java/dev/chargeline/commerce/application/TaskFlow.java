@@ -40,6 +40,9 @@ public class TaskFlow {
   public static final JobQueue QUEUE =
       new JobQueue("network.activation", Duration.ofSeconds(1), Duration.ofSeconds(30), 100);
 
+  public static final JobQueue PURCHASES =
+      new JobQueue("charging.purchase", Duration.ofSeconds(1), Duration.ofSeconds(30), 100);
+
   public record Job(UUID taskId, boolean compensation) {}
 
   private final FulfilmentTable table;
@@ -114,12 +117,13 @@ public class TaskFlow {
   }
 
   void enqueue(OrderWork work, TaskWork task, boolean compensation) {
+    boolean paid = task.kind() == TaskKind.COLLECT_PREPAID;
     outbox.enqueue(
-        QUEUE,
+        paid ? PURCHASES : QUEUE,
         List.of(
             new Message(
                 work.order().id().toString(),
-                "network.command-wanted",
+                paid ? "purchase.wanted" : "network.command-wanted",
                 1,
                 new Job(task.id(), compensation))));
   }

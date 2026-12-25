@@ -149,9 +149,9 @@ class SubmitRulesTest {
     assertThat(faults(result)).isEmpty();
     assertThat(result.parts())
         .containsExactly(
-            new Part(first.id(), OrderAction.ADD, OfferKind.POSTPAID, false, null),
-            new Part(second.id(), OrderAction.ADD, OfferKind.POSTPAID, false, first.id()),
-            new Part(third.id(), OrderAction.ADD, OfferKind.POSTPAID, false, first.id()));
+            new Part(first.id(), OrderAction.ADD, OfferKind.POSTPAID, false, false, null),
+            new Part(second.id(), OrderAction.ADD, OfferKind.POSTPAID, false, false, first.id()),
+            new Part(third.id(), OrderAction.ADD, OfferKind.POSTPAID, false, false, first.id()));
   }
 
   @Test
@@ -241,6 +241,26 @@ class SubmitRulesTest {
     OrderScene scene = Orders.scene(AccountKind.PREPAID, false, null, List.of(), NOW, pocket);
 
     assertThat(faults(SubmitRules.check(scene, List.of(pocket)))).isEmpty();
+  }
+
+  @Test
+  void onlyAWalletPaysAOneTimePriceAtOnce() {
+    Subscription pocket = Lines.in(SubscriptionState.ACTIVE, Orders.POCKET);
+    OrderItem more = Orders.addOn(pocket);
+    OrderItem line = add(Orders.POCKET);
+    Subscription older = Lines.in(SubscriptionState.ACTIVE, Orders.OLD_POCKET);
+    OrderItem other = change(older, Orders.POCKET, Start.NOW);
+
+    assertThat(isPaid(AccountKind.PREPAID, pocket, more)).isTrue();
+    assertThat(isPaid(AccountKind.POSTPAID, pocket, more)).isFalse();
+    assertThat(isPaid(AccountKind.PREPAID, pocket, line)).isFalse();
+    assertThat(isPaid(AccountKind.PREPAID, older, other)).isFalse();
+    assertThat(isPaid(AccountKind.PREPAID, pocket, end(pocket, null))).isFalse();
+  }
+
+  private static boolean isPaid(AccountKind kind, Subscription line, OrderItem item) {
+    OrderScene scene = Orders.scene(kind, true, null, List.of(line), NOW, item);
+    return SubmitRules.check(scene, List.of(item)).parts().getFirst().paidFromTheWallet();
   }
 
   @Test

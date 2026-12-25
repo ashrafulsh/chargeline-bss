@@ -26,13 +26,14 @@ final class Orders {
 
   static final Offer FIBRE = kind("LK-BB-250", OfferKind.BROADBAND);
   static final Offer POCKET = kind("LK-PRE-10", OfferKind.PREPAID);
+  static final Offer OLD_POCKET = kind("LK-PRE-5", OfferKind.PREPAID);
   static final Offer EXTRA_DATA =
       new Offer(
           UUID.nameUUIDFromBytes("LK-ADD-5G".getBytes()),
           "LK-ADD-5G",
           OfferKind.ADDON,
           "Extra 5 GiB",
-          List.of("LK-POST-20", "LK-POST-35"));
+          List.of("LK-POST-20", "LK-POST-35", "LK-PRE-10"));
 
   private Orders() {}
 
@@ -151,6 +152,7 @@ final class Orders {
               version(Lines.offer("SELF", "SELF"), "MB-300", "1.00", null),
               version(FIBRE, "FB-250", "29.99", "49.00"),
               version(POCKET, "MB-50", "10.00", null),
+              version(OLD_POCKET, "MB-50", "5.00", null),
               version(EXTRA_DATA, null, null, "4.99"))
           .collect(Collectors.toMap(OfferVersion::id, Function.identity()));
 

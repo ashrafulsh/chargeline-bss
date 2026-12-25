@@ -13,7 +13,7 @@ Open **Stuck orders** and filter by the reason.
 
 | Reason | Probable cause |
 |---|---|
-| No answer (`TECH-EXHAUSTED`) | the network is down, slow, or cannot be reached from commerce |
+| No answer (`TECH-EXHAUSTED`) | the network is down, slow, or cannot be reached from commerce. When the stuck step is "Take the price from the wallet", charging is, or its login; see [login-down.md](login-down.md) |
 | Speed unknown (`NET-422-PROFILE`) | an offer was published with a speed that the network does not know |
 | Number refused (`NET-409-NUMBER`) | a block of numbers was imported that is not routed to this network yet |
 | SIM card refused (`NET-409-SIM`) | a delivery of cards was imported that the network has not loaded |

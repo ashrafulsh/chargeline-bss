@@ -66,6 +66,7 @@ Each item becomes tasks that wait for each other. An item whose offer needs the 
 | new fixed line | create, switch on, confirm, tell the customer |
 | other offer | change the speed (only when it differs), change the offer, tell the customer |
 | extra | change the offer, tell the customer |
+| extra with a one-time price on a prepaid account | take the money, change the offer, tell the customer |
 | end | switch off, confirm, release number and card, tell the customer |
 | state | change the state, tell the network, tell the customer |
 
@@ -82,6 +83,8 @@ Suspending or resuming a line makes an order with one `SET_STATE` item. Its firs
 When a task ends, the ones that wait only for it become ready in the same transaction. Tasks on our side run at once. A task for the network puts a job on the queue `network.activation`; its worker talks to the network outside of any transaction.
 
 **A command is sent only while it is wanted.** Before each send the worker locks the line and reads order and task again. A command has an id, `<task>:<number of the try>`, and one id belongs to one content, which is stored before the first send. After a missing answer the worker first asks what became of the command, and sends the same one again only when the network does not know it.
+
+A task that takes money from a wallet works the same way: its job is on the queue `charging.purchase`, its key is the item, and [Balances](balances.md) says what happens when an answer is lost.
 
 **The last word wins.** Every command carries a number that grows per line. The network refuses one that is older than what it has judged (`NET-409-OLDER`), so a slow activation cannot undo a later switch-off. A state order counts that as success, because a newer state has reached the network; everything else takes a new number and is sent again.
 
@@ -104,7 +107,7 @@ A task that cannot go on opens one **fallout case** with a code. The code decide
 | `LINE-BUSY` | try again |
 | `STATE-MISMATCH` | mark as done, roll back |
 
-A task that suspends, opens or ends a line can only be tried again or marked as done, whatever the code. So can one that undoes something.
+A task that suspends, opens or ends a line can only be tried again or marked as done, whatever the code. So can one that undoes something. A task that takes money, or gives it back, can never be marked as done, because only charging knows what became of it.
 
 A roll back covers the item of the failed task and every item that waits for it. Field 35 with two extra lines: when the second line is refused, the first and the third work and the order is `PARTIAL`; when the first is refused, all three end and it is `FAILED`.
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.chargeline.commerce.application.FalloutCases;
 import dev.chargeline.commerce.application.Network;
 import dev.chargeline.commerce.application.NetworkTasks;
+import dev.chargeline.commerce.application.PrepaidTasks;
 import dev.chargeline.commerce.application.Subscriptions.Person;
 import dev.chargeline.platform.core.TenantContext;
 import java.util.List;
@@ -19,7 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 abstract class DrivenCase extends FulfilmentCase {
 
-  record Job(UUID task, boolean compensation) {}
+  record Job(UUID task, String kind, boolean compensation) {}
 
   static final Person AGENT = new Person("test.person", null);
   static final String CASES = "/api/commerce/v1/fallout-cases";
@@ -27,17 +28,26 @@ abstract class DrivenCase extends FulfilmentCase {
   private static final int MOST_ROUNDS = 200;
   private static final String JOBS =
       """
-      select t.id as task, false as compensation
+      select t.id as task, t.kind, false as compensation
         from order_task t join product_order r on r.id = t.order_id
-       where t.state = 'RUNNING' and t.kind like 'NETWORK%' and r.state = 'IN_PROGRESS'
+       where t.state = 'RUNNING' and r.state = 'IN_PROGRESS' and t.not_before is null
+         and (t.kind like 'NETWORK%' or t.kind = 'COLLECT_PREPAID')
       union all
-      select t.id, true from order_task t where t.undo_state = 'OPEN'
+      select t.id, t.kind, true from order_task t
+       where t.undo_state = 'OPEN' and t.not_before is null
       """;
 
   private static SmartLifecycle workers;
 
   @Autowired NetworkTasks tasks;
+  @Autowired PrepaidTasks payments;
   @Autowired FalloutCases cases;
+  TestCharging charging;
+
+  @BeforeEach
+  void aWalletOfItsOwn() {
+    charging = TestCharging.of(operator);
+  }
 
   @BeforeEach
   void theTestIsTheWorker(@Autowired List<SmartLifecycle> all) {
@@ -65,6 +75,10 @@ abstract class DrivenCase extends FulfilmentCase {
   boolean drive(Job job) {
     return asOperator(
         () -> {
+          if (job.kind().equals("COLLECT_PREPAID")) {
+            payments.work(job.task(), job.compensation());
+            return true;
+          }
           try {
             tasks.work(job.task(), job.compensation());
             return true;
