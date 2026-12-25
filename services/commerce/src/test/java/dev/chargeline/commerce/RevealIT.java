@@ -42,7 +42,7 @@ class RevealIT extends CustomerTest {
                     .list());
     assertThat(entries).hasSize(5);
     assertThat(entries.getFirst()).startsWith("IDENTITY_CHECK").contains("BIRTH_DATE");
-    assertThat(String.join("\n", entries))
+    assertThat(withoutChance(String.join("\n", entries)))
         .doesNotContain("1990")
         .doesNotContainIgnoringCase("mira@")
         .doesNotContain("L01X");
@@ -61,16 +61,17 @@ class RevealIT extends CustomerTest {
         .expectStatus()
         .isOk()
         .expectHeader()
-        .value(HttpHeaders.CACHE_CONTROL, kept -> assertThat(kept).contains("no-store"));
+        .value(HttpHeaders.CACHE_CONTROL, rule -> assertThat(rule).contains("no-store"));
 
-    assertThat(
-            inside(
-                () ->
-                    database
-                        .sql("select count(*) from idempotency_record where body like '%1990%'")
-                        .query(Long.class)
-                        .single()))
-        .isZero();
+    List<String> kept =
+        inside(
+            () ->
+                database
+                    .sql("select key || ' ' || headers || ' ' || body from idempotency_record")
+                    .query(String.class)
+                    .list());
+    assertThat(kept).hasSize(1);
+    assertThat(withoutChance(kept.getFirst())).contains("Mira Thorne").doesNotContain("1990");
   }
 
   @Test
