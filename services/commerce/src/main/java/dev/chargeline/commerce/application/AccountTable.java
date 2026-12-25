@@ -4,7 +4,7 @@ import dev.chargeline.commerce.domain.AccountState;
 import dev.chargeline.commerce.domain.AccountTerms;
 import dev.chargeline.commerce.domain.BillingAccount;
 import dev.chargeline.commerce.domain.CustomerSegment;
-import dev.chargeline.commerce.domain.CycleDay;
+import dev.chargeline.platform.core.CycleDay;
 import dev.chargeline.platform.core.TenantContext;
 import java.sql.Timestamp;
 import java.time.Instant;

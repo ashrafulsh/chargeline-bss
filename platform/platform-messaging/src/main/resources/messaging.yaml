@@ -20,6 +20,7 @@ spring:
       max-poll-records: 500
       properties:
         session.timeout.ms: 10000
+        metadata.max.age.ms: 30000
   rabbitmq:
     addresses: ${RABBITMQ_ADDRESS:127.0.0.1:21012}
     username: chargeline

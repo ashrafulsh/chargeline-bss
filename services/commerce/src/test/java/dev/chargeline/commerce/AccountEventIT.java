@@ -70,6 +70,21 @@ class AccountEventIT extends CustomerTest {
     assertThat(data.get("nextCycleFrom").asString()).isEqualTo("2027-02-01");
   }
 
+  @Test
+  void aLaterEventStillNamesTheDayFromWhichTheNewCycleDayCounts() {
+    itIs("2027-01-10T09:00:00Z");
+    String account = customer(mira()).body().at("/accounts/0/id").asString();
+    changeAccount(account(account), "{\"cycleDay\":15}");
+    itIs("2027-02-05T09:00:00Z");
+    changeAccount(account(account), "{\"paymentTermsDays\":21}");
+
+    JsonNode data = EventContract.dataOf(events(3).getLast().value(), "account.changed", 1);
+
+    assertThat(data.get("cycleDay").asInt()).isEqualTo(15);
+    assertThat(data.get("cycleFrom").asString()).isEqualTo("2027-02-01");
+    assertThat(data.has("nextCycleDay")).isFalse();
+  }
+
   private List<ConsumerRecord<String, String>> events(int atLeast) {
     return await()
         .atMost(Duration.ofSeconds(60))

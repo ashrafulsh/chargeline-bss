@@ -18,6 +18,7 @@
     "cycleDay": { "type": "integer", "minimum": 1, "maximum": 31, "description": "In a shorter month its last day" },
     "nextCycleDay": { "type": "integer", "minimum": 1, "maximum": 31, "description": "Takes the place of cycleDay on nextCycleFrom. No other message comes then" },
     "nextCycleFrom": { "type": "string", "format": "date", "description": "The local day on which the running period ends" },
+    "cycleFrom": { "type": "string", "format": "date", "description": "The day from which cycleDay counts, when it was changed before. The first period with it begins here" },
     "paymentTermsDays": { "type": "integer", "minimum": 0, "maximum": 60 },
     "creditLimit": { "type": "string", "pattern": "^[0-9]{1,9}(\\.[0-9]{1,6})?$", "description": "Only for POSTPAID" },
     "segment": { "enum": ["CONSUMER", "BUSINESS"] },

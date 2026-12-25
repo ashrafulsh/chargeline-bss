@@ -43,6 +43,10 @@ spring:
 chargeline:
   cursor-key: ${cursor_key}
   audit-key: ${audit_key}
+  tax:
+    display-rate:
+      "[DEMO-STD]": 0.20
+      "[DEMO-STATE]": 0.07
   identity:
     issuer: ${IDENTITY_ISSUER:http://localhost:21016/realms/chargeline}
     keys: ${IDENTITY_KEYS:http://127.0.0.1:21016/realms/chargeline/protocol/openid-connect/certs}

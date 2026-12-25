@@ -1,5 +1,6 @@
 package dev.chargeline.commerce.domain;
 
+import dev.chargeline.platform.core.CycleDay;
 import dev.chargeline.platform.core.ProrationRule.Period;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -30,6 +31,10 @@ public record BillingAccount(
 
   public CycleDay cycle(Instant now) {
     return new CycleDay(cycleDay, nextCycleDay, nextCycleFrom).on(today(now));
+  }
+
+  public LocalDate cycleFrom(Instant now) {
+    return nextCycleDay != null && cycle(now).next() == null ? nextCycleFrom : cycleFrom;
   }
 
   public Period period(Instant now) {

@@ -4,7 +4,7 @@ import dev.chargeline.commerce.domain.AccountKind;
 import dev.chargeline.commerce.domain.AccountState;
 import dev.chargeline.commerce.domain.BillingAccount;
 import dev.chargeline.commerce.domain.CustomerSegment;
-import dev.chargeline.commerce.domain.CycleDay;
+import dev.chargeline.platform.core.CycleDay;
 import dev.chargeline.platform.messaging.Message;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,6 +24,7 @@ record AccountEvent(
     int cycleDay,
     Integer nextCycleDay,
     LocalDate nextCycleFrom,
+    LocalDate cycleFrom,
     int paymentTermsDays,
     BigDecimal creditLimit,
     CustomerSegment segment,
@@ -58,6 +59,7 @@ record AccountEvent(
             cycle.day(),
             cycle.next(),
             cycle.nextFrom(),
+            account.cycleFrom(now),
             account.paymentTermsDays(),
             account.creditLimit(),
             account.segment(),
