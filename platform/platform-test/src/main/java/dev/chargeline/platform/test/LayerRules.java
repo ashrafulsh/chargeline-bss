@@ -23,7 +23,9 @@ public abstract class LayerRules {
           "dev.chargeline.commerce.adapter.StockController.reserveNumbers",
           "holds free numbers for 30 minutes, which end by themselves",
           "dev.chargeline.platform.web.ErrorPage.problem",
-          "shows the problem of a request that has already ended");
+          "shows the problem of a request that has already ended",
+          "dev.chargeline.sandbox.adapter.NetworkController.command",
+          "plays a system outside of Chargeline, which keeps no audit trail of ours");
 
   @Test
   void domainStaysFrameworkFree() {

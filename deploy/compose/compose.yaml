@@ -179,6 +179,9 @@ services:
     mem_limit: 256m
     ports: ["127.0.0.1:21007:21007"]
     networks: [outside]
+    environment:
+      SANDBOX_DATA: /data
+    volumes: [sandbox-data:/data]
     healthcheck:
       <<: *service-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:21007/actuator/health/readiness"]
@@ -392,6 +395,7 @@ networks:
 
 volumes:
   postgres-data:
+  sandbox-data:
   kafka-data:
   rabbitmq-data:
   keycloak-data:

@@ -14,3 +14,7 @@ management:
     health:
       probes:
         enabled: true
+chargeline:
+  sandbox:
+    data: ${SANDBOX_DATA:target/sandbox-data}
+    silence: 3s
