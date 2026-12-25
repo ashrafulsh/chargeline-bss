@@ -3,15 +3,10 @@ package dev.chargeline.charging.application;
 import dev.chargeline.charging.domain.Account;
 import dev.chargeline.charging.domain.Arrangement.NewEnd;
 import dev.chargeline.charging.domain.Bucket;
-import dev.chargeline.charging.domain.Cycle;
 import dev.chargeline.charging.domain.Movement;
-import dev.chargeline.platform.core.CycleDay;
 import dev.chargeline.platform.core.TenantContext;
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,36 +17,6 @@ import org.springframework.stereotype.Component;
 class BucketTable {
 
   record Moved(int count, UUID stopsAtItsLimit) {}
-
-  private record AccountRow(
-      UUID id,
-      UUID customerId,
-      Account.Kind kind,
-      String currency,
-      String zone,
-      int cycleDay,
-      Integer nextCycleDay,
-      LocalDate nextCycleFrom,
-      LocalDate cycleFrom,
-      BigDecimal creditLimit,
-      long sourceVersion,
-      Timestamp renewAt,
-      long txid) {
-
-    Account account() {
-      return new Account(
-          id,
-          customerId,
-          kind,
-          currency,
-          new Cycle(
-              new CycleDay(cycleDay, nextCycleDay, nextCycleFrom), cycleFrom, ZoneId.of(zone)),
-          creditLimit,
-          sourceVersion,
-          renewAt == null ? null : renewAt.toInstant(),
-          txid);
-    }
-  }
 
   private static final String ACCOUNT =
       """
@@ -96,35 +61,6 @@ class BucketTable {
         id uuid, "accountId" uuid, "subscriptionId" uuid, kind text, unit text,
         "ratingGroups" jsonb, priority int, "validFrom" timestamptz, "validTo" timestamptz,
         source text, "sourceRef" text)
-      """;
-
-  private static final String MOVE =
-      """
-      with booked as (
-        insert into balance_entry
-          (tenant_id, bucket_id, kind, d_granted, d_used, d_reserved, ref_type, ref_id)
-        select :tenant, "bucketId", kind, granted, used, reserved, "refType", "refId"
-        from jsonb_to_recordset(cast(:movements as jsonb)) as moved (
-          "bucketId" uuid, kind text, granted numeric, used numeric, reserved numeric,
-          "refType" text, "refId" text)
-        on conflict do nothing
-        returning bucket_id, d_granted, d_used, d_reserved
-      ), sums as (
-        select bucket_id, sum(d_granted) as granted, sum(d_used) as used,
-               sum(d_reserved) as reserved
-          from booked
-         group by bucket_id
-      ), moved as (
-      update bucket b
-         set granted = b.granted + s.granted, used = b.used + s.used,
-             reserved = b.reserved + s.reserved
-        from sums s
-       where b.id = s.bucket_id
-      returning b.id,
-        (b.role = 'LIMIT' and b.lifted_at is null and s.reserved > 0
-          and b.granted - b.used - b.reserved < 0) as stops)
-      select count(*) as count, (array_agg(id) filter (where stops))[1] as stops_at_its_limit
-        from moved
       """;
 
   private final JdbcClient database;
@@ -175,9 +111,8 @@ class BucketTable {
 
   Moved move(List<Movement> movements) {
     return database
-        .sql(MOVE)
-        .param("tenant", TenantContext.require())
-        .param("movements", Json.text(movements))
+        .sql("select moved as count, stops_at_its_limit from move_buckets(cast(? as jsonb))")
+        .param(Json.text(movements))
         .query(Moved.class)
         .single();
   }

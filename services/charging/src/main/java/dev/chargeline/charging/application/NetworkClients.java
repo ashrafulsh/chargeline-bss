@@ -15,7 +15,8 @@ public class NetworkClients {
       String operatorName,
       String certSubject,
       String notifyPrefix,
-      boolean filesToo) {
+      boolean filesToo,
+      String redirectTo) {
 
     public boolean isShownBy(String subject) {
       return subject != null && new X500Principal(certSubject).equals(new X500Principal(subject));
@@ -33,7 +34,8 @@ public class NetworkClients {
         .sql(
             """
             select n.client_id as id, n.tenant_id as operator, t.slug as operator_name,
-                   n.cert_subject, n.notify_prefix, n.files_too
+                   n.cert_subject, n.notify_prefix, n.files_too,
+                   n.redirect_to
               from network_client(?) n
               join tenant t on t.id = n.tenant_id
             """)

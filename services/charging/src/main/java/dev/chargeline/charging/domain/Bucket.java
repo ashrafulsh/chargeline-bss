@@ -139,6 +139,25 @@ public record Bucket(
     return source == Source.PERIOD ? PeriodRef.of(sourceRef).item() : null;
   }
 
+  Bucket moved(BigDecimal moreUsed, BigDecimal moreReserved) {
+    return new Bucket(
+        id,
+        accountId,
+        subscriptionId,
+        kind,
+        unit,
+        liftedAt,
+        ratingGroups,
+        granted,
+        used.add(moreUsed),
+        reserved.add(moreReserved),
+        priority,
+        validFrom,
+        validTo,
+        source,
+        sourceRef);
+  }
+
   public BigDecimal free() {
     return granted.subtract(used).subtract(reserved);
   }

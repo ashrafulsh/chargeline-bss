@@ -6,6 +6,7 @@ create table nf_registration (
   cert_subject varchar(200) not null,
   notify_prefix varchar(200) not null,
   files_too boolean not null default true,
+  redirect_to varchar(200),
   state varchar(7) not null default 'ACTIVE' check (state in ('ACTIVE', 'BLOCKED')),
   created_at timestamptz not null default now()
 );
@@ -47,6 +48,7 @@ create table charging_session (
   last_seq bigint not null check (last_seq >= 0),
   notify_uri varchar(300),
   anomalies text[] not null default '{}',
+  known_since timestamptz,
   opened_at timestamptz not null,
   last_request_at timestamptz not null,
   expires_at timestamptz not null,
@@ -144,7 +146,7 @@ create table rating_counter (
 create table unfunded_usage (
   id uuid not null,
   tenant_id uuid not null,
-  reason varchar(7) not null check (reason in ('FUNDS', 'CAP', 'NO_LINE')),
+  reason varchar(8) not null check (reason in ('FUNDS', 'CAP', 'NO_LINE', 'NO_PRICE')),
   session_id uuid,
   match_id uuid,
   account_id uuid,
@@ -160,6 +162,11 @@ create table unfunded_usage (
   check ((reason = 'NO_LINE') = (account_id is null)),
   check ((reason = 'NO_LINE') = (subscriber_token is not null))
 );
+
+create index charged_subscription_access on charged_subscription (tenant_id, access_ref)
+  where access_ref is not null;
+create index charged_subscription_supi_ended on charged_subscription (tenant_id, supi)
+  where state = 'TERMINATED';
 
 select enable_tenant_rls('tenant_key');
 select enable_tenant_rls('charging_session');

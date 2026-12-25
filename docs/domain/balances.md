@@ -21,7 +21,7 @@ What is free is `granted - used - reserved`.
 2. Write a `balance_entry` with what changes and why.
 3. Add it to the bucket, in the same statement.
 
-Only `BalanceBook` may do this, and the build fails when another class touches the table of buckets. The same reason counts once: an entry is unique by its bucket, kind and reference, so a payment that is told three times is credited once, and one payment can never reach two wallets.
+The database function `move_buckets` does steps 2 and 3. Two places call it: `BalanceBook`, and `session_write` for the [charging sessions](charging.md). The build fails when another class touches the table of buckets. The same reason counts once: an entry is unique by its bucket, kind and reference, so a payment that is told three times is credited once, and one payment can never reach two wallets.
 
 Entries and charges are never changed or deleted. The login of the service has no right to do so.
 

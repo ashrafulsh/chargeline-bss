@@ -3,6 +3,7 @@ package dev.chargeline.charging.adapter;
 import dev.chargeline.charging.application.NetworkClients;
 import dev.chargeline.platform.web.NetworkCallers;
 import dev.chargeline.platform.web.Problems;
+import dev.chargeline.platform.web.TenantKeys;
 import dev.chargeline.platform.web.TokenGate;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
@@ -10,18 +11,22 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.security.cert.X509Certificate;
+import java.time.Clock;
 import java.time.Duration;
+import java.util.Objects;
 import org.apache.catalina.connector.Connector;
 import org.apache.coyote.http11.Http11NioProtocol;
 import org.apache.coyote.http2.Http2Protocol;
 import org.apache.tomcat.util.net.SSLHostConfig;
 import org.apache.tomcat.util.net.SSLHostConfigCertificate;
 import org.apache.tomcat.util.threads.VirtualThreadExecutor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -29,6 +34,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.ErrorResponseException;
@@ -40,7 +46,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class NetworkPort {
 
   @ConfigurationProperties("chargeline.nchf")
-  record Settings(String address, int port, Path keyStore, Path trustStore, String storePassword) {}
+  record Settings(String address, int port, String bundle) {}
 
   static final String PATHS = "/nchf-convergedcharging/";
 
@@ -52,8 +58,10 @@ class NetworkPort {
   private static final Duration SLOW = Duration.ofSeconds(5);
 
   @Bean
-  WebServerFactoryCustomizer<TomcatServletWebServerFactory> networkConnector(Settings settings) {
-    return factory -> factory.addAdditionalConnectors(connector(settings));
+  WebServerFactoryCustomizer<TomcatServletWebServerFactory> networkConnector(
+      Settings settings, SslBundles bundles) {
+    return factory ->
+        factory.addAdditionalConnectors(connector(settings, bundles.getBundle(settings.bundle())));
   }
 
   @Bean
@@ -103,6 +111,12 @@ class NetworkPort {
     };
   }
 
+  @Bean
+  TenantKeys chargingKeys(
+      JdbcClient database, Clock clock, @Value("${charging_master_key:}") String masterKey) {
+    return new TenantKeys(database, clock, "charging_master_key", masterKey);
+  }
+
   static ErrorResponseException notRegistered() {
     return Problems.refusal(
         HttpStatus.FORBIDDEN,
@@ -115,7 +129,7 @@ class NetworkPort {
     return shown == null ? null : shown[0].getSubjectX500Principal().getName();
   }
 
-  static Connector connector(Settings settings) {
+  private static Connector connector(Settings settings, SslBundle bundle) {
     Connector connector = new Connector();
     connector.setPort(settings.port());
     connector.setScheme("https");
@@ -124,7 +138,7 @@ class NetworkPort {
     connector.setXpoweredBy(false);
     connector.setProperty("address", settings.address());
     connector.setProperty("SSLEnabled", "true");
-    connector.addSslHostConfig(tls(settings));
+    connector.addSslHostConfig(tls(bundle));
 
     Http11NioProtocol protocol = (Http11NioProtocol) connector.getProtocolHandler();
     protocol.setExecutor(new VirtualThreadExecutor("network-"));
@@ -142,17 +156,17 @@ class NetworkPort {
     return connector;
   }
 
-  private static SSLHostConfig tls(Settings settings) {
+  private static SSLHostConfig tls(SslBundle bundle) {
     SSLHostConfig tls = new SSLHostConfig();
     tls.setProtocols("TLSv1.2+TLSv1.3");
     tls.setCertificateVerification("required");
-    tls.setTruststoreFile(settings.trustStore().toString());
-    tls.setTruststorePassword(settings.storePassword());
+    tls.setTrustStore(bundle.getStores().getTrustStore());
     SSLHostConfigCertificate certificate =
         new SSLHostConfigCertificate(tls, SSLHostConfigCertificate.Type.UNDEFINED);
-    certificate.setCertificateKeystoreFile(settings.keyStore().toString());
-    certificate.setCertificateKeystorePassword(settings.storePassword());
-    certificate.setCertificateKeyAlias("server");
+    certificate.setCertificateKeystore(bundle.getStores().getKeyStore());
+    certificate.setCertificateKeystorePassword(
+        Objects.requireNonNullElse(bundle.getStores().getKeyStorePassword(), ""));
+    certificate.setCertificateKeyAlias(bundle.getKey().getAlias());
     tls.addCertificate(certificate);
     return tls;
   }
