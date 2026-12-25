@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The payment provider took the money",
+  "type": "object",
+  "required": [
+    "paymentId",
+    "accountId",
+    "purpose",
+    "amount",
+    "currency",
+    "capturedAt"
+  ],
+  "properties": {
+    "paymentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "purpose": {
+      "enum": [
+        "INVOICE",
+        "TOPUP",
+        "ACCOUNT"
+      ]
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^[0-9]{1,9}(\\.[0-9]{1,6})?$"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "capturedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

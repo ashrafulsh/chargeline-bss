@@ -16,7 +16,7 @@ public final class Rounding {
     return amount.setScale(SCALE);
   }
 
-  static BigDecimal grossStep(BigDecimal net, BigDecimal taxRate) {
+  public static BigDecimal grossStep(BigDecimal net, BigDecimal taxRate) {
     return withTax(net, taxRate).setScale(SCALE, RoundingMode.HALF_UP);
   }
 
