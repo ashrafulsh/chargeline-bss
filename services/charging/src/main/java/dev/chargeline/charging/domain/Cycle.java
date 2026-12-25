@@ -16,8 +16,13 @@ public record Cycle(CycleDay day, LocalDate from, ZoneId zone) {
 
   public Running at(Instant moment) {
     Period whole = day.period(dayOf(moment));
-    Period days =
-        from != null && from.isAfter(whole.start()) ? new Period(from, whole.end()) : whole;
+    Period days = whole;
+    if (from != null && from.isAfter(whole.start()) && from.isBefore(whole.end())) {
+      days =
+          dayOf(moment).isBefore(from)
+              ? new Period(whole.start(), from)
+              : new Period(from, whole.end());
+    }
     return new Running(days, startOf(days.start()), startOf(days.end()));
   }
 

@@ -60,6 +60,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -69,6 +70,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -148,6 +150,7 @@ public final class SessionTurn {
     }
     noteWhatIsOdd();
 
+    freeWhatComesBack();
     report.groups().forEach(this::settle);
     boolean isBooked = !containers.isEmpty();
     if (report.kind() == Kind.RELEASE) {
@@ -179,10 +182,10 @@ public final class SessionTurn {
   }
 
   private State stateNow() {
-    if (scene.session() != null) {
+    if (scene.session() != null && !scene.session().isOpen()) {
       return scene.session().state();
     }
-    return scene.line().ended() ? State.RELEASED : State.OPEN;
+    return scene.line().ended() ? State.ABORTED : State.OPEN;
   }
 
   private void noteWhatIsOdd() {
@@ -294,13 +297,22 @@ public final class SessionTurn {
     return scene.session() == null ? report.chargingId() : scene.session().chargingId();
   }
 
+  private void freeWhatComesBack() {
+    boolean isEnd = report.kind() == Kind.RELEASE || stateNow() != State.OPEN;
+    Set<Integer> returned =
+        report.groups().stream()
+            .filter(Group::returnsItsQuota)
+            .map(Group::code)
+            .collect(Collectors.toSet());
+    held.stream()
+        .filter(one -> isEnd || returned.contains(one.ratingGroup()))
+        .forEach(one -> change(one.bucketId(), ZERO, one.amount().negate()));
+  }
+
   private void settle(Group group) {
     if (!group.returnsItsQuota()) {
       return;
     }
-    held.stream()
-        .filter(one -> one.ratingGroup() == group.code())
-        .forEach(one -> change(one.bucketId(), ZERO, one.amount().negate()));
     List<Container> fresh =
         group.used().stream()
             .filter(one -> !scene.known().contains(new Place(group.code(), one.sequence())))
@@ -337,13 +349,37 @@ public final class SessionTurn {
       }
       match = newMatch(group.code(), opened == null ? earliest(fresh) : opened, opened);
     }
-    long units = fresh.stream().mapToLong(Container::units).reduce(0, Math::addExact);
+    matches.put(group.code(), match);
+    Map<UUID, BigDecimal> spent = new LinkedHashMap<>();
+    for (List<Container> part : byPeriod(fresh)) {
+      bookedPart(group, part).forEach((bucket, used) -> spent.merge(bucket, used, BigDecimal::add));
+    }
+    return spent;
+  }
+
+  private Collection<List<Container>> byPeriod(List<Container> fresh) {
+    return fresh.stream()
+        .collect(
+            Collectors.groupingBy(
+                one -> scene.account().cycle().at(ratedAt(one.at())).start(),
+                TreeMap::new,
+                Collectors.toList()))
+        .values();
+  }
+
+  private Instant ratedAt(Instant event) {
+    return event.isAfter(now) ? now : event;
+  }
+
+  private Map<UUID, BigDecimal> bookedPart(Group group, List<Container> part) {
+    Match match = matches.get(group.code());
+    long units = part.stream().mapToLong(Container::units).reduce(0, Math::addExact);
     long online = Math.addExact(match.onlineUnits(), units);
     long all = Math.max(online, match.recordUnits());
     long due = all - match.bookedUnits();
-    Match after = fresh.isEmpty() ? match : reported(match, fresh, online, all);
+    Match after = reported(match, part, online, all);
     matches.put(group.code(), after);
-    return due == 0 ? Map.of() : rated(group, fresh, after, due);
+    return due == 0 ? Map.of() : rated(group, part, after, due);
   }
 
   private Match newMatch(int group, Instant from, Instant opened) {
@@ -423,7 +459,7 @@ public final class SessionTurn {
   }
 
   private Map<UUID, BigDecimal> rated(Group group, List<Container> fresh, Match match, long due) {
-    Instant at = latest(fresh);
+    Instant at = ratedAt(latest(fresh));
     long last = fresh.stream().mapToLong(Container::sequence).max().orElseThrow();
     String ref = sessionId + ":" + group.code() + ":" + last;
     RatingGroup known = group.known().orElse(null);
@@ -575,7 +611,7 @@ public final class SessionTurn {
         scene.account().currency(),
         plan.versionId(),
         taxCategory,
-        scene.account().cycle().at(end).days().start(),
+        scene.account().cycle().at(ratedAt(end)).days().start(),
         explanation,
         null);
   }

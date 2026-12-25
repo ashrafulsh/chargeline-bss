@@ -17,7 +17,7 @@ class NchfProblems {
 
   @ExceptionHandler(PessimisticLockingFailureException.class)
   ProblemDetail busy() {
-    return refused(new NchfRefused(Cause.NF_SERVICE_CONGESTION_RISK));
+    return congested();
   }
 
   @ExceptionHandler(UncategorizedSQLException.class)
@@ -31,6 +31,14 @@ class NchfProblems {
 
   @ExceptionHandler
   ProblemDetail refused(NchfRefused refused) {
+    return document(refused);
+  }
+
+  static ProblemDetail congested() {
+    return document(new NchfRefused(Cause.NF_SERVICE_CONGESTION_RISK));
+  }
+
+  private static ProblemDetail document(NchfRefused refused) {
     ProblemDetail problem =
         ProblemDetail.forStatusAndDetail(refused.why().status(), refused.getMessage());
     if (refused.why() != Cause.TOO_LARGE) {

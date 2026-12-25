@@ -15,6 +15,8 @@ import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.apache.catalina.connector.Connector;
 import org.apache.coyote.http11.Http11NioProtocol;
 import org.apache.coyote.http2.Http2Protocol;
@@ -34,11 +36,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBooleanProperty("chargeline.nchf.enabled")
@@ -46,7 +50,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class NetworkPort {
 
   @ConfigurationProperties("chargeline.nchf")
-  record Settings(String address, int port, String bundle) {}
+  record Settings(
+      String address, int port, String bundle, int connections, int atOnce, Duration patience) {}
 
   static final String PATHS = "/nchf-convergedcharging/";
 
@@ -66,17 +71,45 @@ class NetworkPort {
 
   @Bean
   @Order(Ordered.HIGHEST_PRECEDENCE)
-  OncePerRequestFilter eachPortHasItsPaths(Settings settings) {
+  OncePerRequestFilter eachPortHasItsPaths(Settings settings, JsonMapper json) {
+    Semaphore turns = new Semaphore(settings.atOnce());
     return new OncePerRequestFilter() {
       @Override
       protected void doFilterInternal(
           HttpServletRequest request, HttpServletResponse response, FilterChain chain)
           throws ServletException, IOException {
         boolean networkPath = request.getServletPath().startsWith(PATHS);
-        if (networkPath == (request.getLocalPort() == settings.port())) {
-          chain.doFilter(request, response);
-        } else {
+        if (networkPath != (request.getLocalPort() == settings.port())) {
           response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        } else if (networkPath) {
+          inTurn(request, response, chain);
+        } else {
+          chain.doFilter(request, response);
+        }
+      }
+
+      private void inTurn(
+          HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+          throws ServletException, IOException {
+        if (!hasTurn()) {
+          response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+          response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+          json.writeValue(response.getOutputStream(), NchfProblems.congested());
+          return;
+        }
+        try {
+          chain.doFilter(request, response);
+        } finally {
+          turns.release();
+        }
+      }
+
+      private boolean hasTurn() {
+        try {
+          return turns.tryAcquire(settings.patience().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException stopped) {
+          Thread.currentThread().interrupt();
+          return false;
         }
       }
     };
@@ -142,6 +175,7 @@ class NetworkPort {
 
     Http11NioProtocol protocol = (Http11NioProtocol) connector.getProtocolHandler();
     protocol.setExecutor(new VirtualThreadExecutor("network-"));
+    protocol.setMaxConnections(settings.connections());
     protocol.setConnectionTimeout(millis(SLOW));
     protocol.setKeepAliveTimeout(millis(IDLE));
     protocol.setMaxHttpHeaderSize(HEADER_BYTES);
@@ -160,7 +194,9 @@ class NetworkPort {
     SSLHostConfig tls = new SSLHostConfig();
     tls.setProtocols("TLSv1.2+TLSv1.3");
     tls.setCertificateVerification("required");
-    tls.setTrustStore(bundle.getStores().getTrustStore());
+    tls.setTrustStore(
+        Objects.requireNonNull(
+            bundle.getStores().getTrustStore(), "the network port needs an authority"));
     SSLHostConfigCertificate certificate =
         new SSLHostConfigCertificate(tls, SSLHostConfigCertificate.Type.UNDEFINED);
     certificate.setCertificateKeystore(bundle.getStores().getKeyStore());

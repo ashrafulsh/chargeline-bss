@@ -66,10 +66,10 @@ public class Sessions {
 
   public Verdict take(UsageReport sent) {
     Instant now = clock.instant();
-    if (sent.earliest().isBefore(now.minus(OLDEST))) {
+    if (sent.time().isBefore(now.minus(OLDEST))) {
       return Verdict.refused(Result.INCOMPLETE, now, sent.sequence());
     }
-    UsageReport report = sent.notAfter(now.plus(AHEAD));
+    UsageReport report = sent.within(now.minus(OLDEST), now.plus(AHEAD));
     SessionOutcome outcome = transaction.execute(status -> worked(report, now));
     if (outcome.again()) {
       metrics.counter("cl.nchf.replay").increment();
@@ -131,7 +131,15 @@ public class Sessions {
             .formatHex(keys.token(report.subscriber() == null ? "" : report.subscriber()));
     String source =
         report.kind() == Kind.CREATE
-            ? token.substring(0, 32) + "/" + report.chargingId() + "@" + report.time()
+            ? HexFormat.of()
+                .formatHex(
+                    keys.token(
+                        String.join(
+                            "\n",
+                            report.client().id(),
+                            report.subscriber(),
+                            report.chargingId(),
+                            report.content())))
             : report.session().toString();
     return new Unfunded(
         Uuid7.at(now),

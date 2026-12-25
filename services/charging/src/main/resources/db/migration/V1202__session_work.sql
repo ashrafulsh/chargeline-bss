@@ -191,7 +191,11 @@ begin
   on conflict (tenant_id, id) do update
     set state = excluded.state, last_seq = excluded.last_seq, notify_uri = excluded.notify_uri,
         anomalies = excluded.anomalies, last_request_at = excluded.last_request_at,
-        expires_at = excluded.expires_at, closed_at = excluded.closed_at;
+        expires_at = excluded.expires_at, closed_at = excluded.closed_at
+    where s.account_id = excluded.account_id and s.client_id = excluded.client_id;
+  if not found then
+    raise exception 'this session was opened for another account' using errcode = '55P03';
+  end if;
 
   if (outcome ->> 'opened')::int <> 0 then
     update charging_account set open_sessions = open_sessions + (outcome ->> 'opened')::int

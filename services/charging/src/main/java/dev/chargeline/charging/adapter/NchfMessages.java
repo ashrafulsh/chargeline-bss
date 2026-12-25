@@ -15,11 +15,14 @@ import dev.chargeline.charging.domain.Verdict.GroupResult;
 import dev.chargeline.charging.domain.Verdict.Quota;
 import dev.chargeline.rating.RatingGroup;
 import dev.chargeline.rating.UsageUnit;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -59,9 +62,9 @@ final class NchfMessages {
       require(kind != Kind.CREATE || subscriberIdentifier != null);
       require(isShort(subscriberIdentifier, LONGEST_SUBSCRIBER));
       require(isShort(notifyUri, LONGEST_NOTIFY));
-      require(notifyUri == null || notifyUri.startsWith(client.notifyPrefix()));
+      require(notifyUri == null || isBelow(notifyUri, client.notifyPrefix()));
       List<Usage> usages = multipleUnitUsage == null ? List.of() : multipleUnitUsage;
-      require(usages.size() <= MOST_GROUPS);
+      require(usages.size() <= MOST_GROUPS && usages.stream().allMatch(Objects::nonNull));
       Instant sent = invocationTimeStamp.toInstant();
       Set<Anomaly> anomalies = EnumSet.noneOf(Anomaly.class);
       List<Group> groups = usages.stream().map(usage -> usage.read(sent, anomalies)).toList();
@@ -107,6 +110,7 @@ final class NchfMessages {
       UsageUnit unit = unitOf(code);
       List<Used> containers = usedUnitContainer == null ? List.of() : usedUnitContainer;
       require(containers.size() <= MOST_CONTAINERS);
+      require(containers.stream().allMatch(Objects::nonNull));
       Set<Long> numbers = new HashSet<>();
       List<Container> used =
           containers.stream()
@@ -271,6 +275,25 @@ final class NchfMessages {
 
   private static long sum(Long one, Long other) {
     return (one == null ? 0 : one) + (other == null ? 0 : other);
+  }
+
+  private static boolean isBelow(String address, String prefix) {
+    try {
+      URI asked = new URI(address);
+      URI allowed = new URI(prefix);
+      return asked.getScheme() != null
+          && asked.getScheme().equals(allowed.getScheme())
+          && asked.getHost() != null
+          && asked.getHost().equals(allowed.getHost())
+          && asked.getPort() == allowed.getPort()
+          && asked.getRawUserInfo() == null
+          && asked.normalize().equals(asked)
+          && !asked.getRawPath().contains("%")
+          && !(asked.getRawPath() + "/").contains("/../")
+          && asked.getRawPath().startsWith(allowed.getRawPath());
+    } catch (URISyntaxException unreadable) {
+      return false;
+    }
   }
 
   private static boolean isWithin(Long number, long most) {

@@ -2,6 +2,7 @@ package dev.chargeline.charging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.TestCertificates;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -9,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -192,9 +195,19 @@ class SessionRulesIT extends NetworkTest {
     ObjectNode nobody = report(2);
     nobody.remove("nfConsumerIdentification");
 
+    ObjectNode empty = report(2);
+    empty.putArray("multipleUnitUsage").addNull();
+    ObjectNode hollow = asking(report(2), 10);
+    ((ObjectNode) hollow.at("/multipleUnitUsage/0")).putArray("usedUnitContainer").addNull();
+
     for (JsonNode wrong :
         List.of(
             twice,
+            empty,
+            hollow,
+            report(2).put("notifyUri", "https://127.0.0.1:1@elsewhere.example/"),
+            report(2).put("notifyUri", "https://127.0.0.1:1/../inside"),
+            report(2).put("notifyUri", "https://127.0.0.1:1/a/.."),
             negative,
             huge,
             elsewhere,
@@ -212,6 +225,127 @@ class SessionRulesIT extends NetworkTest {
         .isEqualTo(400);
     assertThat(sessions(line)).containsExactly("OPEN 1");
     assertThat(allowance(line)).startsWith("0 10485760 ");
+  }
+
+  @Test
+  void aLineThatEndedGetsNothingMore() {
+    UUID line = lineOf("POSTPAID", "0.00", 100, false, "0");
+    Reply created = open(line);
+    owner().update("update charged_subscription set state = 'TERMINATED' where id = ?", line);
+
+    Reply reply = update(created, asking(using(report(2), 10, 1, MIB), 10));
+
+    assertThat(group(reply).get("resultCode").asString()).isEqualTo("END_USER_SERVICE_DENIED");
+    assertThat(allowance(line)).isEqualTo("1048576 0 103809024");
+    assertThat(sessions(line)).containsExactly("ABORTED 2");
+    everythingAddsUp();
+  }
+
+  @Test
+  void whatAnotherGroupHeldPaysBeforeTheWalletDoes() {
+    UUID line = lineWith("0.00", 15, false, "5.00");
+    owner()
+        .update(
+            "update bucket set rating_groups = '{10,20}'"
+                + " where account_id = ? and kind = 'ALLOWANCE'",
+            accountOf(line));
+    Reply created =
+        send(BASE, asking(asking(report(1), 10), 20).put("subscriberIdentifier", subscriber(line)));
+    assertThat(allowance(line)).isEqualTo("0 15728640 0");
+
+    release(created, using(report(2), 10, 1, 15 * MIB));
+
+    assertThat(allowance(line)).isEqualTo("15728640 0 0");
+    assertThat(purse(line)).isEqualTo("5.000000 0.000000 0.000000");
+    everythingAddsUp();
+  }
+
+  @Test
+  void useOnBothSidesOfMidnightBelongsToItsOwnPeriod() {
+    UUID line = lineOf("POSTPAID", "0.00", 100, false, "0");
+    itIs("2027-01-31T22:58:00Z");
+    Reply created = open(line);
+    itIs("2027-01-31T23:02:00Z");
+    ObjectNode report = using(using(report(2), 10, 1, 10 * MIB), 10, 2, MIB);
+    for (int part = 0; part < 2; part++) {
+      ((ObjectNode) report.at("/multipleUnitUsage/0/usedUnitContainer/" + part))
+          .put("triggerTimestamp", "2027-01-31T2" + (2 + part) + ":00:3" + part + "Z");
+    }
+
+    assertThat(release(created, report).status()).isEqualTo(204);
+
+    assertThat(
+            sent("charge.recorded").stream()
+                .map(
+                    charge ->
+                        charge.get("periodStart").asString()
+                            + " "
+                            + charge.get("allowanceUnits").asString()))
+        .containsExactly("2027-01-01 10485760", "2027-02-01 1048576");
+    everythingAddsUp();
+  }
+
+  @Test
+  void aClockThatWasNeverSetDoesNotLoseTheUse() {
+    UUID line = lineWith("0.00", 100, false, "0");
+    Reply created = open(line);
+    ObjectNode report = using(report(2), 10, 1, MIB);
+    ((ObjectNode) report.at("/multipleUnitUsage/0/usedUnitContainer/0"))
+        .put("triggerTimestamp", "1970-01-01T00:00:00Z");
+
+    assertThat(release(created, report).status()).isEqualTo(204);
+
+    assertThat(allowance(line)).startsWith("1048576 0 ");
+    assertThat(anomalies(line)).contains("TIME_IMPLAUSIBLE");
+  }
+
+  @Test
+  void useOfAStrangerAtTheOpeningIsKeptOnce() {
+    ObjectNode report =
+        using(report(1), 10, 1, MIB).put("subscriberIdentifier", "imsi-999700999999999");
+    ((ObjectNode) report.get("pDUSessionChargingInformation")).put("sMFchargingId", "x".repeat(60));
+
+    for (String time : List.of("2027-01-05T10:00:00.123456Z", "2027-01-05T10:00:09Z")) {
+      assertThat(send(BASE, report.put("invocationTimeStamp", time)).status()).isEqualTo(404);
+    }
+
+    assertThat(unfunded()).containsExactly("NO_LINE 1048576");
+  }
+
+  @Test
+  void oneUnknownIdCannotBecomeTwoSessions() {
+    UUID one = lineWith("0.00", 100, false, "0");
+    UUID other = lineWith("0.00", 100, false, "0");
+    for (int round = 0; round < 10; round++) {
+      UUID session = UUID.randomUUID();
+      List<Callable<Reply>> calls = new ArrayList<>();
+      int sequence = 2;
+      for (UUID line : List.of(one, other)) {
+        ObjectNode report =
+            asking(report(sequence), sequence * 10 - 10)
+                .put("subscriberIdentifier", subscriber(line));
+        calls.add(() -> send(BASE + "/" + session + "/update", report));
+        sequence++;
+      }
+      atTheSameTime(calls);
+    }
+
+    assertThat(
+            owner()
+                .queryForObject(
+                    "select count(*) from reservation r join charging_session s on s.id = r.session_id"
+                        + " join bucket b on b.id = r.bucket_id"
+                        + " where s.tenant_id = ? and b.account_id <> s.account_id",
+                    Integer.class,
+                    operator))
+        .isZero();
+    assertThat(
+            owner()
+                .queryForObject(
+                    "select sum(open_sessions) from charging_account where tenant_id = ?",
+                    Integer.class,
+                    operator))
+        .isEqualTo(10);
   }
 
   @Test
@@ -265,9 +399,9 @@ class SessionRulesIT extends NetworkTest {
     Reply created = open(line);
     try (Connection other =
         DriverManager.getConnection(
-            dev.chargeline.platform.test.LocalServices.postgres().url("charging"),
+            LocalServices.postgres().url("charging"),
             "postgres",
-            dev.chargeline.platform.test.LocalServices.postgres().superuserPassword())) {
+            LocalServices.postgres().superuserPassword())) {
       other.setAutoCommit(false);
       try (var lock =
           other.prepareStatement("select 1 from charging_account where id = ? for update")) {
@@ -281,6 +415,52 @@ class SessionRulesIT extends NetworkTest {
     }
 
     assertThat(update(created, using(report(2), 10, 1, MIB)).status()).isEqualTo(200);
+  }
+
+  @Test
+  void oneBusyAccountLeavesConnectionsForTheOthers() throws Exception {
+    UUID line = lineWith("0.00", 100, false, "0");
+    UUID other = lineWith("0.00", 100, false, "0");
+    Reply created = open(line);
+    try (Connection holder =
+            DriverManager.getConnection(
+                LocalServices.postgres().url("charging"),
+                "postgres",
+                LocalServices.postgres().superuserPassword());
+        var calls = Executors.newVirtualThreadPerTaskExecutor()) {
+      holder.setAutoCommit(false);
+      try (var lock =
+          holder.prepareStatement("select 1 from charging_account where id = ? for update")) {
+        lock.setObject(1, accountOf(line));
+        lock.execute();
+      }
+      List<Future<Reply>> waiting = new ArrayList<>();
+      for (int call = 0; call < 40; call++) {
+        waiting.add(calls.submit(() -> update(created, using(report(2), 10, 1, MIB))));
+      }
+      long end = System.nanoTime() + java.time.Duration.ofSeconds(4).toNanos();
+      while (waiting.stream().filter(Future::isDone).count() < 24 && System.nanoTime() < end) {
+        Thread.sleep(20);
+      }
+
+      assertThat(waiting).filteredOn(Future::isDone).hasSize(24);
+      client
+          .get()
+          .uri("/api/charging/v1/accounts/" + accountOf(other) + "/balances")
+          .headers(
+              headers -> headers.setBearerAuth(LocalServices.identity().staff(operator, "agent")))
+          .exchange()
+          .expectStatus()
+          .isOk();
+      for (var reply : waiting) {
+        assertThat(reply.get().status()).isEqualTo(429);
+        assertThat(reply.get().cause()).isEqualTo("NF_SERVICE_CONGESTION_RISK");
+      }
+      holder.rollback();
+    }
+
+    assertThat(update(created, using(report(2), 10, 1, MIB)).status()).isEqualTo(200);
+    everythingAddsUp();
   }
 
   private Reply answered(Reply created, ObjectNode report) {

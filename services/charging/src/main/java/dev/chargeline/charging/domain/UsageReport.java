@@ -7,6 +7,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +42,7 @@ public record UsageReport(
     FOREIGN_SESSION,
     NO_CHARGING_ID,
     TOTAL_DIFFERS,
+    TIME_IMPLAUSIBLE,
     OTHER_SUBSCRIBER
   }
 
@@ -63,14 +65,22 @@ public record UsageReport(
     return times().min(Comparator.naturalOrder()).orElseThrow();
   }
 
-  public UsageReport notAfter(Instant latest) {
+  public UsageReport within(Instant oldest, Instant latest) {
+    Instant sent = earlier(time, latest);
+    Set<Anomaly> odd = EnumSet.noneOf(Anomaly.class);
+    odd.addAll(anomalies);
+    if (groups.stream()
+        .flatMap(group -> group.used().stream())
+        .anyMatch(used -> used.at().isBefore(oldest))) {
+      odd.add(Anomaly.TIME_IMPLAUSIBLE);
+    }
     return new UsageReport(
         kind,
         session,
         client,
         subscriber,
         sequence,
-        earlier(time, latest),
+        sent,
         repeated,
         chargingId,
         notifyUri,
@@ -85,10 +95,14 @@ public record UsageReport(
                             .map(
                                 used ->
                                     new Container(
-                                        used.sequence(), used.units(), earlier(used.at(), latest)))
+                                        used.sequence(),
+                                        used.units(),
+                                        used.at().isBefore(oldest)
+                                            ? sent
+                                            : earlier(used.at(), latest)))
                             .toList()))
             .toList(),
-        anomalies);
+        odd);
   }
 
   private static Instant earlier(Instant one, Instant other) {
