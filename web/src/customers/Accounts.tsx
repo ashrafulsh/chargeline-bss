@@ -49,7 +49,7 @@ function ChangeTerms({ account, onChanged, onDone }: { account: Account; onChang
         </>
       )}
     >
-      <TermsFields changing kind={account.kind} />
+      <TermsFields limit={account.creditLimit ?? ''} kind={account.kind} />
     </FormPage>
   )
 }

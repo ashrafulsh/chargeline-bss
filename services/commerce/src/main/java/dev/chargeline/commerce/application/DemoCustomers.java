@@ -137,7 +137,8 @@ class DemoCustomers {
             null,
             contacts(name, phone, address),
             account,
-            false));
+            false),
+        () -> {});
   }
 
   private UUID company(String name, UUID parent, String phone, String street) {
@@ -153,7 +154,8 @@ class DemoCustomers {
                 contacts(
                     name.replace(" GmbH", ""), phone, home(street, "20457", "Fieldport", "DE")),
                 postpaid(1),
-                false))
+                false),
+            () -> {})
         .id();
   }
 

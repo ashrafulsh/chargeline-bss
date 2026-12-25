@@ -94,7 +94,7 @@ public class Accounts {
     return transaction.execute(status -> accounts.account(id).orElseThrow(Accounts::unknown));
   }
 
-  public BillingAccount open(UUID customer, Wanted wanted) {
+  public BillingAccount open(UUID customer, Wanted wanted, Runnable mayRaise) {
     return transaction.execute(
         status -> {
           CustomerRow owner = customers.customerToChange(customer).orElseThrow(Accounts::unknown);
@@ -109,11 +109,14 @@ public class Accounts {
             rules.postpaidNeedsAnAdult(owner.kind(), values.birthDate(owner));
           }
           rules.finish();
+          if (terms.raisesTheUsualLimit()) {
+            mayRaise.run();
+          }
           return told(inserted(customer, terms));
         });
   }
 
-  public BillingAccount change(UUID id, long version, Changes changes) {
+  public BillingAccount change(UUID id, long version, Changes changes, Runnable mayRaise) {
     return transaction.execute(
         status -> {
           BillingAccount before = accounts.accountToChange(id).orElseThrow(Accounts::unknown);
@@ -126,6 +129,9 @@ public class Accounts {
           }
           if (before.version() != version) {
             throw new CustomerRefused(Reason.CHANGED);
+          }
+          if (terms.raisesTheLimitOf(before.terms())) {
+            mayRaise.run();
           }
           AccountState state = changes.state() == null ? before.state() : changes.state();
           if (state == AccountState.CLOSED && before.state() != AccountState.FINAL_BILLING) {

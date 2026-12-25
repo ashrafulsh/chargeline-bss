@@ -6,7 +6,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpMethod;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 class AccountStateIT extends CustomerTest {
 
@@ -113,6 +115,49 @@ class AccountStateIT extends CustomerTest {
     assertThat(account.body().get("risk").asString()).isEqualTo("MEDIUM");
     assertThat(changeAccount(account, "{\"paymentTermsDays\":61}").faults())
         .containsExactly("payment-terms.invalid /paymentTermsDays");
+  }
+
+  @Test
+  void onlyASupervisorRaisesACreditLimit() {
+    assertRefused(changeAccount(account, "{\"creditLimit\":\"200.01\"}"));
+    account = changeAccount(account, "{\"creditLimit\":\"200.00\",\"risk\":\"MEDIUM\"}");
+    assertThat(account.status()).isEqualTo(200);
+    account = changeAccount(account, "{\"creditLimit\":\"150\"}");
+    assertThat(account.status()).isEqualTo(200);
+    assertRefused(changeAccount(account, "{\"creditLimit\":\"150.01\"}"));
+
+    Answer raised =
+        supervisor(
+            HttpMethod.PATCH,
+            ACCOUNTS + account.id(),
+            account.tag(),
+            changes("{\"creditLimit\":\"5000\"}"));
+    assertThat(raised.status()).isEqualTo(200);
+    assertThat(raised.body().get("creditLimit").asString()).isEqualTo("5000.00");
+  }
+
+  @Test
+  void anAccountOpensAboveTheUsualLimitOnlyForASupervisor() {
+    ObjectNode usual = prepaid().put("kind", "POSTPAID").put("creditLimit", "200");
+    ObjectNode more = usual.deepCopy().put("creditLimit", "200.01");
+    ObjectNode somebody = person("Tobias Wren").put("birthDate", "1990-01-01");
+    somebody.set("account", more);
+
+    assertRefused(open(customer.id(), more));
+    assertRefused(agent(HttpMethod.POST, CUSTOMERS, null, somebody));
+    assertThat(customer(customer.id()).body().get("accounts").size()).isEqualTo(1);
+
+    assertThat(open(customer.id(), usual).status()).isEqualTo(201);
+    assertThat(
+            supervisor(HttpMethod.POST, CUSTOMERS + "/" + customer.id() + "/accounts", null, more)
+                .status())
+        .isEqualTo(201);
+    assertThat(supervisor(HttpMethod.POST, CUSTOMERS, null, somebody).status()).isEqualTo(201);
+  }
+
+  private static void assertRefused(Answer answer) {
+    assertThat(answer.status()).isEqualTo(403);
+    assertThat(answer.body().get("permission").asString()).isEqualTo("order.credit.release");
   }
 
   private Answer state(String state) {

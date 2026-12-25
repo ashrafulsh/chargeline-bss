@@ -32,7 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Three dashboards and ten alerts in the profile `full`, each alert with its runbook. See `docs/observability.md`.
 - A product catalog: offers with versions, a list of checks before publishing, planned starts, a comparison of two versions, and the list of what can be sold now. A published version never changes; the database refuses it. See `docs/manual/catalog.md`.
 - The demo operators have offers from the start.
-- Customers with their accounts and contacts: create in three steps, find by name, account number or whole email address, organisations that belong to others, and a warning before the same person is created twice. See `docs/manual/customers.md`.
+- Customers with their accounts and contacts: create in three steps, find by name, account number or whole email address, organisations that belong to others, and a warning before the same person is created twice. See `docs/manual/customers.md`. Only a supervisor raises a credit limit.
 - Birth dates, document numbers and contacts are encrypted with a key for each operator. A supervisor shows a value with a reason, and the audit trail keeps who did. See `docs/security/encryption.md`.
 - The personal data of a closed customer can be erased. `docs/security/data-inventory.md` lists every personal field and its copies.
 - Lines with their offers, states and history; plan changes now or with the next period, extras, suspensions with separate reasons, and ends that can be taken back. Stock of phone numbers and SIM cards with CSV import. See `docs/domain/subscription.md`.
