@@ -31,4 +31,16 @@ public record AccountTerms(
         segment,
         risk == null ? Risk.LOW : risk);
   }
+
+  public boolean raisesTheUsualLimit() {
+    return raises(USUAL_LIMIT);
+  }
+
+  public boolean raisesTheLimitOf(AccountTerms before) {
+    return raises(before.creditLimit());
+  }
+
+  private boolean raises(BigDecimal limit) {
+    return creditLimit != null && creditLimit.compareTo(limit) > 0;
+  }
 }

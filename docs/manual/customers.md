@@ -24,7 +24,7 @@ Birth date, document number and contacts are hidden. A supervisor chooses **Show
 
 ## Accounts
 
-A customer can have several accounts, each with its own number, period and terms. Currency, time zone and kind never change; to move from prepaid to postpaid open a second account.
+A customer can have several accounts, each with its own number, period and terms. Currency, time zone and kind never change; to move from prepaid to postpaid open a second account. A new postpaid account has a credit limit of 200.00. You can lower it; only a supervisor raises it or opens an account with more.
 
 A new day for the period counts from the end of the running one. Until then the page shows both.
 

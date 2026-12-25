@@ -267,7 +267,7 @@ public class FalloutCases {
     facts.put("assignee", row.assignee());
     facts.put("repair", row.repair() == null ? null : row.repair().name());
     facts.put("reference", row.reference());
-    facts.put("line", row.line());
+    facts.put("line", new Change.Secret(row.line()));
     return facts;
   }
 }

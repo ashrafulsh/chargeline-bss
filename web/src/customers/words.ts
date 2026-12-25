@@ -125,6 +125,12 @@ export function checkLimit(value: unknown) {
   return !textOf(value) || /^\d{1,9}(\.\d{1,2})?$/.test(textOf(value)) ? undefined : 'Write an amount such as 200.00.'
 }
 
+export const USUAL_LIMIT = '200.00'
+
+export function checkRaise(value: unknown, limit: string) {
+  return Number(textOf(value)) > Number(limit) ? `More than ${limit} needs a supervisor.` : undefined
+}
+
 export interface AddressFields {
   line1?: string
   line2?: string

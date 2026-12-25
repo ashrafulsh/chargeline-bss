@@ -30,6 +30,7 @@ import dev.chargeline.platform.web.Caller;
 import dev.chargeline.platform.web.Cursors;
 import dev.chargeline.platform.web.EntityTags;
 import dev.chargeline.platform.web.Idempotent;
+import dev.chargeline.platform.web.Permissions;
 import dev.chargeline.platform.web.Problems;
 import java.time.Clock;
 import java.util.List;
@@ -50,12 +51,19 @@ class CustomerController implements CustomersApi {
   private final Customers customers;
   private final Accounts accounts;
   private final Cursors cursors;
+  private final Permissions permissions;
   private final Clock clock;
 
-  CustomerController(Customers customers, Accounts accounts, Cursors cursors, Clock clock) {
+  CustomerController(
+      Customers customers,
+      Accounts accounts,
+      Cursors cursors,
+      Permissions permissions,
+      Clock clock) {
     this.customers = customers;
     this.accounts = accounts;
     this.cursors = cursors;
+    this.permissions = permissions;
     this.clock = clock;
   }
 
@@ -86,7 +94,9 @@ class CustomerController implements CustomersApi {
   @Idempotent
   @RequiresPermission(Permission.CUSTOMER_WRITE)
   public ResponseEntity<Customer> createCustomer(String idempotencyKey, NewCustomer wanted) {
-    return answer(HttpStatus.CREATED, customers.create(CustomerBodies.read(wanted)));
+    return answer(
+        HttpStatus.CREATED,
+        customers.create(CustomerBodies.read(wanted), this::requireACreditRight));
   }
 
   @Override
@@ -158,7 +168,9 @@ class CustomerController implements CustomersApi {
   @Idempotent
   @RequiresPermission(Permission.CUSTOMER_WRITE)
   public ResponseEntity<Account> openAccount(UUID id, String idempotencyKey, NewAccount wanted) {
-    return answer(HttpStatus.CREATED, accounts.open(id, CustomerBodies.read(wanted)));
+    return answer(
+        HttpStatus.CREATED,
+        accounts.open(id, CustomerBodies.read(wanted), this::requireACreditRight));
   }
 
   @Override
@@ -173,7 +185,13 @@ class CustomerController implements CustomersApi {
   @RequiresPermission(Permission.CUSTOMER_WRITE)
   public ResponseEntity<Account> changeAccount(UUID id, AccountChange change, String ifMatch) {
     long version = EntityTags.version(ifMatch);
-    return answer(HttpStatus.OK, accounts.change(id, version, CustomerBodies.read(change)));
+    return answer(
+        HttpStatus.OK,
+        accounts.change(id, version, CustomerBodies.read(change), this::requireACreditRight));
+  }
+
+  private void requireACreditRight() {
+    permissions.require(Permission.ORDER_CREDIT_RELEASE);
   }
 
   private static void refuseSomebodyElse(UUID customer) {

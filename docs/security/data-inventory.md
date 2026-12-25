@@ -27,7 +27,7 @@ Account number, cycle day, terms, limit and risk belong to the account and stay,
 
 | Where | What it holds | Kept |
 |---|---|---|
-| audit trail and its archive | who changed which field of which customer. Names, birth dates, document numbers and contacts only as `*** <HMAC>`. The username of the member of staff in clear, of a customer who signed in only the id of the login. An import of numbers or SIM cards is named after its first line | for ever; an erasure adds an entry and changes none |
+| audit trail and its archive | who changed which field of which customer. Names, birth dates, document numbers, contacts and the phone number of a repaired line only as `*** <HMAC>`. The username of the member of staff in clear, of a customer who signed in only the id of the login. An import of numbers or SIM cards is named after its first line | for ever; an erasure adds an entry and changes none |
 | topic `commerce.account.v1` | the name of the customer; the phone number, SUPI or fixed access of a line, its state and whether it is blocked, never the reason. Never a contact, a birth date or a document number | 30 days. An erasure sends a new event for each account; the older ones go when their 30 days are over, not at the same moment |
 | `outbox_event` | the same events | 3 days after sending |
 | `idempotency_record` | the answer to a request that created something: the name in clear, contacts with their private part replaced; of a line its number, card, access and reasons. Of the request only a hash made with a key that is not in the database, so nobody can test guesses against it | 48 hours |

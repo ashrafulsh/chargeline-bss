@@ -408,6 +408,40 @@ test('terms change with the version of the account, and the waiting day is told'
   expect(sent('PATCH')).toMatchObject([{ tag: '"4"', body: { cycleDay: 15, paymentTermsDays: 14, creditLimit: '200.00', segment: 'CONSUMER', risk: 'LOW' } }])
 })
 
+test('only a supervisor raises a credit limit', async () => {
+  answers['PATCH /api/commerce/v1/accounts/a-1'] = [200, ACCOUNT]
+  open('/console/customers/c-1?tab=accounts')
+  await press('Change terms')
+  const limit = screen.getByLabelText('Credit limit')
+  expect(screen.getByText('Only a supervisor can raise it.')).toBeTruthy()
+  await userEvent.clear(limit)
+  await userEvent.type(limit, '200.01')
+  await press('Save terms')
+  expect(await screen.findByText('More than 200.00 needs a supervisor.')).toBeTruthy()
+  expect(sent('PATCH')).toEqual([])
+  await userEvent.clear(limit)
+  await userEvent.type(limit, '150')
+  await press('Save terms')
+  await waitFor(() => {
+    expect(sent('PATCH')).toMatchObject([{ body: { creditLimit: '150' } }])
+  })
+})
+
+test('a supervisor raises a credit limit', async () => {
+  answers['GET /auth/me'] = [200, { ...OTTO, permissions: [...OTTO.permissions, 'order.credit.release'] }]
+  answers['PATCH /api/commerce/v1/accounts/a-1'] = [200, ACCOUNT]
+  open('/console/customers/c-1?tab=accounts')
+  await press('Change terms')
+  const limit = screen.getByLabelText('Credit limit')
+  expect(screen.queryByText('Only a supervisor can raise it.')).toBeNull()
+  await userEvent.clear(limit)
+  await userEvent.type(limit, '5000')
+  await press('Save terms')
+  await waitFor(() => {
+    expect(sent('PATCH')).toMatchObject([{ body: { creditLimit: '5000' } }])
+  })
+})
+
 test('an account goes to its final bill after a question', async () => {
   answers['PATCH /api/commerce/v1/accounts/a-1'] = [200, ACCOUNT]
   open('/console/customers/c-1?tab=accounts')

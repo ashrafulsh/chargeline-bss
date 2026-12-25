@@ -14,11 +14,13 @@ import {
   checkLimit,
   checkName,
   checkPhone,
+  checkRaise,
   checkTerms,
   choicesOf,
   isAdult,
   optionsOf,
   RISKS,
+  USUAL_LIMIT,
   type AddressFields,
 } from './words'
 
@@ -158,8 +160,10 @@ export function PostalFields({ needed = false }: { needed?: boolean }) {
   )
 }
 
-export function TermsFields({ kind, path = [], changing = false }: { kind: AccountKind | undefined; path?: string[]; changing?: boolean }) {
-  const { tenant } = usePerson()
+export function TermsFields({ kind, path = [], limit }: { kind: AccountKind | undefined; path?: string[]; limit?: string | undefined }) {
+  const { tenant, permissions } = usePerson()
+  const mayRaise = permissions.includes('order.credit.release')
+  const changing = limit !== undefined
   const hint = changing ? 'A new day counts from the end of the running period.' : 'In a shorter month it is the last day.'
   return (
     <>
@@ -179,8 +183,8 @@ export function TermsFields({ kind, path = [], changing = false }: { kind: Accou
           <FormField
             name={[...path, 'creditLimit']}
             label="Credit limit"
-            check={(value) => (changing && !value ? 'Write an amount such as 200.00.' : checkLimit(value))}
-            hint={changing ? undefined : 'Empty means 200.00.'}
+            check={(value) => (changing && !value ? 'Write an amount such as 200.00.' : (checkLimit(value) ?? (mayRaise ? undefined : checkRaise(value, limit ?? USUAL_LIMIT))))}
+            hint={[changing ? '' : 'Empty means 200.00.', mayRaise ? '' : 'Only a supervisor can raise it.'].filter(Boolean).join(' ') || undefined}
           >
             <Input inputMode="decimal" autoComplete="off" suffix={tenant?.currency} />
           </FormField>

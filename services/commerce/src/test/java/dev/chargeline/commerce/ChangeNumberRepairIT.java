@@ -33,6 +33,12 @@ class ChangeNumberRepairIT extends DrivenCase {
         .containsExactly(endingOn(99), endingOn(12));
     assertThat(rows("select state || ' ' || repair from fallout_case"))
         .containsExactly("RESOLVED CHANGE_NUMBER");
+    assertThat(
+            rows(
+                "select left(before ->> 'line', 4) || left(after ->> 'line', 4)"
+                    + " || (before ->> 'line' <> after ->> 'line')"
+                    + " from audit_entry where action = 'fallout.repair'"))
+        .containsExactly("*** *** true");
   }
 
   @Test

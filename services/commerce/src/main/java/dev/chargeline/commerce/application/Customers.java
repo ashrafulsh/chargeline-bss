@@ -155,7 +155,7 @@ public class Customers {
     return transaction.execute(status -> view(id));
   }
 
-  public CustomerView create(NewCustomer wanted) {
+  public CustomerView create(NewCustomer wanted, Runnable mayRaise) {
     return transaction.execute(
         status -> {
           UUID id = Uuid7.at(now());
@@ -165,6 +165,9 @@ public class Customers {
             customers.lockTheTree();
           }
           check(id, wanted, account);
+          if (account != null && account.raisesTheUsualLimit()) {
+            mayRaise.run();
+          }
           if (!wanted.knownAnyway()) {
             refuseWhoLooksKnown(wanted);
           }
