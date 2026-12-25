@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A charge that is taken back. Its amounts are the negative of those of the charge",
+  "type": "object",
+  "required": [
+    "chargeId",
+    "accountId",
+    "subscriptionId",
+    "accountKind",
+    "source",
+    "sourceRef",
+    "ratingVersion",
+    "eventStart",
+    "eventEnd",
+    "periodStart",
+    "units",
+    "allowanceUnits",
+    "moneyUnits",
+    "billedUnits",
+    "net",
+    "tax",
+    "gross",
+    "currency",
+    "offeringVersionId",
+    "taxCategory",
+    "txid",
+    "reverses"
+  ],
+  "properties": {
+    "chargeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountKind": {
+      "enum": [
+        "POSTPAID",
+        "PREPAID"
+      ]
+    },
+    "source": {
+      "enum": [
+        "REVERSAL"
+      ]
+    },
+    "sourceRef": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Names the usage, the period, the order item or the reversed charge"
+    },
+    "ratingVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Grows when the same usage is priced again"
+    },
+    "ratingGroup": {
+      "type": "integer",
+      "description": "Only for usage"
+    },
+    "eventStart": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "eventEnd": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "periodStart": {
+      "type": "string",
+      "format": "date",
+      "description": "First local day of the billing period of the event"
+    },
+    "units": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,6})?$"
+    },
+    "allowanceUnits": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,6})?$"
+    },
+    "moneyUnits": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,6})?$"
+    },
+    "billedUnits": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,6})?$",
+      "description": "Units after rounding up to whole steps"
+    },
+    "net": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,13}(\\.[0-9]{1,6})?$"
+    },
+    "tax": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,13}(\\.[0-9]{1,6})?$"
+    },
+    "gross": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,13}(\\.[0-9]{1,6})?$",
+      "description": "For a prepaid account this left the wallet"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "offeringVersionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "taxCategory": {
+      "type": "string"
+    },
+    "txid": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The transaction of the charging database that wrote this. It orders the event against a cut-off"
+    },
+    "reverses": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The charge that this one takes back"
+    }
+  }
+}

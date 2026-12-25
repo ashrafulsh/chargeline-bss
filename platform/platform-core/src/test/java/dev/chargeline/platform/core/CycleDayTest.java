@@ -1,4 +1,4 @@
-package dev.chargeline.commerce.domain;
+package dev.chargeline.platform.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

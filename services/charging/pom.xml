@@ -31,6 +31,10 @@
     </dependency>
     <dependency>
       <groupId>dev.chargeline</groupId>
+      <artifactId>rating-kernel</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.chargeline</groupId>
       <artifactId>platform-test</artifactId>
       <scope>test</scope>
     </dependency>

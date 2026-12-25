@@ -1,4 +1,4 @@
-package dev.chargeline.commerce.domain;
+package dev.chargeline.platform.core;
 
 import dev.chargeline.platform.core.ProrationRule.Period;
 import java.time.LocalDate;

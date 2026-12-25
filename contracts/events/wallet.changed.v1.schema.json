@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Money that came into a wallet or left it without a charge",
+  "type": "object",
+  "required": [
+    "movementId",
+    "accountId",
+    "kind",
+    "sourceId",
+    "amount",
+    "currency",
+    "txid"
+  ],
+  "properties": {
+    "movementId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "kind": {
+      "enum": [
+        "TOPUP",
+        "MANUAL",
+        "REFUND"
+      ]
+    },
+    "sourceId": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "The payment, the request or the refund"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,13}(\\.[0-9]{1,6})?$",
+      "description": "Gross. Negative when money leaves the wallet"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "txid": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The transaction of the charging database that wrote this. It orders the event against a cut-off"
+    }
+  }
+}

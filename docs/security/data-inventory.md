@@ -21,6 +21,9 @@ Every field about a person, why it is there, how long it stays and what an erasu
 | `product_order.created_by`, `sim_card.reserved_by` | who began an order or holds a card. The username of a member of staff; empty when the customer did it | row level security | with the order; 30 minutes | not a customer |
 | `account_receivable_view` | what an account owes, a copy from billing for the credit check | row level security | while the account exists | stays; the same |
 
+| `charged_subscription.supi`, `.msisdn`, `.access_ref` in charging | to find the line that the network asks for. A person only through the line; the name of the customer is not copied | row level security | while the line exists | stays; the line leads to a customer without a name |
+| `charging_account`, `bucket`, `balance_entry`, `charge` in charging | the id of the customer; what an account has, paid and used | row level security | while the account exists, for the bills | stays; the same |
+
 Account number, cycle day, terms, limit and risk belong to the account and stay, because bills refer to them.
 
 ## Copies
@@ -29,6 +32,7 @@ Account number, cycle day, terms, limit and risk belong to the account and stay,
 |---|---|---|
 | audit trail and its archive | who changed which field of which customer. Names, birth dates, document numbers, contacts and the phone number of a repaired line only as `*** <HMAC>`. The username of the member of staff in clear, of a customer who signed in only the id of the login. An import of numbers or SIM cards is named after its first line | for ever; an erasure adds an entry and changes none |
 | topic `commerce.account.v1` | the name of the customer; the phone number, SUPI or fixed access of a line, its state and whether it is blocked, never the reason. Never a contact, a birth date or a document number | 30 days. An erasure sends a new event for each account; the older ones go when their 30 days are over, not at the same moment |
+| topics `charging.charge.v1`, `charging.balance.v1` | amounts, units and the ids of customer, account and line. No name and no number | 45 and 7 days |
 | `outbox_event` | the same events | 3 days after sending |
 | `idempotency_record` | the answer to a request that created something: the name in clear, contacts with their private part replaced; of a line its number, card, access and reasons. Of the request only a hash made with a key that is not in the database, so nobody can test guesses against it | 48 hours |
 | logs and traces | no personal field. The route without its values; email addresses and phone numbers that get into a message are masked | see [observability.md](../observability.md) |

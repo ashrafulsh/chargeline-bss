@@ -52,8 +52,12 @@ A field with `"x-sensitive": true` is shown as `***` in the list of dead letters
 | `commerce.account.v1` | `subscription.activated`, `.changed`, `.suspended`, `.resumed`, `.terminated` | account | the whole line with number, SUPI, state, restriction and offers, and the day from which the change counts | 30 days |
 | `commerce.order.v1` | `order.state-changed` | order | an order was sent, held, released or moved on, with its items and without prices. A draft has no event | 14 days |
 | `commerce.order.v1` | `order.fallout-opened`, `order.fallout-closed` | order | a step of an order needs a person, and the end of that case with its repair | 14 days |
+| `charging.charge.v1` | `charge.recorded`, `charge.reversed` | account | money was used or given back, with net, tax, gross, units and the price behind it | 45 days |
+| `charging.charge.v1` | `wallet.changed` | account | money came into a wallet, or left it, without a charge | 45 days |
+| `charging.balance.v1` | `period.renewed`, `period.renewal-failed` | account | a new period of a line began, or its wallet had too little for it | 7 days |
+| `billing.receivable.v1` | `payment.captured` | account | a payment arrived, with its purpose. Only `TOPUP` moves a wallet. Billing sends it as soon as it takes payments; charging reads it already | 45 days |
 
-Accounts and lines share one topic and one key, so a reader never sees a line before its account. The topic is not kept for ever, because a kept topic holds one event for each key and the lines of an account would push each other out. A new reader, or one that lost its copy, first takes everything from `GET /internal/{tenantId}/export/{accounts|subscriptions}` of commerce and then follows the topic. The higher `version` wins. What a line is and how it changes is in [domain/subscription.md](domain/subscription.md).
+Accounts and lines share one topic and one key, so a reader never sees a line before its account. The topic is not kept for ever, because a kept topic holds one event for each key and the lines of an account would push each other out. A new reader, or one that lost its copy, first takes everything from `GET /internal/{tenantId}/export/{accounts|subscriptions}` of commerce and then follows the topic. The higher `version` wins. How charging uses them is in [domain/balances.md](domain/balances.md). What a line is and how it changes is in [domain/subscription.md](domain/subscription.md).
 
 Prices are net, as text. Quantities are in the smallest unit: bytes, seconds, messages. A reader never has to call commerce to understand an event.
 

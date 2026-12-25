@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The wallet cannot pay for a period, so there is no allowance. Sent once for a period",
+  "type": "object",
+  "required": [
+    "accountId",
+    "customerId",
+    "subscriptionId",
+    "itemId",
+    "offeringVersionId",
+    "offer",
+    "periodStart",
+    "periodEnd",
+    "from",
+    "to",
+    "price",
+    "currency",
+    "available"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "itemId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The offer of the line that is renewed"
+    },
+    "offeringVersionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "offer": {
+      "type": "string",
+      "description": "Its name"
+    },
+    "periodStart": {
+      "type": "string",
+      "format": "date"
+    },
+    "periodEnd": {
+      "type": "string",
+      "format": "date",
+      "description": "The day after the last one"
+    },
+    "from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "to": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "price": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,13}(\\.[0-9]{1,6})?$",
+      "description": "Gross, what the wallet would have to hold"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "available": {
+      "type": "string",
+      "pattern": "^-?[0-9]{1,13}(\\.[0-9]{1,6})?$",
+      "description": "What the wallet holds"
+    }
+  }
+}

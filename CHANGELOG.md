@@ -29,7 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - An administrator can correct the name of a staff login.
 - One trace from the browser through the gateway, the services and the brokers. Error messages name it, and an entry of the audit trail links to it.
 - Logs as JSON with one line per request. Logs and traces carry the route and never the address, and phone numbers, email addresses, SUPIs and card numbers are masked.
-- Three dashboards and ten alerts in the profile `full`, each alert with its runbook. See `docs/observability.md`.
+- Three dashboards and alerts in the profile `full`, each alert with its runbook. See `docs/observability.md`.
 - A product catalog: offers with versions, a list of checks before publishing, planned starts, a comparison of two versions, and the list of what can be sold now. A published version never changes; the database refuses it. See `docs/manual/catalog.md`.
 - The demo operators have offers from the start.
 - Customers with their accounts and contacts: create in three steps, find by name, account number or whole email address, organisations that belong to others, and a warning before the same person is created twice. See `docs/manual/customers.md`. Only a supervisor raises a credit limit.
@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Orders for new lines: a draft that keeps its numbers, the exact price now and each month before sending, every fault beside its item, a plan of tasks, and a wait for credit that a supervisor ends with a reason. See `docs/domain/orders.md`.
 - Orders finish by themselves: their steps run in turn, the network is asked before anything is sent twice, and a late command cannot undo a newer one. An order that is stuck appears in "Stuck orders" with its reason and only the repairs that fit. An order can be cancelled as long as nothing works yet, and what the network has heard is undone first. See `docs/manual/stuck-orders.md`.
 - A library that works out what usage costs, which balance pays for it and how much a session may use next, without rounding a session more often than once. See `docs/domain/rating.md`.
+- Balances: data, minutes and prepaid money of an account in one model, where every change leaves an entry and a check every hour proves the sums. Each line gets its allowance for the period, a part of it when it starts in the middle, and a prepaid account pays for the period from its wallet. See `docs/domain/balances.md`.
 
 ### Changed
 
