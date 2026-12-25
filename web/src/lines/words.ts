@@ -45,4 +45,9 @@ export const STEPS: Record<SubscriptionStepAction, string> = {
   END: 'Ended',
 }
 
+export const LEAST_DIGITS = 2
+const MOST_DIGITS = 15
+
+export const digitsOf = (typed: string | null) => (typed ?? '').replace(/\D/g, '').slice(-MOST_DIGITS)
+
 export const wordsOf = (states: Record<string, StateMap[string]>) => Object.entries(states).map(([value, state]) => ({ value, label: state?.word ?? value }))

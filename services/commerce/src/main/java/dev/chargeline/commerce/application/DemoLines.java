@@ -81,6 +81,7 @@ class DemoLines {
   DemoLines(
       DemoOperators operators,
       SubscriptionTable table,
+      OrderTable orders,
       StockTable stockTable,
       AccountTable accounts,
       CustomerTable customers,
@@ -97,6 +98,7 @@ class DemoLines {
     this.lines =
         new Subscriptions(
             table,
+            orders,
             accounts,
             offers,
             new Accounts(accounts, customers, values, transaction, audit, outbox, OPENING),

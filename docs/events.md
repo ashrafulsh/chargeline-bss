@@ -50,6 +50,7 @@ A field with `"x-sensitive": true` is shown as `***` in the list of dead letters
 | `commerce.catalog.v1` | `offering.retired` | version | its sale was stopped; the whole version again, because it replaces the event before | the same |
 | `commerce.account.v1` | `account.created`, `account.changed` | account | the whole account with number, terms, state and the name of its customer. Never a contact, a birth date or a document number | 30 days |
 | `commerce.account.v1` | `subscription.activated`, `.changed`, `.suspended`, `.resumed`, `.terminated` | account | the whole line with number, SUPI, state, restriction and offers, and the day from which the change counts | 30 days |
+| `commerce.order.v1` | `order.state-changed` | order | an order was sent, held, released or moved on, with its items and without prices. A draft has no event | 14 days |
 
 Accounts and lines share one topic and one key, so a reader never sees a line before its account. The topic is not kept for ever, because a kept topic holds one event for each key and the lines of an account would push each other out. A new reader, or one that lost its copy, first takes everything from `GET /internal/{tenantId}/export/{accounts|subscriptions}` of commerce and then follows the topic. The higher `version` wins. What a line is and how it changes is in [domain/subscription.md](domain/subscription.md).
 

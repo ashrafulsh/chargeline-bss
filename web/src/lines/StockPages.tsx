@@ -17,10 +17,7 @@ import {
 } from '../generated/commerce'
 import { usePerson } from '../session/person'
 import { asFailure, ConfirmAction, DataTable, FilterBar, PageHeader, StateView, useAddress, useFormats, type Column, type Filter, type ListAnswer } from '../ui'
-import { NUMBER_STATES, SIM_STATES, wordsOf } from './words'
-
-const LEAST_DIGITS = 2
-const MOST_DIGITS = 15
+import { digitsOf, LEAST_DIGITS, NUMBER_STATES, SIM_STATES, wordsOf } from './words'
 
 interface Kind<Row> {
   title: string
@@ -150,8 +147,6 @@ function Stock<Row extends { id: string }>({
     </>
   )
 }
-
-const digitsOf = (typed: string | null) => (typed ?? '').replace(/\D/g, '').slice(-MOST_DIGITS)
 
 const isTooShort = (typed: string | null) => Boolean(typed) && digitsOf(typed).length < LEAST_DIGITS
 

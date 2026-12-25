@@ -289,6 +289,63 @@ section + section {
 .cl-values td:last-child {
   font-weight: 600;
 }
+.cl-bill {
+  width: 100%;
+  margin-bottom: var(--cl-space-5);
+  border-collapse: collapse;
+}
+.cl-bill :is(th, td) {
+  padding-block: var(--cl-space-2);
+  border-bottom: 1px solid var(--cl-line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.cl-bill-item {
+  display: grid;
+  gap: var(--cl-space-1);
+}
+.cl-bill thead th {
+  border-color: var(--cl-ink);
+  color: var(--cl-muted);
+}
+.cl-bill :is(th, td):not(:first-child) {
+  width: 1%;
+  padding-left: var(--cl-space-4);
+  text-align: right;
+  white-space: nowrap;
+}
+.cl-bill tfoot :is(th, td) {
+  border-color: var(--cl-ink);
+  font-weight: 600;
+}
+.cl-bill-title {
+  font-weight: 600;
+}
+.cl-wide {
+  overflow-x: auto;
+}
+.cl-wide:focus-visible {
+  outline: 2px solid var(--cl-primary);
+}
+.cl-plan {
+  border-collapse: collapse;
+}
+.cl-plan :is(th, td) {
+  min-width: 120px;
+  padding: var(--cl-space-2) var(--cl-space-4) var(--cl-space-2) 0;
+  border-bottom: 1px solid var(--cl-line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+.cl-plan thead th {
+  color: var(--cl-muted);
+}
+.cl-plan td > * {
+  display: flex;
+}
 .cl-pages {
   display: flex;
   justify-content: flex-end;

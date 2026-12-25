@@ -1,4 +1,5 @@
 export interface FieldFault {
+  code?: string
   pointer: string
   detail: string
 }

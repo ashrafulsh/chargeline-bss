@@ -9,24 +9,23 @@ import {
   resumeSubscription,
   suspendSubscription,
   terminateSubscription,
-  useListSellableOfferings,
   useReadSubscription,
   withdrawTermination,
   type LineAction,
   type OfferingKind,
   type PlanChangeWhen,
-  type SellableOffering,
-  type SellablePage,
   type Subscription,
   type SubscriptionItem,
   type SuspensionReason,
 } from '../generated/commerce'
 import { usePerson } from '../session/person'
-import { asFailure, ConfirmAction, Flex, Input, OneOf, PageHeader, Select, StateView, StatusTag, useFormats, wallTime, When } from '../ui'
+import { asFailure, ConfirmAction, Flex, Input, OneOf, PageHeader, StateView, StatusTag, useFormats, wallTime, When } from '../ui'
+import { OfferSelect } from './OfferSelect'
 import { REASONS, STATES, STEPS } from './words'
 
 const COMMERCE = '/api/commerce/v1/'
 const DAY = 10
+const NO_OTHER = 'No other offer fits this line'
 
 const nameOf = ({ number, accessRef }: Subscription) => number ?? accessRef ?? 'Line without a number'
 
@@ -54,44 +53,6 @@ function useAct(line: Subscription) {
   }
 }
 
-function OfferSelect({
-  line,
-  isFitting,
-  value,
-  onChange,
-}: {
-  line: Subscription
-  isFitting: (offer: SellableOffering) => boolean
-  value: string | undefined
-  onChange: (chosen: string) => void
-}) {
-  const id = useId()
-  const { price } = useFormats()
-  const { segment } = line.account
-  const { data, error, isPending } = useListSellableOfferings<SellablePage, Error>({ channel: 'STAFF', segment, limit: 100 })
-  const costOf = ({ monthlyPrice, oneTimePrice }: SellableOffering) => {
-    const cost = monthlyPrice ?? oneTimePrice
-    if (!cost) return ''
-    return `, ${price(segment === 'CONSUMER' ? cost.gross : cost.net, data?.currency ?? 'EUR')}${monthlyPrice ? ' a month' : ' once'}`
-  }
-  const offers = (data?.items ?? []).filter(isFitting)
-  return (
-    <div className="cl-field">
-      <label htmlFor={id}>Offer</label>
-      <Select
-        id={id}
-        loading={isPending}
-        placeholder="Choose an offer"
-        value={value ?? null}
-        notFoundContent={isPending ? 'Reading the offers' : 'No other offer fits this line'}
-        options={offers.map((offer) => ({ value: offer.versionId, label: `${offer.terms.name}${costOf(offer)}` }))}
-        onChange={onChange}
-      />
-      {error ? <span className="cl-danger">The offers could not be read. {error.message}</span> : null}
-    </div>
-  )
-}
-
 function ChangePlan({ line }: { line: Subscription }) {
   const act = useAct(line)
   const { day } = useFormats()
@@ -116,7 +77,15 @@ function ChangePlan({ line }: { line: Subscription }) {
       }}
       effect={() => (
         <>
-          <OfferSelect line={line} value={offer} onChange={setOffer} isFitting={({ kind, code }) => kind === running?.kind && code !== running.code} />
+          <OfferSelect
+            segment={line.account.segment}
+            value={offer}
+            nothing={NO_OTHER}
+            isFitting={({ kind, code }) => kind === running?.kind && code !== running.code}
+            onChange={({ versionId }) => {
+              setOffer(versionId)
+            }}
+          />
           <div className="cl-field">
             <OneOf
               label="When it starts"
@@ -160,10 +129,13 @@ function AddExtra({ line }: { line: Subscription }) {
         <>
           <p>It starts now and ends when the period ends, on {day(line.account.nextCycleStart)}.</p>
           <OfferSelect
-            line={line}
+            segment={line.account.segment}
             value={offer}
-            onChange={setOffer}
+            nothing={NO_OTHER}
             isFitting={({ kind, terms }) => kind === 'ADDON' && terms.requiresCodes.includes(running?.code ?? '')}
+            onChange={({ versionId }) => {
+              setOffer(versionId)
+            }}
           />
         </>
       )}
@@ -341,12 +313,13 @@ function newestFirst(items: SubscriptionItem[]) {
 const EXTRAS: OfferingKind = 'ADDON'
 
 function Shown({ line }: { line: Subscription }) {
-  const { state, reasons, customer, account, iccid, accessRef, number, activatedAt, terminateAt, terminatedAt, items, history } = line
+  const { state, applying, reasons, customer, account, iccid, accessRef, number, activatedAt, terminateAt, terminatedAt, items, history } = line
   return (
     <>
       <PageHeader title={nameOf(line)}>
         <p className="cl-under-title">
           <StatusTag state={state} states={STATES} />
+          {applying ? <span className="cl-muted">being applied</span> : null}
           <Link to={`/console/customers/${customer.id}?tab=accounts&account=${account.id}`}>
             {customer.name}, {account.number}
           </Link>

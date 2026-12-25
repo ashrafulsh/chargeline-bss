@@ -153,3 +153,27 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 503]
 [[operations]]
 include-operation-id = "exportSubscriptions"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 503]
+
+[[operations]]
+include-operation-id = "listOrders"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "createOrder"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "replaceOrderItems"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "previewOrder"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "submitOrder"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "releaseOrder"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 412, 422, 428, 503]

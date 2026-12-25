@@ -26,6 +26,7 @@ import dev.chargeline.platform.web.Cursors;
 import dev.chargeline.platform.web.EntityTags;
 import dev.chargeline.platform.web.Idempotent;
 import dev.chargeline.platform.web.Permissions;
+import dev.chargeline.platform.web.Problems;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -40,6 +41,7 @@ class SubscriptionController implements SubscriptionsApi {
 
   private static final String LIST = "lines";
   private static final String CUSTOMER_ROLE = "customer";
+  private static final String PARTNER_ROLE = "partner-api";
 
   private final Subscriptions lines;
   private final Permissions permissions;
@@ -162,8 +164,12 @@ class SubscriptionController implements SubscriptionsApi {
     return reason;
   }
 
-  private static Person person() {
+  static Person person() {
     Caller caller = Caller.current().orElseThrow();
+    if (PARTNER_ROLE.equals(caller.role())) {
+      throw Problems.refusal(
+          HttpStatus.FORBIDDEN, "access.denied", "Partners order through the partner interface.");
+    }
     return new Person(caller.id(), isCustomer(caller) ? UUID.fromString(caller.customer()) : null);
   }
 

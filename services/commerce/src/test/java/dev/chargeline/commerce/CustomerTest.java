@@ -135,6 +135,10 @@ abstract class CustomerTest extends CatalogTest {
   }
 
   static List<ConsumerRecord<String, String>> events(UUID operator) {
+    return events(TOPIC, operator);
+  }
+
+  static List<ConsumerRecord<String, String>> events(String topic, UUID operator) {
     List<ConsumerRecord<String, String>> found = new ArrayList<>();
     try (KafkaConsumer<String, String> reader =
         new KafkaConsumer<>(
@@ -146,8 +150,8 @@ abstract class CustomerTest extends CatalogTest {
                 "value.deserializer",
                 StringDeserializer.class))) {
       List<TopicPartition> partitions =
-          reader.partitionsFor(TOPIC).stream()
-              .map(partition -> new TopicPartition(TOPIC, partition.partition()))
+          reader.partitionsFor(topic).stream()
+              .map(partition -> new TopicPartition(topic, partition.partition()))
               .toList();
       reader.assign(partitions);
       reader.seekToBeginning(partitions);

@@ -19,6 +19,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -202,6 +203,22 @@ class OfferTable {
         .query(String.class)
         .optional()
         .map(OfferTable::version);
+  }
+
+  List<OfferVersion> versions(Collection<UUID> ids) {
+    return database
+        .sql(
+            "select "
+                + WHOLE_VERSION
+                + FROM_VERSION
+                + " where v.id = any (array("
+                + "select cast(jsonb_array_elements_text(cast(? as jsonb)) as uuid)))")
+        .param(JSON.writeValueAsString(ids))
+        .query(String.class)
+        .list()
+        .stream()
+        .map(OfferTable::version)
+        .toList();
   }
 
   Optional<OfferVersion> newestVersion(UUID offering) {

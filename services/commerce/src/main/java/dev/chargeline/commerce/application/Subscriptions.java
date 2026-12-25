@@ -1,7 +1,12 @@
 package dev.chargeline.commerce.application;
 
+import dev.chargeline.commerce.application.OrderRow.Target;
+import dev.chargeline.commerce.application.OrderTable.Stamp;
 import dev.chargeline.commerce.domain.AccountState;
+import dev.chargeline.commerce.domain.Barred;
 import dev.chargeline.commerce.domain.BillingAccount;
+import dev.chargeline.commerce.domain.Decomposition;
+import dev.chargeline.commerce.domain.Decomposition.Part;
 import dev.chargeline.commerce.domain.Fault;
 import dev.chargeline.commerce.domain.LineItem;
 import dev.chargeline.commerce.domain.LineItem.Offer;
@@ -13,6 +18,10 @@ import dev.chargeline.commerce.domain.LineRules.Parts;
 import dev.chargeline.commerce.domain.LineStep;
 import dev.chargeline.commerce.domain.OfferNeeds;
 import dev.chargeline.commerce.domain.OfferVersion;
+import dev.chargeline.commerce.domain.OrderAction;
+import dev.chargeline.commerce.domain.OrderItem;
+import dev.chargeline.commerce.domain.OrderTask;
+import dev.chargeline.commerce.domain.OrderTask.State;
 import dev.chargeline.commerce.domain.SalesChannel;
 import dev.chargeline.commerce.domain.Subscription;
 import dev.chargeline.commerce.domain.SubscriptionState;
@@ -31,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -68,6 +78,10 @@ public class Subscriptions {
       return row.line();
     }
 
+    Opened confirmed(Barred barred) {
+      return new Opened(row.confirmed(barred), account, person, now);
+    }
+
     Subscription at(long version) {
       if (row.line().version() != version) {
         throw new LineRefused(Reason.CHANGED);
@@ -87,6 +101,7 @@ public class Subscriptions {
   private static final String DIRECT = "direct";
 
   private final SubscriptionTable table;
+  private final OrderTable orders;
   private final AccountTable accountTable;
   private final OfferTable offers;
   private final Accounts accounts;
@@ -99,6 +114,7 @@ public class Subscriptions {
 
   Subscriptions(
       SubscriptionTable table,
+      OrderTable orders,
       AccountTable accountTable,
       OfferTable offers,
       Accounts accounts,
@@ -109,6 +125,7 @@ public class Subscriptions {
       Clock clock,
       @Value("${chargeline.activation:}") String activation) {
     this.table = table;
+    this.orders = orders;
     this.accountTable = accountTable;
     this.offers = offers;
     this.accounts = accounts;
@@ -224,21 +241,86 @@ public class Subscriptions {
   }
 
   public LineView suspend(UUID id, long version, SuspensionReason reason, Person person) {
-    requireTheSwitch();
-    return transaction.execute(
-        status -> {
-          Opened line = openAlone(id, person);
-          return done(line, "subscription.suspend", List.of(line.at(version).suspend(reason)));
-        });
+    return changeState(
+        id,
+        version,
+        "subscription.suspend",
+        new Target(reason, null),
+        line -> line.suspend(reason),
+        person);
   }
 
   public LineView resume(UUID id, long version, SuspensionReason reason, Person person) {
-    requireTheSwitch();
+    return changeState(
+        id,
+        version,
+        "subscription.resume",
+        new Target(null, reason),
+        line -> line.resume(reason),
+        person);
+  }
+
+  private LineView changeState(
+      UUID id,
+      long version,
+      String action,
+      Target target,
+      Function<Subscription, LineStep> change,
+      Person person) {
     return transaction.execute(
         status -> {
           Opened line = openAlone(id, person);
-          return done(line, "subscription.resume", List.of(line.at(version).resume(reason)));
+          LineStep step = change.apply(line.at(version));
+          boolean direct = activation.equals(DIRECT);
+          orderTheState(line, target, direct);
+          if (direct) {
+            Barred barred = step.after().wantedInTheNetwork();
+            table.confirm(id, barred);
+            line = line.confirmed(barred);
+          }
+          return done(line, action, List.of(step));
         });
+  }
+
+  private void orderTheState(Opened line, Target target, boolean finished) {
+    Instant now = line.now();
+    UUID order = Uuid7.at(now);
+    OrderItem item =
+        new OrderItem(
+            Uuid7.at(now),
+            OrderAction.SET_STATE,
+            null,
+            line.line().id(),
+            OrderItem.NO_PARTS,
+            OrderItem.Start.NOW,
+            null);
+    Person person = line.person();
+    orders.insertStateOrder(
+        order,
+        line.row(),
+        item,
+        target,
+        new Stamp(person.channel(), person.staff(), now),
+        finished);
+    orders.insertTasks(
+        order,
+        Decomposition.of(
+                List.of(new Part(item.id(), item.action(), null, false, null)), () -> Uuid7.at(now))
+            .stream()
+            .map(task -> applied(task, finished))
+            .toList(),
+        now);
+    outbox.publish(Orders.TOPIC, List.of(OrderEvent.of(orders.order(order).orElseThrow())));
+  }
+
+  private static OrderTask applied(OrderTask task, boolean finished) {
+    State state =
+        switch (task.kind()) {
+          case APPLY_STATE -> State.DONE;
+          case NETWORK_SET_STATE -> finished ? State.DONE : State.READY;
+          default -> finished ? State.DONE : task.state();
+        };
+    return new OrderTask(task.id(), task.itemId(), task.kind(), state, task.dependsOn());
   }
 
   public LineView terminate(UUID id, long version, LocalDate lastDay, Person person) {

@@ -40,7 +40,8 @@ final class LineBodies {
 
   static SubscriptionEntry entry(LineRow row, Instant now) {
     var line = row.line();
-    return new SubscriptionEntry(line.id(), state(line.state()), reasons(line.reasons()))
+    return new SubscriptionEntry(
+            line.id(), state(line.state()), reasons(line.reasons()), row.isApplying())
         .number(row.resources().number())
         .accessRef(row.resources().accessRef())
         .offer(
@@ -60,6 +61,7 @@ final class LineBodies {
             state(line.state()),
             reasons(line.reasons()),
             same(Restriction.class, line.restriction()),
+            view.row().isApplying(),
             account(view.account(), now),
             new LineCustomer(view.account().customerId(), view.account().customerName()),
             line.items().stream().map(LineBodies::item).toList(),
@@ -109,7 +111,7 @@ final class LineBodies {
     return same(SubscriptionState.class, state);
   }
 
-  private static LineAccount account(BillingAccount account, Instant now) {
+  static LineAccount account(BillingAccount account, Instant now) {
     return new LineAccount(
         account.id(),
         account.number(),

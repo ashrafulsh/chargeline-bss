@@ -38,6 +38,13 @@ class CustomerRulesTest {
   }
 
   @ParameterizedTest
+  @CsvSource({"2009-01-16, true", "2009-01-17, false", ", false"})
+  void aPersonIsOfAgeFromTheEighteenthBirthdayOnAndACompanyAlways(LocalDate born, boolean ofAge) {
+    assertThat(CustomerRules.isOfAge(INDIVIDUAL, born, TODAY)).isEqualTo(ofAge);
+    assertThat(CustomerRules.isOfAge(ORGANISATION, born, TODAY)).isTrue();
+  }
+
+  @ParameterizedTest
   @CsvSource({
     ", true",
     "1900-01-01, true",

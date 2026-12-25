@@ -140,6 +140,11 @@ public final class CustomerRules {
         "A person is billed afterwards from the age of 18 on. Open a prepaid account.");
   }
 
+  public static boolean isOfAge(CustomerKind kind, LocalDate birthDate, LocalDate today) {
+    return kind == CustomerKind.ORGANISATION
+        || (birthDate != null && !birthDate.plusYears(FULL_AGE).isAfter(today));
+  }
+
   public void account(AccountTerms terms, String place) {
     refuse(
         terms.cycleDay() < 1 || terms.cycleDay() > 31,

@@ -19,6 +19,7 @@ const MIRAS: Subscription = {
   state: 'ACTIVE',
   reasons: [],
   restriction: 'NONE',
+  applying: false,
   number: '+9995550100',
   iccid: '899990000000000017',
   account: {
@@ -127,6 +128,17 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   server.mockReset()
+})
+
+test('a line the network has not caught up with says so', async () => {
+  answers[`GET ${LINE}`] = [200, { ...MIRAS, applying: true }]
+  open('/console/subscriptions/s-1')
+  expect(await screen.findByText('being applied')).toBeTruthy()
+  cleanup()
+  answers[`GET ${LINE}`] = [200, MIRAS]
+  open('/console/subscriptions/s-1')
+  await screen.findByRole('heading', { level: 1 })
+  expect(screen.queryByText('being applied')).toBeNull()
 })
 
 test('a line shows its state, its offers and who did what', async () => {
@@ -304,10 +316,14 @@ test('the lines of an account stand under it and lead to their page', async () =
     createdAt: '2026-10-01T08:00:00Z',
   }
   answers[`GET ${API}/customers/c-1`] = [200, mira]
-  answers[`GET ${API}/subscriptions?accountId=a-1`] = [200, { items: [{ id: 's-1', state: 'ACTIVE', reasons: [], number: '+9995550100', offer: 'Field 20' }] }]
+  answers[`GET ${API}/subscriptions?accountId=a-1`] = [
+    200,
+    { items: [{ id: 's-1', state: 'ACTIVE', reasons: [], applying: true, number: '+9995550100', offer: 'Field 20' }] },
+  ]
   open('/console/customers/c-1?tab=accounts')
   const row = await screen.findByRole('row', { name: /\+9995550100/ })
   expect(row.textContent).toMatch(/Field 20.*Active/)
+  expect(row.textContent).toContain('being applied')
   await userEvent.click(within(row).getByRole('link'))
   expect(await screen.findByRole('heading', { level: 1, name: '+9995550100' })).toBeTruthy()
   cleanup()

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.Nulls;
 import dev.chargeline.commerce.application.Accounts;
 import dev.chargeline.commerce.application.Catalog;
 import dev.chargeline.commerce.application.LineKeeper;
+import dev.chargeline.commerce.application.Orders;
 import dev.chargeline.commerce.application.TaxDisplay;
 import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.web.TenantKeys;
@@ -35,6 +36,11 @@ class CommerceConfiguration {
   @Bean
   EventTopic accountTopic() {
     return Accounts.TOPIC;
+  }
+
+  @Bean
+  EventTopic orderTopic() {
+    return Orders.TOPIC;
   }
 
   @Bean

@@ -1,4 +1,4 @@
-import type { CustomerMatch, LineLeft, Problem } from '../generated/commerce'
+import type { CustomerMatch, LineLeft, OrderPrice, PhoneNumber, Problem } from '../generated/commerce'
 import { wayToLogin } from '../session/address'
 import type { Failure, FieldFault } from '../ui'
 
@@ -6,6 +6,9 @@ interface ProblemWithDetails extends Problem {
   errors?: FieldFault[]
   matches?: CustomerMatch[]
   lines?: LineLeft[]
+  numbers?: PhoneNumber[]
+  shown?: OrderPrice
+  orderId?: string
 }
 
 const TIME_LIMIT = 10_000
@@ -17,6 +20,9 @@ export class RequestFailed extends Error implements Failure {
   readonly faults: FieldFault[] | undefined
   readonly matches: CustomerMatch[] | undefined
   readonly lines: LineLeft[] | undefined
+  readonly numbers: PhoneNumber[] | undefined
+  readonly shown: OrderPrice | undefined
+  readonly orderId: string | undefined
 
   constructor(message: string, problem?: ProblemWithDetails) {
     super(message)
@@ -25,6 +31,9 @@ export class RequestFailed extends Error implements Failure {
     this.faults = problem?.errors
     this.matches = problem?.matches
     this.lines = problem?.lines
+    this.numbers = problem?.numbers
+    this.shown = problem?.shown
+    this.orderId = problem?.orderId
   }
 }
 

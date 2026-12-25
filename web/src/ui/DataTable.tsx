@@ -25,7 +25,7 @@ export type Column<Row> = ColumnBase &
     | { type: 'text'; value: (row: Row) => string | null | undefined; to?: (row: Row) => string | undefined }
     | { type: 'time' | 'id'; value: (row: Row) => string | null | undefined }
     | { type: 'amount'; value: (row: Row) => Money | null | undefined }
-    | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap }
+    | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap; note?: (row: Row) => string | undefined }
   )
 
 export interface ListAnswer<Row> {
@@ -85,8 +85,17 @@ function cell<Row>(column: Column<Row>, row: Row): ReactNode {
       return <When at={value} plain />
     case 'id':
       return <IdText id={value} />
-    case 'state':
-      return <StatusTag state={value} states={column.states} />
+    case 'state': {
+      const tag = <StatusTag state={value} states={column.states} />
+      const note = column.note?.(row)
+      return note ? (
+        <>
+          {tag} <span className="cl-muted">{note}</span>
+        </>
+      ) : (
+        tag
+      )
+    }
     case 'text': {
       const to = column.to?.(row)
       return (

@@ -1,5 +1,6 @@
 package dev.chargeline.commerce.application;
 
+import dev.chargeline.commerce.domain.Barred;
 import dev.chargeline.commerce.domain.LineItem;
 import dev.chargeline.commerce.domain.LineStep;
 import dev.chargeline.commerce.domain.Subscription;
@@ -7,6 +8,7 @@ import dev.chargeline.platform.core.TenantContext;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,6 +49,7 @@ class SubscriptionTable {
               join product_offering o on o.tenant_id = v.tenant_id and o.id = v.offering_id
              where i.tenant_id = s.tenant_id and i.subscription_id = s.id
                and (i.to_at is null or i.to_at > :since or i.to_at = s.terminated_at))),
+        'barred', s.net_barred,
         'resources', jsonb_build_object(
           'numberId', s.msisdn_id, 'number', m.number, 'simId', s.sim_card_id, 'iccid', c.iccid,
           'supi', c.supi, 'accessRef', s.access_ref))
@@ -67,11 +70,39 @@ class SubscriptionTable {
 
   Optional<LineRow> lineToChange(UUID id, Instant now) {
     return database
-        .sql("select id from subscription where id = ? for update")
+        .sql("select id from subscription where id = ? for no key update")
         .param(id)
         .query(UUID.class)
         .optional()
         .flatMap(found -> line(found, now));
+  }
+
+  void lock(Collection<UUID> lines) {
+    database
+        .sql(
+            """
+            select id from subscription
+             where id = any (
+                     array(select cast(jsonb_array_elements_text(cast(? as jsonb)) as uuid)))
+             order by id
+               for no key update
+            """)
+        .param(OfferTable.JSON.writeValueAsString(lines))
+        .query(row -> {});
+  }
+
+  void confirm(UUID line, Barred barred) {
+    database
+        .sql(
+            """
+            update subscription
+               set sent_seq = sent_seq + 1, sent_barred = :barred,
+                   net_seq = sent_seq + 1, net_barred = :barred
+             where id = :line
+            """)
+        .param("barred", barred.name())
+        .param("line", line)
+        .update();
   }
 
   List<LineRow> page(UUID account, UUID after, int size, Instant now) {

@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Birth dates, document numbers and contacts are encrypted with a key for each operator. A supervisor shows a value with a reason, and the audit trail keeps who did. See `docs/security/encryption.md`.
 - The personal data of a closed customer can be erased. `docs/security/data-inventory.md` lists every personal field and its copies.
 - Lines with their offers, states and history; plan changes now or with the next period, extras, suspensions with separate reasons, and ends that can be taken back. Stock of phone numbers and SIM cards with CSV import. See `docs/domain/subscription.md`.
+- Orders for new lines: a draft that keeps its numbers, the exact price now and each month before sending, every fault beside its item, a plan of tasks, and a wait for credit that a supervisor ends with a reason. See `docs/domain/orders.md`.
 
 ### Changed
 

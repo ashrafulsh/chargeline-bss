@@ -17,6 +17,9 @@ Every field about a person, why it is there, how long it stays and what an erasu
 | `subscription.suspension_reasons`, `restriction` | why a line is blocked: the customer's wish, suspected fraud or an unpaid bill | row level security | while the line exists; each step also in `subscription_status_history` | stays; the same |
 | `msisdn.reserved_by`, `subscription_status_history.actor` | who holds a number, who did a step. The username of a member of staff; empty when the customer did it | row level security | 30 minutes; while the line exists | not a customer |
 | `subscription.access_ref` | the fixed connection of a line | row level security | while the line exists | stays; the same |
+| `product_order`, `product_order_item`, `order_task` | what the customer ordered, at which price and how far it is | row level security | a draft 7 days, a sent order while the account exists | stays; the order leads to a customer without a name |
+| `product_order.created_by`, `sim_card.reserved_by` | who began an order or holds a card. The username of a member of staff; empty when the customer did it | row level security | with the order; 30 minutes | not a customer |
+| `account_receivable_view` | what an account owes, a copy from billing for the credit check | row level security | while the account exists | stays; the same |
 
 Account number, cycle day, terms, limit and risk belong to the account and stay, because bills refer to them.
 

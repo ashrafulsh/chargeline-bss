@@ -74,8 +74,16 @@ export const routes: RouteObject[] = [
                 ],
               },
               {
+                element: <Needs permission="order.read" />,
+                children: [
+                  { path: '/console/orders', lazy: async () => ({ Component: (await import('./orders/OrdersPage')).OrdersPage }) },
+                  { path: '/console/orders/:id', lazy: async () => ({ Component: (await import('./orders/OrderPage')).OrderPage }) },
+                ],
+              },
+              {
                 element: <Needs permission="order.create" />,
                 children: [
+                  { path: '/console/orders/new', lazy: async () => ({ Component: (await import('./orders/NewOrderPage')).NewOrderPage }) },
                   { path: '/console/resources/numbers', lazy: async () => ({ Component: (await import('./lines/StockPages')).NumbersPage }) },
                   { path: '/console/resources/sims', lazy: async () => ({ Component: (await import('./lines/StockPages')).SimsPage }) },
                 ],
