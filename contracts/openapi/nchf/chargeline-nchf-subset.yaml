@@ -1,0 +1,248 @@
+openapi: 3.0.3
+info:
+  title: Chargeline network port
+  version: 0.1.0
+  description: >-
+    The part of converged charging that Chargeline answers. Written for this project; names and required fields
+    follow 3GPP TS 32.291. Fields that are not listed here are accepted and ignored.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /nchf-convergedcharging/v3
+security:
+  - networkFunction: [nchf-convergedcharging]
+tags:
+  - name: Charging
+    description: Sessions and one time events of the network
+paths:
+  /chargingdata:
+    post:
+      tags: [Charging]
+      operationId: createChargingData
+      summary: Open a session with its first quota, or charge a one time event
+      requestBody: { $ref: "#/components/requestBodies/Report" }
+      responses:
+        "201":
+          description: The session with its first grants
+          headers:
+            Location:
+              description: Where updates and the release of this session go
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChargingDataResponse" }
+        "400": { $ref: "#/components/responses/Refused" }
+        "401": { $ref: "#/components/responses/Refused" }
+        "403": { $ref: "#/components/responses/Refused" }
+        "404": { $ref: "#/components/responses/Refused" }
+        "413": { $ref: "#/components/responses/Refused" }
+        "415": { $ref: "#/components/responses/Refused" }
+        "429": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Refused" }
+  /chargingdata/{ChargingDataRef}/update:
+    parameters:
+      - { $ref: "#/components/parameters/ChargingDataRef" }
+    post:
+      tags: [Charging]
+      operationId: updateChargingData
+      summary: Report what was used and ask for more
+      requestBody: { $ref: "#/components/requestBodies/Report" }
+      responses:
+        "200":
+          description: One result for each rating group of the request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChargingDataResponse" }
+        "400": { $ref: "#/components/responses/Refused" }
+        "401": { $ref: "#/components/responses/Refused" }
+        "403": { $ref: "#/components/responses/Refused" }
+        "404": { $ref: "#/components/responses/Refused" }
+        "413": { $ref: "#/components/responses/Refused" }
+        "415": { $ref: "#/components/responses/Refused" }
+        "429": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Refused" }
+  /chargingdata/{ChargingDataRef}/release:
+    parameters:
+      - { $ref: "#/components/parameters/ChargingDataRef" }
+    post:
+      tags: [Charging]
+      operationId: releaseChargingData
+      summary: Report the last use and end the session
+      requestBody: { $ref: "#/components/requestBodies/Report" }
+      responses:
+        "204":
+          description: The session has ended and holds nothing any more
+        "400": { $ref: "#/components/responses/Refused" }
+        "401": { $ref: "#/components/responses/Refused" }
+        "403": { $ref: "#/components/responses/Refused" }
+        "404": { $ref: "#/components/responses/Refused" }
+        "413": { $ref: "#/components/responses/Refused" }
+        "415": { $ref: "#/components/responses/Refused" }
+        "429": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Refused" }
+components:
+  securitySchemes:
+    networkFunction:
+      type: oauth2
+      description: Client credentials together with the client certificate that is registered for this client
+      flows:
+        clientCredentials:
+          tokenUrl: /realms/chargeline/protocol/openid-connect/token
+          scopes:
+            nchf-convergedcharging: Ask for quota and report use
+  parameters:
+    ChargingDataRef:
+      name: ChargingDataRef
+      in: path
+      required: true
+      description: The id of the session. An unknown UUID opens a session under that id
+      schema: { type: string, maxLength: 64 }
+  requestBodies:
+    Report:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ChargingDataRequest" }
+  responses:
+    Refused:
+      description: Refused, with the reason in `cause`
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+  schemas:
+    ChargingDataRequest:
+      type: object
+      required: [nfConsumerIdentification, invocationTimeStamp, invocationSequenceNumber]
+      properties:
+        subscriberIdentifier: { type: string, minLength: 1, maxLength: 140, example: imsi-999700000000101 }
+        tenantIdentifier: { type: string, maxLength: 60 }
+        chargingId: { $ref: "#/components/schemas/ChargingId" }
+        nfConsumerIdentification: { $ref: "#/components/schemas/NFIdentification" }
+        invocationTimeStamp: { type: string, format: date-time }
+        invocationSequenceNumber: { type: integer, format: int64, minimum: 0, maximum: 4294967295 }
+        retransmissionIndicator: { type: boolean }
+        oneTimeEvent: { type: boolean }
+        oneTimeEventType: { type: string, enum: [IEC, PEC] }
+        notifyUri: { type: string, format: uri, maxLength: 300 }
+        multipleUnitUsage:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/MultipleUnitUsage" }
+        pDUSessionChargingInformation: { $ref: "#/components/schemas/PDUSessionChargingInformation" }
+    ChargingId:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 4294967295
+    PDUSessionChargingInformation:
+      type: object
+      description: An SMF gives the charging id here and not at the top
+      properties:
+        chargingId: { $ref: "#/components/schemas/ChargingId" }
+        sMFchargingId: { type: string, minLength: 1, maxLength: 60 }
+    NFIdentification:
+      type: object
+      required: [nodeFunctionality]
+      properties:
+        nFName: { type: string, format: uuid }
+        nodeFunctionality: { type: string, maxLength: 40, example: SMF }
+    MultipleUnitUsage:
+      type: object
+      required: [ratingGroup]
+      properties:
+        ratingGroup: { type: integer, format: int64, minimum: 0, maximum: 4294967295 }
+        requestedUnit: { $ref: "#/components/schemas/RequestedUnit" }
+        usedUnitContainer:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/UsedUnitContainer" }
+    RequestedUnit:
+      type: object
+      description: Empty means that Chargeline chooses the amount
+      properties:
+        time: { $ref: "#/components/schemas/Seconds" }
+        totalVolume: { $ref: "#/components/schemas/Units" }
+        uplinkVolume: { $ref: "#/components/schemas/Units" }
+        downlinkVolume: { $ref: "#/components/schemas/Units" }
+        serviceSpecificUnits: { $ref: "#/components/schemas/Units" }
+    UsedUnitContainer:
+      type: object
+      required: [localSequenceNumber]
+      properties:
+        localSequenceNumber: { type: integer, format: int64, minimum: 0 }
+        triggerTimestamp: { type: string, format: date-time }
+        time: { $ref: "#/components/schemas/Seconds" }
+        totalVolume: { $ref: "#/components/schemas/Units" }
+        uplinkVolume: { $ref: "#/components/schemas/Units" }
+        downlinkVolume: { $ref: "#/components/schemas/Units" }
+        serviceSpecificUnits: { $ref: "#/components/schemas/Units" }
+    Seconds: { type: integer, format: int64, minimum: 0, maximum: 4294967295 }
+    Units:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740992
+    ChargingDataResponse:
+      type: object
+      required: [invocationTimeStamp, invocationSequenceNumber]
+      properties:
+        invocationTimeStamp: { type: string, format: date-time }
+        invocationSequenceNumber: { type: integer, format: int64, minimum: 0, maximum: 4294967295 }
+        invocationResult: { $ref: "#/components/schemas/InvocationResult" }
+        multipleUnitInformation:
+          type: array
+          items: { $ref: "#/components/schemas/MultipleUnitInformation" }
+    InvocationResult:
+      type: object
+      properties:
+        failureHandling: { type: string, enum: [CONTINUE, RETRY_AND_TERMINATE] }
+    MultipleUnitInformation:
+      type: object
+      required: [ratingGroup]
+      properties:
+        ratingGroup: { type: integer, format: int64, minimum: 0, maximum: 4294967295 }
+        resultCode:
+          type: string
+          enum: [SUCCESS, END_USER_SERVICE_DENIED, QUOTA_MANAGEMENT_NOT_APPLICABLE, QUOTA_LIMIT_REACHED, RATING_FAILED]
+        grantedUnit: { $ref: "#/components/schemas/GrantedUnit" }
+        validityTime: { type: integer, minimum: 1, maximum: 3600 }
+        quotaHoldingTime: { type: integer, minimum: 1 }
+        timeQuotaThreshold: { type: integer, minimum: 0 }
+        volumeQuotaThreshold: { $ref: "#/components/schemas/Units" }
+        finalUnitIndication: { $ref: "#/components/schemas/FinalUnitIndication" }
+    GrantedUnit:
+      type: object
+      properties:
+        time: { $ref: "#/components/schemas/Seconds" }
+        totalVolume: { $ref: "#/components/schemas/Units" }
+        serviceSpecificUnits: { $ref: "#/components/schemas/Units" }
+    FinalUnitIndication:
+      type: object
+      required: [finalUnitAction]
+      properties:
+        finalUnitAction: { type: string, enum: [TERMINATE, REDIRECT] }
+        redirectServer: { $ref: "#/components/schemas/RedirectServer" }
+    RedirectServer:
+      type: object
+      required: [redirectAddressType, redirectServerAddress]
+      properties:
+        redirectAddressType: { type: string, enum: [URL] }
+        redirectServerAddress: { type: string }
+    ProblemDetails:
+      type: object
+      required: [status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        cause:
+          type: string
+          enum:
+            - CHARGING_FAILED
+            - USER_UNKNOWN
+            - QUOTA_LIMIT_REACHED
+            - END_USER_REQUEST_REJECTED
+            - RESOURCE_URI_STRUCTURE_NOT_FOUND
+            - NF_SERVICE_CONGESTION_RISK
