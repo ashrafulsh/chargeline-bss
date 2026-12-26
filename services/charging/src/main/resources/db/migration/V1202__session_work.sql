@@ -1,5 +1,6 @@
 create function move_buckets(movements jsonb, out moved int, out stops_at_its_limit uuid)
-language sql set search_path = public, pg_temp as $$
+language sql set search_path = public, pg_temp
+set plan_cache_mode = force_generic_plan as $$
   with booked as (
     insert into balance_entry
       (tenant_id, bucket_id, kind, d_granted, d_used, d_reserved, ref_type, ref_id)
@@ -28,7 +29,8 @@ language sql set search_path = public, pg_temp as $$
 $$;
 
 create function record_charges(charges jsonb) returns void
-language sql set search_path = public, pg_temp as $$
+language sql set search_path = public, pg_temp
+set plan_cache_mode = force_generic_plan as $$
   insert into charge (id, tenant_id, source, source_ref, match_id, rating_version, account_id,
     subscription_id, rating_group, event_start, event_end, units, allowance_units, money_units,
     billed_units, net, tax, gross, currency, offering_version_id, tax_category, period_start,
@@ -47,7 +49,8 @@ language sql set search_path = public, pg_temp as $$
 $$;
 
 create function record_unfunded(unfunded jsonb) returns void
-language sql set search_path = public, pg_temp as $$
+language sql set search_path = public, pg_temp
+set plan_cache_mode = force_generic_plan as $$
   insert into unfunded_usage (id, tenant_id, reason, session_id, match_id, account_id,
     subscriber_token, rating_group, units, value_at_list, source_ref, at)
   select u.id, current_setting('app.tenant_id')::uuid, u.reason, u."sessionId", u."matchId",
@@ -71,11 +74,13 @@ create function session_scene(
   since timestamptz,
   now_is timestamptz
 ) returns jsonb
-language plpgsql set search_path = public, pg_temp as $$
+language plpgsql set search_path = public, pg_temp
+set plan_cache_mode = force_generic_plan as $$
 declare
   known charging_session;
   line charged_subscription;
   account charging_account;
+  owner uuid;
 begin
   perform set_config('lock_timeout', '250ms', true);
 
@@ -102,7 +107,8 @@ begin
 
   select * into account from charging_account where id = line.account_id for update;
   select * into known from charging_session where id = asked_session;
-  select * into line from charged_subscription where id = coalesce(known.subscription_id, line.id);
+  owner := coalesce(known.subscription_id, line.id);
+  select * into line from charged_subscription where id = owner;
   if line.account_id <> account.id then
     raise exception 'the session belongs to another account now' using errcode = '55P03';
   end if;
@@ -173,7 +179,8 @@ end
 $$;
 
 create function session_write(outcome jsonb) returns void
-language plpgsql set search_path = public, pg_temp as $$
+language plpgsql set search_path = public, pg_temp
+set plan_cache_mode = force_generic_plan as $$
 declare
   asker uuid := current_setting('app.tenant_id')::uuid;
   stopped uuid;
@@ -205,7 +212,8 @@ begin
   if jsonb_array_length(outcome -> 'ended') > 0 then
     update reservation r set state = e.state
       from jsonb_to_recordset(outcome -> 'ended') as e (id uuid, state text)
-     where r.id = e.id and r.state = 'ACTIVE';
+     where r.session_id = (outcome -> 'session' ->> 'id')::uuid and r.id = e.id
+       and r.state = 'ACTIVE';
   end if;
 
   if jsonb_array_length(outcome -> 'reserved') > 0 then

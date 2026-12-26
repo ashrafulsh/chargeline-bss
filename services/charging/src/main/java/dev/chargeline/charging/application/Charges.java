@@ -104,7 +104,7 @@ public class Charges {
         .sql("select record_charges(cast(? as jsonb))::text")
         .param(Json.text(charges))
         .query((row, number) -> number)
-        .list();
+        .single();
     outbox.publish(TOPIC, messages(account, charges));
   }
 

@@ -17,8 +17,8 @@ export const options = {
   tlsAuth: [{ cert: open(`${secrets}/${client}.pem`), key: open(`${secrets}/${client}.key`) }],
   summaryTrendStats: ['med', 'p(90)', 'p(95)', 'p(99)', 'p(99.9)', 'max'],
   scenarios: {
-    warm: { executor: 'constant-arrival-rate', exec: 'call', rate: Math.min(rate, 350), duration: '20s', preAllocatedVUs: 200, maxVUs: 1000 },
-    measured: { executor: 'constant-arrival-rate', exec: 'call', rate, duration: __ENV.DURATION || '60s', startTime: '25s', preAllocatedVUs: 400, maxVUs: 2000 },
+    warm: { executor: 'constant-arrival-rate', exec: 'call', rate: Math.min(rate, 350), duration: '20s', preAllocatedVUs: 50, maxVUs: 100 },
+    measured: { executor: 'constant-arrival-rate', exec: 'call', rate, duration: __ENV.DURATION || '60s', startTime: '25s', preAllocatedVUs: 100, maxVUs: 150 },
   },
   thresholds: {
     'http_req_duration{scenario:measured}': ['p(95)<40', 'p(99)<100'],

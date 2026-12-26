@@ -374,6 +374,20 @@ class SessionRulesIT extends NetworkTest {
   }
 
   @Test
+  void aContainerThatComesWithTheNextReportAgainIsBookedOnce() {
+    UUID line = lineWith("0.00", 100, false, "0");
+    Reply created = open(line);
+    update(created, asking(using(report(2), 10, 1, MIB), 10));
+
+    Reply next = update(created, asking(using(using(report(3), 10, 1, MIB), 10, 2, MIB), 10));
+
+    assertThat(next.status()).isEqualTo(200);
+    assertThat(allowance(line)).startsWith("2097152 10485760 ");
+    assertThat(sent("charge.recorded")).hasSize(2);
+    everythingAddsUp();
+  }
+
+  @Test
   void theSameReportTenTimesAtOnceHasOneEffect() {
     UUID line = lineWith("0.00", 100, false, "0");
     Reply created = open(line);
@@ -434,24 +448,30 @@ class SessionRulesIT extends NetworkTest {
         lock.setObject(1, accountOf(line));
         lock.execute();
       }
+      List<Future<Integer>> reads = new ArrayList<>();
       List<Future<Reply>> waiting = new ArrayList<>();
       for (int call = 0; call < 40; call++) {
         waiting.add(calls.submit(() -> update(created, using(report(2), 10, 1, MIB))));
       }
-      long end = System.nanoTime() + java.time.Duration.ofSeconds(4).toNanos();
-      while (waiting.stream().filter(Future::isDone).count() < 24 && System.nanoTime() < end) {
-        Thread.sleep(20);
+      int most = 0;
+      while (!waiting.stream().allMatch(Future::isDone)) {
+        most =
+            Math.max(
+                most,
+                owner()
+                    .queryForObject(
+                        "select count(*) from pg_stat_activity where datname = 'charging'"
+                            + " and wait_event_type = 'Lock' and query like '%session_scene%'"
+                            + " and query not like '%pg_stat_activity%'",
+                        Integer.class));
+        if (most > 0 && reads.isEmpty()) {
+          reads.add(calls.submit(() -> readsBalancesOf(accountOf(other))));
+        }
       }
 
-      assertThat(waiting).filteredOn(Future::isDone).hasSize(24);
-      client
-          .get()
-          .uri("/api/charging/v1/accounts/" + accountOf(other) + "/balances")
-          .headers(
-              headers -> headers.setBearerAuth(LocalServices.identity().staff(operator, "agent")))
-          .exchange()
-          .expectStatus()
-          .isOk();
+      assertThat(most).as("calls that hold a connection").isBetween(1, 16);
+      assertThat(reads).hasSize(1);
+      assertThat(reads.getFirst().get()).isEqualTo(200);
       for (var reply : waiting) {
         assertThat(reply.get().status()).isEqualTo(429);
         assertThat(reply.get().cause()).isEqualTo("NF_SERVICE_CONGESTION_RISK");
@@ -461,6 +481,19 @@ class SessionRulesIT extends NetworkTest {
 
     assertThat(update(created, using(report(2), 10, 1, MIB)).status()).isEqualTo(200);
     everythingAddsUp();
+  }
+
+  private int readsBalancesOf(UUID account) {
+    return client
+        .get()
+        .uri("/api/charging/v1/accounts/" + account + "/balances")
+        .headers(
+            headers -> headers.setBearerAuth(LocalServices.identity().staff(operator, "agent")))
+        .exchange()
+        .expectBody()
+        .returnResult()
+        .getStatus()
+        .value();
   }
 
   private Reply answered(Reply created, ObjectNode report) {

@@ -92,7 +92,7 @@ class SessionTable {
         .sql("select session_write(cast(? as jsonb))::text")
         .param(Json.text(outcome))
         .query((row, number) -> number)
-        .list();
+        .single();
   }
 
   void keep(List<Unfunded> unfunded) {
@@ -100,6 +100,6 @@ class SessionTable {
         .sql("select record_unfunded(cast(? as jsonb))::text")
         .param(Json.text(unfunded))
         .query((row, number) -> number)
-        .list();
+        .single();
   }
 }

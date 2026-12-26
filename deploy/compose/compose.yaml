@@ -84,7 +84,7 @@ services:
     <<: *service
     image: chargeline/charging:local
     profiles: [core, full]
-    mem_limit: 640m
+    mem_limit: 768m
     ports: ["127.0.0.1:21002:21002", "127.0.0.1:21003:21003"]
     networks: [inside, outside]
     environment:
@@ -96,6 +96,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
+      JAVA_TOOL_OPTIONS: -XX:+UseG1GC -XX:MaxGCPauseMillis=50
       NCHF_ENABLED: "true"
       NCHF_ADDRESS: 0.0.0.0
       NCHF_CERTIFICATE: file:/run/secrets/network-port.pem
@@ -205,7 +206,7 @@ services:
     shm_size: 128m
     ports: ["127.0.0.1:21010:5432"]
     networks: [inside]
-    command: [postgres, -c, shared_buffers=192MB, -c, max_connections=200, -c, password_encryption=scram-sha-256]
+    command: [postgres, -c, shared_buffers=192MB, -c, max_connections=200, -c, max_locks_per_transaction=256, -c, password_encryption=scram-sha-256]
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
