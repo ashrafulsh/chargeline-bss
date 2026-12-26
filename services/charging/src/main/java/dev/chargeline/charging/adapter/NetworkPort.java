@@ -5,6 +5,8 @@ import dev.chargeline.platform.web.NetworkCallers;
 import dev.chargeline.platform.web.Problems;
 import dev.chargeline.platform.web.TenantKeys;
 import dev.chargeline.platform.web.TokenGate;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -17,6 +19,7 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.LongStream;
 import org.apache.catalina.connector.Connector;
 import org.apache.coyote.http11.Http11NioProtocol;
 import org.apache.coyote.http2.Http2Protocol;
@@ -61,6 +64,10 @@ class NetworkPort {
   private static final int HEADER_BYTES = 16 * 1024;
   private static final Duration IDLE = Duration.ofMinutes(5);
   private static final Duration SLOW = Duration.ofSeconds(5);
+  private static final Duration[] STEPS =
+      LongStream.of(10, 25, 50, 75, 100, 200, 400, 1_000, 5_000)
+          .mapToObj(Duration::ofMillis)
+          .toArray(Duration[]::new);
 
   @Bean
   WebServerFactoryCustomizer<TomcatServletWebServerFactory> networkConnector(
@@ -71,7 +78,8 @@ class NetworkPort {
 
   @Bean
   @Order(Ordered.HIGHEST_PRECEDENCE)
-  OncePerRequestFilter eachPortHasItsPaths(Settings settings, JsonMapper json) {
+  OncePerRequestFilter eachPortHasItsPaths(
+      Settings settings, JsonMapper json, MeterRegistry metrics) {
     Semaphore turns = new Semaphore(settings.atOnce());
     return new OncePerRequestFilter() {
       @Override
@@ -82,9 +90,26 @@ class NetworkPort {
         if (networkPath != (request.getLocalPort() == settings.port())) {
           response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         } else if (networkPath) {
-          inTurn(request, response, chain);
+          measured(request, response, chain);
         } else {
           chain.doFilter(request, response);
+        }
+      }
+
+      private void measured(
+          HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+          throws ServletException, IOException {
+        long start = System.nanoTime();
+        int result = HttpStatus.INTERNAL_SERVER_ERROR.value();
+        try {
+          inTurn(request, response, chain);
+          result = response.getStatus();
+        } finally {
+          Timer.builder("cl.nchf")
+              .tags("operation", operationOf(request), "result", String.valueOf(result))
+              .serviceLevelObjectives(STEPS)
+              .register(metrics)
+              .record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
         }
       }
 
@@ -148,6 +173,14 @@ class NetworkPort {
   TenantKeys chargingKeys(
       JdbcClient database, Clock clock, @Value("${charging_master_key:}") String masterKey) {
     return new TenantKeys(database, clock, "charging_master_key", masterKey);
+  }
+
+  private static String operationOf(HttpServletRequest request) {
+    String path = request.getServletPath();
+    if (path.endsWith("/chargingdata")) {
+      return "create";
+    }
+    return path.endsWith("/update") ? "update" : path.endsWith("/release") ? "release" : "other";
   }
 
   static ErrorResponseException notRegistered() {

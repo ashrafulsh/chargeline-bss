@@ -24,18 +24,27 @@ export const options = {
     'http_req_duration{scenario:measured}': ['p(95)<40', 'p(99)<100'],
     'checks{scenario:measured}': ['rate>0.999'],
     'dropped_iterations{scenario:measured}': ['count==0'],
+    ...Object.fromEntries([0, 200, 201, 204, 401, 403, 429, 503].map((status) => [`answers{scenario:measured,status:${status}}`, []])),
   },
 };
 
 const password = open(`${secrets}/${client}.password`);
+const TOKEN_AGE = 120_000;
 
-export function setup() {
-  const answer = http.post(`${__ENV.IDENTITY || 'http://127.0.0.1:21016'}/realms/chargeline/protocol/openid-connect/token`, {
-    grant_type: 'client_credentials',
-    client_id: client,
-    client_secret: password,
-  });
-  return { token: answer.json('access_token') };
+let token = null;
+let renewAt = 0;
+
+function currentToken() {
+  if (Date.now() >= renewAt) {
+    const answer = http.post(
+      `${__ENV.IDENTITY || 'http://127.0.0.1:21016'}/realms/chargeline/protocol/openid-connect/token`,
+      { grant_type: 'client_credentials', client_id: client, client_secret: password },
+      { tags: { scenario: 'token' } },
+    );
+    token = answer.json('access_token');
+    renewAt = Date.now() + TOKEN_AGE * (0.5 + Math.random());
+  }
+  return token;
 }
 
 let session = null;
@@ -56,7 +65,7 @@ function report(granted, asks) {
   });
 }
 
-export function call(data) {
+export function call() {
   if (session === null) {
     const line = 1 + Math.floor(lines * Math.random() ** 3);
     session = {
@@ -70,7 +79,7 @@ export function call(data) {
   const last = session.path !== null && (session.sequence === callsPerSession || session.granted === 0);
   const path = session.path === null ? '/nchf-convergedcharging/v3/chargingdata' : `${session.path}/${last ? 'release' : 'update'}`;
   const answer = http.post(`${port}${path}`, report(session.granted, !last), {
-    headers: { Authorization: `Bearer ${data.token}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${currentToken()}`, 'Content-Type': 'application/json' },
     tags: { name: session.path === null ? 'create' : last ? 'release' : 'update' },
   });
   const noQuota = answer.status === 403 && answer.json('cause') === 'QUOTA_LIMIT_REACHED';

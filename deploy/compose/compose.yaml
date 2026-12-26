@@ -96,7 +96,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-      JAVA_TOOL_OPTIONS: -XX:+UseG1GC -XX:MaxGCPauseMillis=50
+      JAVA_TOOL_OPTIONS: -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:-UseDynamicNumberOfCompilerThreads -XX:+UseCompactObjectHeaders
       NCHF_ENABLED: "true"
       NCHF_ADDRESS: 0.0.0.0
       NCHF_CERTIFICATE: file:/run/secrets/network-port.pem
@@ -277,6 +277,8 @@ services:
     user: "100:101"
     hostname: rabbitmq
     mem_limit: 320m
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: +sbwt none +sbwtdcpu none +sbwtdio none
     ports: ["127.0.0.1:21012:5672", "127.0.0.1:21013:15672"]
     networks: [inside]
     tmpfs: ["/tmp:size=16m,mode=1777", "/var/log/rabbitmq:size=16m,uid=100,gid=101"]

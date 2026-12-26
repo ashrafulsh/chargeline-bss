@@ -81,6 +81,14 @@ public class Sessions {
     }
     if (outcome.again()) {
       metrics.counter("cl.nchf.replay").increment();
+    } else {
+      outcome.verdict().groups().stream()
+          .filter(group -> group.quota() != null)
+          .forEach(
+              group ->
+                  metrics
+                      .counter("cl.grants", "group", String.valueOf(group.ratingGroup()))
+                      .increment());
     }
     outcome
         .anomalies()
@@ -88,7 +96,7 @@ public class Sessions {
     return outcome.verdict();
   }
 
-  private SessionOutcome worked(UsageReport report, Identity identity, Instant now) {
+  SessionOutcome worked(UsageReport report, Identity identity, Instant now) {
     Optional<SessionScene> found = periods.upToDate(() -> table.scene(report, identity, now), now);
     if (found.isEmpty()) {
       return withoutALine(report, now);

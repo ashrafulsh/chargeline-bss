@@ -46,7 +46,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
-    properties = "chargeline.charging.renewal-pause=1h")
+    properties = {"chargeline.charging.renewal-pause=1h", "chargeline.charging.warm-up=0s"})
 @AutoConfigureRestTestClient
 @Import(RoundTrips.class)
 @ContextConfiguration(initializers = LocalServices.class)

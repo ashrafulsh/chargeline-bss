@@ -4,13 +4,17 @@ import dev.chargeline.charging.adapter.NchfMessages.Answer;
 import dev.chargeline.charging.adapter.NchfRefused.Cause;
 import dev.chargeline.charging.application.NetworkClients;
 import dev.chargeline.charging.application.Sessions;
+import dev.chargeline.charging.domain.UsageReport;
 import dev.chargeline.charging.domain.UsageReport.Kind;
 import dev.chargeline.charging.domain.Verdict;
 import dev.chargeline.platform.core.TenantSource;
+import io.micrometer.common.KeyValue;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,10 +49,12 @@ class NchfController {
 
   @PostMapping
   ResponseEntity<Answer> create(
-      @RequestAttribute(CLIENT) NetworkClients.Client client, InputStream body) throws IOException {
+      @RequestAttribute(CLIENT) NetworkClients.Client client,
+      HttpServletRequest request,
+      InputStream body)
+      throws IOException {
     NchfMessages.Report report = read(client, body);
-    Verdict verdict = sessions.take(report.read(report.opening(), null, client));
-    refuse(verdict);
+    Verdict verdict = taken(request, report.read(report.opening(), null, client));
     return ResponseEntity.created(URI.create(NetworkPort.PATHS + SESSIONS + verdict.session()))
         .body(Answer.of(verdict));
   }
@@ -56,10 +63,10 @@ class NchfController {
   ResponseEntity<Answer> update(
       @RequestAttribute(CLIENT) NetworkClients.Client client,
       @PathVariable String session,
+      HttpServletRequest request,
       InputStream body)
       throws IOException {
-    Verdict verdict = sessions.take(read(client, body).read(Kind.UPDATE, id(session), client));
-    refuse(verdict);
+    Verdict verdict = taken(request, read(client, body).read(Kind.UPDATE, id(session), client));
     return ResponseEntity.ok(Answer.of(verdict));
   }
 
@@ -67,10 +74,32 @@ class NchfController {
   ResponseEntity<Void> release(
       @RequestAttribute(CLIENT) NetworkClients.Client client,
       @PathVariable String session,
+      HttpServletRequest request,
       InputStream body)
       throws IOException {
-    refuse(sessions.take(read(client, body).read(Kind.RELEASE, id(session), client)));
+    taken(request, read(client, body).read(Kind.RELEASE, id(session), client));
     return ResponseEntity.noContent().build();
+  }
+
+  private Verdict taken(HttpServletRequest request, UsageReport report) {
+    Verdict verdict = sessions.take(report);
+    ServerHttpObservationFilter.findObservationContext(request)
+        .ifPresent(
+            seen -> {
+              UUID session = verdict.session() == null ? report.session() : verdict.session();
+              if (session != null) {
+                seen.addHighCardinalityKeyValue(
+                    KeyValue.of("charging.session", session.toString()));
+              }
+              seen.addHighCardinalityKeyValue(
+                  KeyValue.of(
+                      "charging.groups",
+                      report.groups().stream()
+                          .map(group -> String.valueOf(group.code()))
+                          .collect(Collectors.joining(","))));
+            });
+    refuse(verdict);
+    return verdict;
   }
 
   private static UUID id(String text) {
