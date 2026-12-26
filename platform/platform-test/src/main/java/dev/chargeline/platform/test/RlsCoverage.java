@@ -79,6 +79,23 @@ public abstract class RlsCoverage {
         .isEmpty();
   }
 
+  @Test
+  void aPlanNeverDependsOnTheTenantItWasMadeFor() {
+    assertThat(
+            names(
+                """
+                select part.relid::text
+                  from pg_policy p
+                 cross join lateral (
+                   select p.polrelid::regclass as relid
+                   union select relid from pg_partition_tree(p.polrelid)) part
+                  join pg_attribute a on a.attrelid = part.relid and a.attname = 'tenant_id'
+                 where p.polname = 'tenant_rows' and a.attstattarget is distinct from 0
+                """))
+        .as("tables whose cached plans fit only the tenant that asked first")
+        .isEmpty();
+  }
+
   private List<String> names(String query) {
     return database.sql(query).query(String.class).list();
   }
