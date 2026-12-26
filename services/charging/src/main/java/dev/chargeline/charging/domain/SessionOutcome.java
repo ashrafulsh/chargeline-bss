@@ -1,9 +1,9 @@
 package dev.chargeline.charging.domain;
 
-import dev.chargeline.charging.domain.SessionScene.Match;
 import dev.chargeline.charging.domain.SessionScene.Place;
 import dev.chargeline.charging.domain.SessionScene.Session;
 import dev.chargeline.charging.domain.UsageReport.Anomaly;
+import dev.chargeline.charging.domain.UsageReport.Identity;
 import dev.chargeline.charging.domain.UsageReport.Kind;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -58,5 +58,6 @@ public record SessionOutcome(Verdict verdict, boolean again, Set<Anomaly> anomal
       List<Place> containers,
       List<Charge> charges,
       List<Unfunded> unfunded,
-      Done operation) {}
+      Done operation,
+      Identity identity) {}
 }

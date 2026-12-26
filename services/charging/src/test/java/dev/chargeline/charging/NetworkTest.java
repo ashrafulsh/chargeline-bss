@@ -2,6 +2,10 @@ package dev.chargeline.charging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.charging.application.Records;
+import dev.chargeline.charging.domain.Match;
+import dev.chargeline.charging.domain.SessionOutcome.Work;
+import dev.chargeline.charging.domain.UsageRecord;
 import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.TestCertificates;
 import java.io.IOException;
@@ -16,11 +20,13 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
@@ -43,6 +49,7 @@ abstract class NetworkTest extends ChargingTest {
   private static final int PORT = freePort();
   private static final Map<String, HttpClient> CLIENTS = new ConcurrentHashMap<>();
 
+  @Autowired Records records;
   String networkFunction;
 
   @DynamicPropertySource
@@ -123,6 +130,81 @@ abstract class NetworkTest extends ChargingTest {
     return report;
   }
 
+  static ObjectNode withId(ObjectNode report, Long chargingId) {
+    ObjectNode information = (ObjectNode) report.get("pDUSessionChargingInformation");
+    if (chargingId == null) {
+      information.remove("chargingId");
+    } else {
+      information.put("chargingId", chargingId);
+    }
+    return report;
+  }
+
+  static ObjectNode sentAt(ObjectNode report, Instant moment) {
+    return report.put("invocationTimeStamp", moment.toString());
+  }
+
+  static ObjectNode message(UUID line, Long chargingId, Instant sent, Instant happened) {
+    ObjectNode report =
+        sentAt(withId(report(0), chargingId), sent)
+            .put("subscriberIdentifier", subscriber(line))
+            .put("oneTimeEvent", true)
+            .put("oneTimeEventType", "IEC");
+    ObjectNode used =
+        usageOf(report, 40)
+            .withArray("usedUnitContainer")
+            .addObject()
+            .put("localSequenceNumber", 1)
+            .put("serviceSpecificUnits", 1);
+    if (happened != null) {
+      used.put("triggerTimestamp", happened.toString());
+    }
+    return report;
+  }
+
+  Work recorded(
+      UUID line, Long chargingId, int group, long units, Instant start, Instant end, boolean last) {
+    Match.Kind kind = group == 40 ? Match.Kind.EVENT : Match.Kind.SESSION;
+    return inside(
+        () ->
+            records.book(
+                new UsageRecord(
+                    UUID.randomUUID().toString(),
+                    line,
+                    chargingId == null ? null : chargingId.toString(),
+                    kind,
+                    group,
+                    units,
+                    start,
+                    end,
+                    last)));
+  }
+
+  long charged(UUID line) {
+    return owner()
+        .queryForObject(
+            "select coalesce(sum(units), 0)::bigint from charge"
+                + " where subscription_id = ? and rating_group is not null",
+            Long.class,
+            line);
+  }
+
+  int charges(UUID line) {
+    return owner()
+        .queryForObject(
+            "select count(*) from charge where subscription_id = ? and rating_group is not null",
+            Integer.class,
+            line);
+  }
+
+  Reply untilTaken(String path, JsonNode report) {
+    Reply reply = send(path, report);
+    while (reply.status() == 429) {
+      reply = send(path, report);
+    }
+    return reply;
+  }
+
   private static ObjectNode usageOf(ObjectNode report, int group) {
     ArrayNode usages = report.withArray("multipleUnitUsage");
     for (JsonNode usage : usages) {
@@ -140,22 +222,28 @@ abstract class NetworkTest extends ChargingTest {
   UUID lineOf(String kind, String monthly, long mebibytes, boolean shareable, String topUp) {
     UUID offer = UUID.randomUUID();
     ObjectNode facts = offerFacts(offer, "RECURRING", monthly, mebibytes, "CYCLE", shareable);
-    facts
-        .withArray("prices")
-        .addObject()
-        .put("kind", "USAGE")
-        .put("ratingGroup", 20)
-        .put("unit", "BYTE")
-        .put("pricePerStep", "0.002")
-        .put("stepUnits", 102400)
-        .put("minimumUnits", 0)
-        .put("taxCategory", "DEMO-STD");
+    price(facts, 20, "BYTE", "0.002", 102400);
+    price(facts, 40, "MESSAGE", "0.05", 1);
     hears("charging-offers", event("offering.published", offer, facts));
     UUID account = account(kind);
     if (new BigDecimal(topUp).signum() > 0) {
       topUp(account, topUp);
     }
     return line(account, main(offer, JANUARY));
+  }
+
+  private static void price(
+      ObjectNode facts, int group, String unit, String amount, long stepUnits) {
+    facts
+        .withArray("prices")
+        .addObject()
+        .put("kind", "USAGE")
+        .put("ratingGroup", group)
+        .put("unit", unit)
+        .put("pricePerStep", amount)
+        .put("stepUnits", stepUnits)
+        .put("minimumUnits", 0)
+        .put("taxCategory", "DEMO-STD");
   }
 
   static String subscriber(UUID line) {
@@ -173,8 +261,12 @@ abstract class NetworkTest extends ChargingTest {
   }
 
   static Reply send(String certificate, String token, String path, String body) {
+    return sendTo("https://localhost:" + PORT + path, certificate, token, body);
+  }
+
+  static Reply sendTo(String address, String certificate, String token, String body) {
     HttpRequest.Builder request =
-        HttpRequest.newBuilder(URI.create("https://localhost:" + PORT + path))
+        HttpRequest.newBuilder(URI.create(address))
             .timeout(Duration.ofSeconds(20))
             .header("Content-Type", "application/json")
             .POST(BodyPublishers.ofString(body));
@@ -203,7 +295,15 @@ abstract class NetworkTest extends ChargingTest {
   }
 
   Reply open(UUID line) {
-    Reply created = send(BASE, asking(report(1), 10).put("subscriberIdentifier", subscriber(line)));
+    return open(line, 4711);
+  }
+
+  Reply open(UUID line, long chargingId) {
+    Reply created =
+        send(
+            BASE,
+            withId(asking(report(1), 10), chargingId)
+                .put("subscriberIdentifier", subscriber(line)));
     assertThat(created.status()).as(String.valueOf(created.body())).isEqualTo(201);
     return created;
   }
@@ -302,7 +402,7 @@ abstract class NetworkTest extends ChargingTest {
     }
   }
 
-  private static int freePort() {
+  static int freePort() {
     try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
       return socket.getLocalPort();
     } catch (IOException failed) {

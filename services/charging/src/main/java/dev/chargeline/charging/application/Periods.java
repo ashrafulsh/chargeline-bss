@@ -11,6 +11,7 @@ import dev.chargeline.charging.domain.Bucket;
 import dev.chargeline.charging.domain.Charge;
 import dev.chargeline.charging.domain.Line;
 import dev.chargeline.charging.domain.Line.Item;
+import dev.chargeline.charging.domain.SessionScene;
 import dev.chargeline.platform.core.Uuid7;
 import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.messaging.Outbox;
@@ -22,7 +23,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
@@ -74,6 +77,19 @@ public class Periods {
 
   public void arrange(UUID id) {
     arrange(book.lock(id).orElseThrow(), false);
+  }
+
+  Optional<SessionScene> upToDate(Supplier<Optional<SessionScene>> scene, Instant now) {
+    Optional<SessionScene> found = scene.get();
+    Optional<Account> due =
+        found
+            .map(SessionScene::account)
+            .filter(account -> account.renewAt() != null && !account.renewAt().isAfter(now));
+    if (due.isEmpty()) {
+      return found;
+    }
+    arrange(due.get(), false);
+    return scene.get();
   }
 
   void arrange(Account account, boolean moneyCame) {

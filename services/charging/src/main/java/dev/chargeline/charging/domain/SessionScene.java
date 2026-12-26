@@ -6,7 +6,6 @@ import dev.chargeline.charging.domain.UsageReport.Kind;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -19,7 +18,10 @@ public record SessionScene(
     List<Bucket> buckets,
     List<Held> held,
     Set<Place> known,
-    List<Match> matches) {
+    List<Match> matches,
+    List<Match> candidates,
+    List<Earlier> earlier,
+    boolean chargingIdUsed) {
 
   public enum State {
     OPEN,
@@ -72,17 +74,11 @@ public record SessionScene(
 
   public record Place(int ratingGroup, long sequence) {}
 
-  public record Match(
-      UUID id,
-      int ratingGroup,
-      String chargingId,
+  public record Earlier(
+      boolean untouched,
+      Instant sentAt,
+      String proof,
+      boolean repeated,
       Instant openedAt,
-      boolean filesExpected,
-      Instant fromAt,
-      Instant toAt,
-      Instant endedAt,
-      long onlineUnits,
-      long recordUnits,
-      long bookedUnits,
-      Map<UUID, Long> counters) {}
+      Verdict verdict) {}
 }

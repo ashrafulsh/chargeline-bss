@@ -10,7 +10,7 @@ client=${NETSIM_CLIENT:-smf-larkfield}
 mib=1048576
 
 usage() {
-  echo "usage: load/netsim/session.sh <tobias|phone number> s2 | open | again | update <used MiB> | release [<used MiB>]" >&2
+  echo "usage: load/netsim/session.sh <tobias|phone number> s2 | open | again | update <used MiB> | release [<used MiB>] | sms | sms-again" >&2
   exit 64
 }
 
@@ -76,6 +76,28 @@ open() {
   keep
 }
 
+message() {
+  report=$1
+  jq --null-input --argjson last "$report" '$ARGS.named' >"$state/message.json"
+  send /nchf-convergedcharging/v3/chargingdata
+}
+
+sms() {
+  jq --null-input --compact-output --arg supi "$supi" --arg now "$(date --utc +%Y-%m-%dT%H:%M:%SZ)" \
+    --argjson charging "$((RANDOM * 32768 + RANDOM))" '
+    {subscriberIdentifier: $supi, invocationTimeStamp: $now, invocationSequenceNumber: 0,
+     oneTimeEvent: true, oneTimeEventType: "IEC", chargingId: $charging,
+     nfConsumerIdentification: {nodeFunctionality: "SMSF"},
+     multipleUnitUsage: [{ratingGroup: 40, usedUnitContainer: [
+       {localSequenceNumber: 1, triggerTimestamp: $now, serviceSpecificUnits: 1}]}]}'
+}
+
+sms_again() {
+  [ -s "$state/message.json" ] || { echo "no message was sent for $who" >&2; exit 1; }
+  jq --compact-output --arg now "$(date --utc +%Y-%m-%dT%H:%M:%SZ)" \
+    '.last + {invocationTimeStamp: $now, retransmissionIndicator: true}' "$state/message.json"
+}
+
 report_use() {
   call=$1
   sequence=$((sequence + 1))
@@ -98,6 +120,8 @@ case "$2" in
   release) resume; report_use release $((${3:-0} * mib)) false ;;
   again) resume; [ "$call" != create ] || { echo "only an update or a release is sent again here" >&2; exit 1; }
     send "/nchf-convergedcharging/v3/chargingdata/$session/$call" ;;
+  sms) message "$(sms)" ;;
+  sms-again) message "$(sms_again)" ;;
   s2)
     open
     sleep "${NETSIM_PAUSE:-1}"

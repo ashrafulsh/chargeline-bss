@@ -86,8 +86,11 @@ class SessionVectorIT extends NetworkTest {
     UUID line = lineWith("0.00", 15, true, "0");
 
     Reply first = open(line);
-    Reply second = open(line);
-    Reply third = send(BASE, asking(report(1), 10).put("subscriberIdentifier", subscriber(line)));
+    Reply second = open(line, 4712);
+    Reply third =
+        send(
+            BASE,
+            withId(asking(report(1), 10), 4713L).put("subscriberIdentifier", subscriber(line)));
 
     assertThat(granted(first)).isEqualTo(TEN);
     assertThat(granted(second)).isEqualTo(5_242_880);

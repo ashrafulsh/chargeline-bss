@@ -48,9 +48,14 @@ final class NchfMessages {
       Long invocationSequenceNumber,
       Boolean retransmissionIndicator,
       Boolean oneTimeEvent,
+      EventType oneTimeEventType,
       String notifyUri,
       List<Usage> multipleUnitUsage,
       @JsonProperty("pDUSessionChargingInformation") PduSession pduSession) {
+
+    Kind opening() {
+      return Boolean.TRUE.equals(oneTimeEvent) ? Kind.EVENT : Kind.CREATE;
+    }
 
     UsageReport read(Kind kind, UUID session, NetworkClients.Client client) {
       require(nfConsumerIdentification != null);
@@ -58,8 +63,9 @@ final class NchfMessages {
       require(invocationTimeStamp != null);
       require(isWithin(invocationSequenceNumber, MOST_32_BITS));
       require(kind != Kind.CREATE || invocationSequenceNumber <= 1);
-      require(!Boolean.TRUE.equals(oneTimeEvent));
-      require(kind != Kind.CREATE || subscriberIdentifier != null);
+      require(kind == Kind.EVENT || !Boolean.TRUE.equals(oneTimeEvent));
+      require(kind != Kind.EVENT || oneTimeEventType != null);
+      require(session != null || subscriberIdentifier != null);
       require(isShort(subscriberIdentifier, LONGEST_SUBSCRIBER));
       require(isShort(notifyUri, LONGEST_NOTIFY));
       require(notifyUri == null || isBelow(notifyUri, client.notifyPrefix()));
@@ -69,6 +75,9 @@ final class NchfMessages {
       Set<Anomaly> anomalies = EnumSet.noneOf(Anomaly.class);
       List<Group> groups = usages.stream().map(usage -> usage.read(sent, anomalies)).toList();
       require(groups.stream().map(Group::code).distinct().count() == groups.size());
+      require(
+          kind != Kind.EVENT
+              || !groups.isEmpty() && groups.stream().noneMatch(group -> group.used().isEmpty()));
       return new UsageReport(
           kind,
           session,
@@ -98,6 +107,11 @@ final class NchfMessages {
     }
   }
 
+  enum EventType {
+    IEC,
+    PEC
+  }
+
   record NetworkFunction(String nodeFunctionality) {}
 
   record PduSession(Long chargingId, @JsonProperty("sMFchargingId") String smfChargingId) {}
@@ -122,7 +136,8 @@ final class NchfMessages {
                     return new Container(
                         one.localSequenceNumber(),
                         units == null ? 0 : units,
-                        one.triggerTimestamp() == null ? sent : one.triggerTimestamp().toInstant());
+                        one.triggerTimestamp() == null ? sent : one.triggerTimestamp().toInstant(),
+                        one.triggerTimestamp() != null);
                   })
               .toList();
       require(
