@@ -19,7 +19,7 @@ sequenceDiagram
   C-->>N: 200 with the next quota, after the commit
 ```
 
-The lock of the account is held for two round trips. A call that waits longer than 250 ms for it gets 429 and nothing has changed.
+The lock of the account is held for two round trips. A call that waits longer than 250 ms for it gets 429 and nothing has changed. One instance works on at most 8 calls of an account at once, others wait 100 ms and then get 429, so a busy account does not take the connections of the others. When the database cannot be reached the network gets 503 after half a second and sends the use again later.
 
 | Killed | The network sees | After it sends the call again |
 |---|---|---|
@@ -34,6 +34,35 @@ The lock of the account is held for two round trips. A call that waits longer th
 4. **Remember.** The answer is stored with a hash of what can cost something: used and requested units. A call with the same number and the same hash gets the stored answer. With another hash it gets 400.
 
 A release frees every reservation of the session, also of groups it does not name.
+
+## The same call twice
+
+An update or a release carries the id of the session and a number, which is enough to know it again. A create and a one time event have neither, and network functions start their numbers again.
+
+| Call | It is the same as an earlier one when | Else |
+|---|---|---|
+| Create | client, charging id, line and content are equal, that session is open and was not used yet, and it was sent at the same moment, or one of the two is marked as a retry within 10 minutes | a new session. When the line used the id within 7 days: `CHARGING_ID_REUSED` |
+| One time event | client, charging id, line and content are equal, and it was sent at the same moment, or one of the two is marked as a retry within 60 seconds with the same number and time of use | a new charge. When it was marked: `RETRY_NOT_PROVEN` |
+
+A one time event, such as a message, is paid at once and leaves no session open. The answer has `QUOTA_LIMIT_REACHED` when nobody pays for it.
+
+## Live and in a file
+
+Many networks report a session twice: live, and later in a file. Both ways write to one `usage_match` row for each session and rating group, and one rule prevents double and missing charges:
+
+> add the units to the total of the own way, then charge `max(online_units, record_units) - booked_units`
+
+| Order (MiB) | online | record | charged now | booked |
+|---|---|---|---|---|
+| file part 1: 10, charging was down | 0 | 10 | 10 | 10 |
+| live report of part 2: 10 | 10 | 10 | 0 | 10 |
+| file part 2: 10 | 10 | 20 | 10 | 20 |
+
+`MatchRows` chooses the row. A live session keeps the row it took first. A session whose create was seen takes the row that begins nearest to its opening. Any other session, and every record, takes the row whose time fits best. A row that has ended takes nothing that began after its end, because charging ids come back. A record of an event and a live event are the same when at most 60 seconds lie between them.
+
+Without a charging id nothing can be matched. So a client whose traffic also comes in files must send one, and a client without files (`files_too = false`) never shares a row with a file.
+
+Its limit: an id that comes back within hours, together with lost messages, can put a part on the wrong row. `MatchPropertyTest` plays 10,000 random sessions: none is wrong when an id stays away for two days, at most one in a thousand when it comes back at once.
 
 ## Special cases
 
