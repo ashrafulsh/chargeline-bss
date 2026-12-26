@@ -8,6 +8,8 @@ spring:
   datasource:
     hikari:
       maximum-pool-size: 20
+      connection-timeout: 500
+      validation-timeout: 250
       data-source-properties:
         socketTimeout: 8
         options: -c lock_timeout=5s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=15min
