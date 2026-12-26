@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.observation.SecurityObservationSettings;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.firewall.HttpFirewall;
@@ -30,6 +31,11 @@ class IdentityAutoConfiguration {
   @Bean
   JwtDecoder jwtDecoder(TokenGate gate) {
     return gate.decoderFor(AUDIENCE);
+  }
+
+  @Bean
+  SecurityObservationSettings filtersWithoutSpans() {
+    return SecurityObservationSettings.noObservations();
   }
 
   @Bean
