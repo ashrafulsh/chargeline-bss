@@ -50,6 +50,17 @@ class HousekeepingIT extends MessagingTest {
   }
 
   @Test
+  void whatWasJustSentStaysWhenTheServiceLivesInAnotherMonth() {
+    List<UUID> sent = publish(FACTS, numbered(freshKey(), 3));
+    awaitSent(sent, PATIENCE);
+    Clock ahead = Clock.offset(Clock.systemUTC(), Duration.ofDays(30));
+
+    new Housekeeping(database, transaction, tenants, ahead, Clock.systemUTC()).tidy();
+
+    assertThat(outbox(sent)).isEqualTo(3);
+  }
+
+  @Test
   void expiredAnswersLeave() {
     Instant now = Instant.now();
     String expired = freshKey();
@@ -109,7 +120,8 @@ class HousekeepingIT extends MessagingTest {
   }
 
   private void tidyAt(Instant now) {
-    new Housekeeping(database, transaction, tenants, Clock.fixed(now, ZoneOffset.UTC)).tidy();
+    Clock then = Clock.fixed(now, ZoneOffset.UTC);
+    new Housekeeping(database, transaction, tenants, then, then).tidy();
   }
 
   private UUID received(Instant sent, Instant received) {

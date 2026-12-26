@@ -22,18 +22,24 @@ final class Housekeeping {
   private final TransactionTemplate transaction;
   private final TenantDirectory tenants;
   private final Clock clock;
+  private final Clock clockOfTheRelay;
 
   Housekeeping(
-      JdbcClient database, TransactionTemplate transaction, TenantDirectory tenants, Clock clock) {
+      JdbcClient database,
+      TransactionTemplate transaction,
+      TenantDirectory tenants,
+      Clock clock,
+      Clock clockOfTheRelay) {
     this.database = database;
     this.transaction = transaction;
     this.tenants = tenants;
     this.clock = clock;
+    this.clockOfTheRelay = clockOfTheRelay;
   }
 
   void tidy() {
     Instant now = clock.instant();
-    inChunks(() -> publishedBefore(now.minus(OUTBOX_KEPT)));
+    inChunks(() -> publishedBefore(clockOfTheRelay.instant().minus(OUTBOX_KEPT)));
     Instant forgotten = now.minus(INBOX_KEPT);
     for (Optional<String> consumer = consumerAfter("");
         consumer.isPresent();
