@@ -9,7 +9,6 @@ import dev.chargeline.charging.domain.Plan.Price;
 import dev.chargeline.charging.domain.Plan.PriceKind;
 import dev.chargeline.charging.domain.SessionOutcome.Work;
 import dev.chargeline.charging.domain.SessionScene.Held;
-import dev.chargeline.charging.domain.SessionScene.Match;
 import dev.chargeline.charging.domain.SessionScene.Operation;
 import dev.chargeline.charging.domain.SessionScene.Place;
 import dev.chargeline.charging.domain.SessionScene.ServedLine;
@@ -128,11 +127,15 @@ class ReservationLeakTest {
               List.copyOf(buckets.values()),
               List.copyOf(held.values()),
               Set.copyOf(containers),
-              List.copyOf(matches.values()));
+              List.copyOf(matches.values()),
+              List.of(),
+              List.of(),
+              false);
       SessionOutcome outcome =
           SessionTurn.of(
               scene,
               report,
+              report.identity().orElse(null),
               version -> Optional.of(plan).filter(one -> one.versionId().equals(version)),
               START,
               ReservationLeakTest::id);
@@ -234,7 +237,7 @@ class ReservationLeakTest {
       if (kind != Kind.CREATE) {
         for (int part = random.nextInt(3); part > 0; part--) {
           long most = quota.getOrDefault(code, 1L) * 11 / 10 + 1;
-          used.add(new Container(sequence * 10 + part, random.nextLong(most), START));
+          used.add(new Container(sequence * 10 + part, random.nextLong(most), START, true));
         }
       }
       Long wanted = random.nextBoolean() ? null : random.nextLong(1, 20L << 20);

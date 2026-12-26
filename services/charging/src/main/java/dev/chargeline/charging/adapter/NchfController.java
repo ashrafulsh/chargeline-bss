@@ -45,7 +45,8 @@ class NchfController {
   @PostMapping
   ResponseEntity<Answer> create(
       @RequestAttribute(CLIENT) NetworkClients.Client client, InputStream body) throws IOException {
-    Verdict verdict = sessions.take(read(client, body).read(Kind.CREATE, null, client));
+    NchfMessages.Report report = read(client, body);
+    Verdict verdict = sessions.take(report.read(report.opening(), null, client));
     refuse(verdict);
     return ResponseEntity.created(URI.create(NetworkPort.PATHS + SESSIONS + verdict.session()))
         .body(Answer.of(verdict));

@@ -1,6 +1,5 @@
 package dev.chargeline.charging.application;
 
-import dev.chargeline.charging.domain.Account;
 import dev.chargeline.charging.domain.Line.Item;
 import dev.chargeline.charging.domain.SessionOutcome;
 import dev.chargeline.charging.domain.SessionOutcome.Unfunded;
@@ -11,6 +10,7 @@ import dev.chargeline.charging.domain.SessionTurn;
 import dev.chargeline.charging.domain.UsageReport;
 import dev.chargeline.charging.domain.UsageReport.Container;
 import dev.chargeline.charging.domain.UsageReport.Group;
+import dev.chargeline.charging.domain.UsageReport.Identity;
 import dev.chargeline.charging.domain.UsageReport.Kind;
 import dev.chargeline.charging.domain.Verdict;
 import dev.chargeline.charging.domain.Verdict.Result;
@@ -42,6 +42,7 @@ public class Sessions {
   private final Outbox outbox;
   private final TenantKeys keys;
   private final TransactionTemplate transaction;
+  private final AccountTurns turns;
   private final Clock clock;
   private final MeterRegistry metrics;
 
@@ -52,6 +53,7 @@ public class Sessions {
       Outbox outbox,
       TenantKeys keys,
       TransactionTemplate transaction,
+      AccountTurns turns,
       Clock clock,
       MeterRegistry metrics) {
     this.table = table;
@@ -60,6 +62,7 @@ public class Sessions {
     this.outbox = outbox;
     this.keys = keys;
     this.transaction = transaction;
+    this.turns = turns;
     this.clock = clock;
     this.metrics = metrics;
   }
@@ -70,7 +73,12 @@ public class Sessions {
       return Verdict.refused(Result.INCOMPLETE, now, sent.sequence());
     }
     UsageReport report = sent.within(now.minus(OLDEST), now.plus(AHEAD));
-    SessionOutcome outcome = transaction.execute(status -> worked(report, now));
+    Identity identity = sent.identity().orElse(null);
+    SessionOutcome outcome =
+        turns.inTurn(report, () -> transaction.execute(status -> worked(report, identity, now)));
+    if (outcome.work() != null) {
+      turns.learn(report, outcome.work().session().id(), outcome.work().accountId());
+    }
     if (outcome.again()) {
       metrics.counter("cl.nchf.replay").increment();
     }
@@ -80,12 +88,8 @@ public class Sessions {
     return outcome.verdict();
   }
 
-  private SessionOutcome worked(UsageReport report, Instant now) {
-    Optional<SessionScene> found = table.scene(report, now);
-    if (found.map(SessionScene::account).filter(account -> isDue(account, now)).isPresent()) {
-      periods.arrange(found.get().account(), false);
-      found = table.scene(report, now);
-    }
+  private SessionOutcome worked(UsageReport report, Identity identity, Instant now) {
+    Optional<SessionScene> found = periods.upToDate(() -> table.scene(report, identity, now), now);
     if (found.isEmpty()) {
       return withoutALine(report, now);
     }
@@ -94,6 +98,7 @@ public class Sessions {
         SessionTurn.of(
             scene,
             report,
+            identity,
             plans.among(scene.line().items().stream().map(Item::offeringVersionId).toList()),
             now,
             () -> Uuid7.at(now));
@@ -103,10 +108,6 @@ public class Sessions {
           work, outbox.prepared(Charges.TOPIC, Charges.messages(scene.account(), work.charges())));
     }
     return outcome;
-  }
-
-  private static boolean isDue(Account account, Instant now) {
-    return account.renewAt() != null && !account.renewAt().isAfter(now);
   }
 
   private SessionOutcome withoutALine(UsageReport report, Instant now) {
@@ -130,7 +131,7 @@ public class Sessions {
         HexFormat.of()
             .formatHex(keys.token(report.subscriber() == null ? "" : report.subscriber()));
     String source =
-        report.kind() == Kind.CREATE
+        report.session() == null
             ? HexFormat.of()
                 .formatHex(
                     keys.token(
@@ -139,6 +140,7 @@ public class Sessions {
                             report.client().id(),
                             report.subscriber(),
                             report.chargingId(),
+                            report.kind() == Kind.EVENT ? report.time().toString() : "",
                             report.content())))
             : report.session().toString();
     return new Unfunded(

@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record UsageReport(
@@ -31,7 +33,8 @@ public record UsageReport(
   public enum Kind {
     CREATE,
     UPDATE,
-    RELEASE
+    RELEASE,
+    EVENT
   }
 
   public enum Anomaly {
@@ -43,7 +46,9 @@ public record UsageReport(
     NO_CHARGING_ID,
     TOTAL_DIFFERS,
     TIME_IMPLAUSIBLE,
-    OTHER_SUBSCRIBER
+    OTHER_SUBSCRIBER,
+    CHARGING_ID_REUSED,
+    RETRY_NOT_PROVEN
   }
 
   public record Client(String id, boolean filesToo, String redirectTo) {}
@@ -59,10 +64,53 @@ public record UsageReport(
     }
   }
 
-  public record Container(long sequence, long units, Instant at) {}
+  public record Container(long sequence, long units, Instant at, boolean timed) {}
+
+  public record Identity(String key, Instant sentAt, String proof, boolean repeated) {}
+
+  public Optional<Identity> identity() {
+    if (kind != Kind.CREATE && kind != Kind.EVENT) {
+      return Optional.empty();
+    }
+    String key = String.join("\n", kind.name(), client.id(), String.valueOf(chargingId), content());
+    List<Container> used = groups.stream().flatMap(group -> group.used().stream()).toList();
+    boolean isProven =
+        kind == Kind.EVENT && chargingId != null && used.stream().allMatch(Container::timed);
+    return Optional.of(
+        new Identity(
+            digest(key),
+            time.truncatedTo(ChronoUnit.MICROS),
+            isProven ? digest(sequence + "\n" + timesOfUse()) : null,
+            repeated));
+  }
+
+  private String timesOfUse() {
+    return groups.stream()
+        .sorted(Comparator.comparingInt(Group::code))
+        .flatMap(
+            group ->
+                group.used().stream()
+                    .sorted(Comparator.comparingLong(Container::sequence))
+                    .map(one -> group.code() + ":" + one.sequence() + ":" + one.at()))
+        .collect(Collectors.joining("\n"));
+  }
+
+  Instant endOf(int group) {
+    return groups.stream()
+        .filter(one -> one.code() == group)
+        .flatMap(one -> one.used().stream())
+        .filter(Container::timed)
+        .map(Container::at)
+        .max(Comparator.naturalOrder())
+        .orElse(time);
+  }
 
   public Instant earliest() {
     return times().min(Comparator.naturalOrder()).orElseThrow();
+  }
+
+  public Instant latest() {
+    return times().max(Comparator.naturalOrder()).orElseThrow();
   }
 
   public UsageReport within(Instant oldest, Instant latest) {
@@ -99,7 +147,8 @@ public record UsageReport(
                                         used.units(),
                                         used.at().isBefore(oldest)
                                             ? sent
-                                            : earlier(used.at(), latest)))
+                                            : earlier(used.at(), latest),
+                                        used.timed() && !used.at().isBefore(oldest)))
                             .toList()))
             .toList(),
         odd);
@@ -133,11 +182,14 @@ public record UsageReport(
                               .append(container.units()));
               costs.append('\n');
             });
+    return digest(costs.toString());
+  }
+
+  private static String digest(String text) {
     try {
       return HexFormat.of()
           .formatHex(
-              MessageDigest.getInstance("SHA-256")
-                  .digest(costs.toString().getBytes(StandardCharsets.UTF_8)));
+              MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
     } catch (NoSuchAlgorithmException missing) {
       throw new IllegalStateException(missing);
     }
