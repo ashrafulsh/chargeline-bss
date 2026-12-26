@@ -7,6 +7,7 @@ spring:
     import: [classpath:platform.yaml, classpath:messaging.yaml]
   datasource:
     hikari:
+      maximum-pool-size: 20
       data-source-properties:
         socketTimeout: 8
         options: -c lock_timeout=5s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=15min
@@ -17,6 +18,17 @@ spring:
       password: ${redis_password}
       connect-timeout: 1s
       timeout: 1s
+  ssl:
+    bundle:
+      pem:
+        network:
+          key:
+            alias: server
+          keystore:
+            certificate: ${NCHF_CERTIFICATE:}
+            private-key: ${NCHF_KEY:}
+          truststore:
+            certificate: ${NCHF_AUTHORITY:}
   jackson:
     default-property-inclusion: non_null
 management:
@@ -26,3 +38,11 @@ management:
 chargeline:
   charging:
     renewal-pause: 1m
+  nchf:
+    enabled: ${NCHF_ENABLED:false}
+    address: ${NCHF_ADDRESS:127.0.0.1}
+    port: 21003
+    bundle: network
+    connections: 256
+    at-once: 16
+    patience: 500ms

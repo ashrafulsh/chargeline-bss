@@ -84,8 +84,8 @@ services:
     <<: *service
     image: chargeline/charging:local
     profiles: [core, full]
-    mem_limit: 640m
-    ports: ["127.0.0.1:21002:21002"]
+    mem_limit: 768m
+    ports: ["127.0.0.1:21002:21002", "127.0.0.1:21003:21003"]
     networks: [inside, outside]
     environment:
       <<: *telemetry
@@ -96,7 +96,13 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
-    secrets: [postgres_charging_owner, postgres_charging_app, cursor_key, audit_key, rabbitmq_password, redis_password]
+      JAVA_TOOL_OPTIONS: -XX:+UseG1GC -XX:MaxGCPauseMillis=50
+      NCHF_ENABLED: "true"
+      NCHF_ADDRESS: 0.0.0.0
+      NCHF_CERTIFICATE: file:/run/secrets/network-port.pem
+      NCHF_KEY: file:/run/secrets/network-port.key
+      NCHF_AUTHORITY: file:/run/secrets/ca.pem
+    secrets: [postgres_charging_owner, postgres_charging_app, cursor_key, audit_key, charging_master_key, network-port.key, network-port.pem, ca.pem, rabbitmq_password, redis_password]
     depends_on:
       redis: { condition: service_healthy }
       postgres: { condition: service_healthy }
@@ -200,7 +206,7 @@ services:
     shm_size: 128m
     ports: ["127.0.0.1:21010:5432"]
     networks: [inside]
-    command: [postgres, -c, shared_buffers=192MB, -c, max_connections=200, -c, password_encryption=scram-sha-256]
+    command: [postgres, -c, shared_buffers=192MB, -c, max_connections=200, -c, max_locks_per_transaction=256, -c, password_encryption=scram-sha-256]
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
@@ -423,6 +429,10 @@ secrets:
   cursor_key: { file: ../../.local/secrets/cursor_key }
   audit_key: { file: ../../.local/secrets/audit_key }
   customer_master_key: { file: ../../.local/secrets/customer_master_key }
+  charging_master_key: { file: ../../.local/secrets/charging_master_key }
+  network-port.key: { file: ../../.local/secrets/network-port.key }
+  network-port.pem: { file: ../../.local/secrets/network-port.pem }
+  ca.pem: { file: ../../.local/secrets/ca.pem }
   rabbitmq_password: { file: ../../.local/secrets/rabbitmq_password }
   rabbitmq_conf: { file: ../../.local/secrets/rabbitmq_conf }
   redis_conf: { file: ../../.local/secrets/redis_conf }

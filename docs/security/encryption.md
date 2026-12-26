@@ -17,6 +17,7 @@ The associated data is `tenant|table|column|row id`. A value that somebody copie
 | Key | Where it lives | What it does |
 |---|---|---|
 | master key | the secret file `customer_master_key`, 64 hexadecimal digits, made by `scripts/secrets.sh init` | wraps the keys below |
+| `charging_master_key` | a secret file of the same kind for `charging` | wraps its own pair of keys there. Only the search key is used: it makes the token of a subscriber nobody knows |
 | data key, one for each operator | table `tenant_key`, wrapped | encrypts the fields |
 | search key, one for each operator | table `tenant_key`, wrapped | makes the search tokens |
 

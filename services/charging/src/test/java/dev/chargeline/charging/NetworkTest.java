@@ -1,0 +1,312 @@
+package dev.chargeline.charging;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.chargeline.platform.test.LocalServices;
+import dev.chargeline.platform.test.TestCertificates;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+abstract class NetworkTest extends ChargingTest {
+
+  record Reply(int status, String location, JsonNode body) {
+
+    String cause() {
+      return body.get("cause").asString();
+    }
+  }
+
+  static final String SCOPE = "nchf-convergedcharging";
+  static final String BASE = "/nchf-convergedcharging/v3/chargingdata";
+
+  private static final TestCertificates CERTIFICATES = certificates();
+  private static final int PORT = freePort();
+  private static final Map<String, HttpClient> CLIENTS = new ConcurrentHashMap<>();
+
+  String networkFunction;
+
+  @DynamicPropertySource
+  static void theNetworkPortIsOpen(DynamicPropertyRegistry settings) {
+    settings.add("chargeline.nchf.enabled", () -> true);
+    settings.add("chargeline.nchf.port", () -> PORT);
+    settings.add("chargeline.nchf.bundle", () -> "test");
+    settings.add("spring.ssl.bundle.jks.test.key.alias", () -> TestCertificates.SERVER);
+    for (String kind : List.of("keystore", "truststore")) {
+      String store = "spring.ssl.bundle.jks.test." + kind;
+      settings.add(
+          store + ".location",
+          () ->
+              (kind.equals("keystore") ? CERTIFICATES.keyStore() : CERTIFICATES.trustStore())
+                  .toUri()
+                  .toString());
+      settings.add(store + ".password", CERTIFICATES::password);
+      settings.add(store + ".type", () -> "PKCS12");
+    }
+  }
+
+  @BeforeEach
+  void aNetworkFunction() {
+    networkFunction = register(operator, TestCertificates.CLIENT, true);
+  }
+
+  static String register(UUID operator, String certificate, boolean filesToo) {
+    String client = "nf-" + UUID.randomUUID();
+    owner()
+        .update(
+            """
+            insert into nf_registration
+              (client_id, tenant_id, nf_name, node_functionality, cert_subject, notify_prefix, files_too)
+            values (?, ?, 'Test SMF', 'SMF', ?, 'https://127.0.0.1:1/', ?)
+            """,
+            client,
+            operator,
+            "CN=" + certificate,
+            filesToo);
+    return client;
+  }
+
+  static String networkToken(String client) {
+    return networkToken(Map.of("azp", client));
+  }
+
+  static String networkToken(Map<String, Object> changes) {
+    Map<String, Object> claims =
+        new java.util.HashMap<>(Map.of("aud", "chargeline-nchf", "scope", SCOPE));
+    claims.putAll(changes);
+    return LocalServices.identity().token(claims);
+  }
+
+  static ObjectNode report(int sequence) {
+    ObjectNode report =
+        JSON.createObjectNode()
+            .put("invocationTimeStamp", "2027-01-05T10:00:00Z")
+            .put("invocationSequenceNumber", sequence);
+    report
+        .putObject("nfConsumerIdentification")
+        .put("nFName", "0197a000-0000-7000-8000-0000000000f1")
+        .put("nodeFunctionality", "SMF");
+    report.putObject("pDUSessionChargingInformation").put("chargingId", 4711);
+    return report;
+  }
+
+  static ObjectNode asking(ObjectNode report, int group) {
+    usageOf(report, group).putObject("requestedUnit");
+    return report;
+  }
+
+  static ObjectNode using(ObjectNode report, int group, long sequence, long bytes) {
+    usageOf(report, group)
+        .withArray("usedUnitContainer")
+        .addObject()
+        .put("localSequenceNumber", sequence)
+        .put("totalVolume", bytes);
+    return report;
+  }
+
+  private static ObjectNode usageOf(ObjectNode report, int group) {
+    ArrayNode usages = report.withArray("multipleUnitUsage");
+    for (JsonNode usage : usages) {
+      if (usage.get("ratingGroup").asInt() == group) {
+        return (ObjectNode) usage;
+      }
+    }
+    return usages.addObject().put("ratingGroup", group);
+  }
+
+  UUID lineWith(String monthly, long mebibytes, boolean shareable, String topUp) {
+    return lineOf("PREPAID", monthly, mebibytes, shareable, topUp);
+  }
+
+  UUID lineOf(String kind, String monthly, long mebibytes, boolean shareable, String topUp) {
+    UUID offer = UUID.randomUUID();
+    ObjectNode facts = offerFacts(offer, "RECURRING", monthly, mebibytes, "CYCLE", shareable);
+    facts
+        .withArray("prices")
+        .addObject()
+        .put("kind", "USAGE")
+        .put("ratingGroup", 20)
+        .put("unit", "BYTE")
+        .put("pricePerStep", "0.002")
+        .put("stepUnits", 102400)
+        .put("minimumUnits", 0)
+        .put("taxCategory", "DEMO-STD");
+    hears("charging-offers", event("offering.published", offer, facts));
+    UUID account = account(kind);
+    if (new BigDecimal(topUp).signum() > 0) {
+      topUp(account, topUp);
+    }
+    return line(account, main(offer, JANUARY));
+  }
+
+  static String subscriber(UUID line) {
+    return "imsi-%015d".formatted(Math.floorMod(line.hashCode(), 1_000_000_000));
+  }
+
+  static UUID accountOf(UUID line) {
+    return owner()
+        .queryForObject(
+            "select account_id from charged_subscription where id = ?", UUID.class, line);
+  }
+
+  Reply send(String path, JsonNode report) {
+    return send(TestCertificates.CLIENT, networkToken(networkFunction), path, report.toString());
+  }
+
+  static Reply send(String certificate, String token, String path, String body) {
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(URI.create("https://localhost:" + PORT + path))
+            .timeout(Duration.ofSeconds(20))
+            .header("Content-Type", "application/json")
+            .POST(BodyPublishers.ofString(body));
+    if (token != null) {
+      request.header("Authorization", "Bearer " + token);
+    }
+    return send(certificate, request.build());
+  }
+
+  static Reply send(String certificate, HttpRequest request) {
+    try {
+      HttpResponse<String> answer =
+          CLIENTS
+              .computeIfAbsent(certificate, NetworkTest::client)
+              .send(request, BodyHandlers.ofString());
+      return new Reply(
+          answer.statusCode(),
+          answer.headers().firstValue("Location").orElse(null),
+          answer.body().isEmpty() ? null : JSON.readTree(answer.body()));
+    } catch (IOException failed) {
+      throw new java.io.UncheckedIOException(failed);
+    } catch (InterruptedException stopped) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(stopped);
+    }
+  }
+
+  Reply open(UUID line) {
+    Reply created = send(BASE, asking(report(1), 10).put("subscriberIdentifier", subscriber(line)));
+    assertThat(created.status()).as(String.valueOf(created.body())).isEqualTo(201);
+    return created;
+  }
+
+  Reply update(Reply created, JsonNode report) {
+    return send(created.location() + "/update", report);
+  }
+
+  Reply release(Reply created, JsonNode report) {
+    return send(created.location() + "/release", report);
+  }
+
+  static JsonNode group(Reply reply) {
+    return reply.body().at("/multipleUnitInformation/0");
+  }
+
+  static long granted(Reply reply) {
+    assertThat(reply.body().at("/multipleUnitInformation/0/grantedUnit/totalVolume").isNumber())
+        .as(String.valueOf(reply.body()))
+        .isTrue();
+    return reply.body().at("/multipleUnitInformation/0/grantedUnit/totalVolume").asLong();
+  }
+
+  String allowance(UUID line) {
+    return owner()
+        .queryForObject(
+            "select trunc(used) || ' ' || trunc(reserved) || ' ' || trunc(granted - used - reserved)"
+                + " from bucket where account_id = ? and kind = 'ALLOWANCE'",
+            String.class,
+            accountOf(line));
+  }
+
+  String purse(UUID line) {
+    return owner()
+        .queryForObject(
+            "select granted || ' ' || used || ' ' || reserved"
+                + " from bucket where account_id = ? and kind = 'WALLET'",
+            String.class,
+            accountOf(line));
+  }
+
+  List<String> sessions(UUID line) {
+    return owner()
+        .queryForList(
+            "select state || ' ' || last_seq from charging_session where subscription_id = ?",
+            String.class,
+            line);
+  }
+
+  int active(UUID line) {
+    return owner()
+        .queryForObject(
+            "select count(*) from reservation r join charging_session s on s.id = r.session_id"
+                + " where s.subscription_id = ? and r.state = 'ACTIVE' and r.rating_group = 10",
+            Integer.class,
+            line);
+  }
+
+  List<String> unfunded() {
+    return owner()
+        .queryForList(
+            "select reason || ' ' || trunc(units) from unfunded_usage where tenant_id = ?"
+                + " order by reason",
+            String.class,
+            operator);
+  }
+
+  List<String> anomalies(UUID line) {
+    return owner()
+        .queryForList(
+            "select unnest(anomalies) from charging_session where subscription_id = ? order by 1",
+            String.class,
+            line);
+  }
+
+  static int port() {
+    return PORT;
+  }
+
+  private static HttpClient client(String certificate) {
+    try {
+      return HttpClient.newBuilder()
+          .sslContext(CERTIFICATES.contextOf(certificate.isEmpty() ? null : certificate))
+          .connectTimeout(Duration.ofSeconds(5))
+          .build();
+    } catch (Exception failed) {
+      throw new IllegalStateException(failed);
+    }
+  }
+
+  private static TestCertificates certificates() {
+    try {
+      return new TestCertificates(Path.of("target", "network-certificates"));
+    } catch (Exception failed) {
+      throw new IllegalStateException(failed);
+    }
+  }
+
+  private static int freePort() {
+    try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+      return socket.getLocalPort();
+    } catch (IOException failed) {
+      throw new java.io.UncheckedIOException(failed);
+    }
+  }
+}

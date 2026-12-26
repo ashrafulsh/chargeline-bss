@@ -21,6 +21,7 @@ public final class TestCertificates {
 
   public static final String SERVER = "server";
   public static final String CLIENT = "client";
+  public static final String OTHER_CLIENT = "other-client";
   public static final String EXPIRED_CLIENT = "expired-client";
   public static final String STRANGER = "stranger";
 
@@ -48,6 +49,7 @@ public final class TestCertificates {
         "-ext",
         "eku=serverAuth");
     make(CLIENT, "-signer", AUTHORITY, "-validity", "2", "-ext", "eku=clientAuth");
+    make(OTHER_CLIENT, "-signer", AUTHORITY, "-validity", "2", "-ext", "eku=clientAuth");
     make(
         EXPIRED_CLIENT,
         "-signer",

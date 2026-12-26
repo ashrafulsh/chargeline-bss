@@ -33,5 +33,21 @@ grep -q CA:TRUE < <(openssl x509 -in "$CHARGELINE_SECRETS_DIR/ca.pem" -noout -ex
   { echo "FAIL the authority cannot sign"; exit 1; }
 echo "PASS the folder is private and the authority can sign"
 
+"$secrets" network smf-one
+authority="$CHARGELINE_SECRETS_DIR/ca.pem"
+openssl verify -CAfile "$authority" -purpose sslserver "$CHARGELINE_SECRETS_DIR/network-port.pem" >/dev/null ||
+  { echo "FAIL the port has no certificate for a server"; exit 1; }
+openssl verify -CAfile "$authority" -purpose sslclient "$CHARGELINE_SECRETS_DIR/smf-one.pem" >/dev/null ||
+  { echo "FAIL a network client has no certificate for a client"; exit 1; }
+if openssl verify -CAfile "$authority" -purpose sslserver "$CHARGELINE_SECRETS_DIR/smf-one.pem" >/dev/null 2>&1; then
+  echo "FAIL a network client can pretend to be the port"
+  exit 1
+fi
+if "$secrets" network "../outside" 2>/dev/null; then
+  echo "FAIL a network client may be named like a path"
+  exit 1
+fi
+echo "PASS the port and a network client have certificates for their own use"
+
 grep -q "Keycloak administration" < <("$secrets" show) || { echo "FAIL show prints no login"; exit 1; }
 echo "PASS show prints the demo logins"

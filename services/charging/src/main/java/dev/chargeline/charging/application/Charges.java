@@ -2,7 +2,6 @@ package dev.chargeline.charging.application;
 
 import dev.chargeline.charging.domain.Account;
 import dev.chargeline.charging.domain.Charge;
-import dev.chargeline.platform.core.TenantContext;
 import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.messaging.Message;
 import dev.chargeline.platform.messaging.Outbox;
@@ -60,24 +59,6 @@ public class Charges {
       String currency,
       long txid) {}
 
-  private static final String INSERT =
-      """
-      insert into charge (id, tenant_id, source, source_ref, rating_version, account_id,
-        subscription_id, rating_group, event_start, event_end, units, allowance_units, money_units,
-        billed_units, net, tax, gross, currency, offering_version_id, tax_category, period_start,
-        explanation, reverses)
-      select id, :tenant, source, "sourceRef", "ratingVersion", "accountId", "subscriptionId",
-        "ratingGroup", "eventStart", "eventEnd", units, "allowanceUnits", "moneyUnits",
-        "billedUnits", net, tax, gross, currency, "offeringVersionId", "taxCategory", "periodStart",
-        explanation, reverses
-      from jsonb_to_recordset(cast(:charges as jsonb)) as made (
-        id uuid, source text, "sourceRef" text, "ratingVersion" int, "accountId" uuid,
-        "subscriptionId" uuid, "ratingGroup" int, "eventStart" timestamptz, "eventEnd" timestamptz,
-        units numeric, "allowanceUnits" numeric, "moneyUnits" numeric, "billedUnits" numeric,
-        net numeric, tax numeric, gross numeric, currency text, "offeringVersionId" uuid,
-        "taxCategory" text, "periodStart" date, explanation jsonb, reverses uuid)
-      """;
-
   private final JdbcClient database;
   private final Outbox outbox;
 
@@ -91,7 +72,8 @@ public class Charges {
         .sql(
             """
       select jsonb_build_object(
-               'id', id, 'source', source, 'sourceRef', source_ref, 'ratingVersion', rating_version,
+               'id', id, 'source', source, 'sourceRef', source_ref, 'matchId', match_id,
+               'ratingVersion', rating_version,
                'accountId', account_id, 'subscriptionId', subscription_id,
                'ratingGroup', rating_group, 'eventStart', event_start, 'eventEnd', event_end,
                'units', units::text, 'allowanceUnits', allowance_units::text,
@@ -119,20 +101,22 @@ public class Charges {
       return;
     }
     database
-        .sql(INSERT)
-        .param("tenant", TenantContext.require())
-        .param("charges", Json.text(charges))
-        .update();
-    outbox.publish(
-        TOPIC,
-        charges.stream()
-            .map(
-                charge ->
-                    message(
-                        account,
-                        charge.reverses() == null ? "charge.recorded" : "charge.reversed",
-                        event(account, charge)))
-            .toList());
+        .sql("select record_charges(cast(? as jsonb))::text")
+        .param(Json.text(charges))
+        .query((row, number) -> number)
+        .single();
+    outbox.publish(TOPIC, messages(account, charges));
+  }
+
+  static List<Message> messages(Account account, List<Charge> charges) {
+    return charges.stream()
+        .map(
+            charge ->
+                message(
+                    account,
+                    charge.reverses() == null ? "charge.recorded" : "charge.reversed",
+                    event(account, charge)))
+        .toList();
   }
 
   void walletChanged(

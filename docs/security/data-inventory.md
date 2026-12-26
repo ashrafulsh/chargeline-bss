@@ -23,6 +23,8 @@ Every field about a person, why it is there, how long it stays and what an erasu
 
 | `charged_subscription.supi`, `.msisdn`, `.access_ref` in charging | to find the line that the network asks for. A person only through the line; the name of the customer is not copied | row level security | while the line exists | stays; the line leads to a customer without a name |
 | `balance_change_request` in charging | why a balance was changed by hand; the note is free text, the names are usernames or login ids of staff | row level security | while the account exists | stays; a note must not hold personal data |
+| `charging_session`, `reservation`, `charging_operation`, `usage_container`, `usage_match`, `rating_counter`, `unfunded_usage` in charging | what the network reported and got, by the id of the line. The subscriber is not stored; for an unknown one only a token | row level security |
+| `nf_registration` in charging | network functions and the operator each belongs to. The login of the service cannot read the table, only ask for one client | a function that returns one row |
 | `charging_account`, `bucket`, `balance_entry`, `charge`, `purchase` in charging | the id of the customer; what an account has, paid and used | row level security | while the account exists, for the bills | stays; the same |
 
 Account number, cycle day, terms, limit and risk belong to the account and stay, because bills refer to them.

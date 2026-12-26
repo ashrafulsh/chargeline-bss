@@ -16,6 +16,12 @@ public abstract class LayerRules {
 
   private static final Map<String, String> WITHOUT_AN_ENTRY =
       Map.of(
+          "dev.chargeline.charging.adapter.NchfController.create",
+          "every report of the network is kept with its answer, and every movement has an entry",
+          "dev.chargeline.charging.adapter.NchfController.update",
+          "every report of the network is kept with its answer, and every movement has an entry",
+          "dev.chargeline.charging.adapter.NchfController.release",
+          "every report of the network is kept with its answer, and every movement has an entry",
           "dev.chargeline.gateway.adapter.BackChannel.end",
           "Keycloak keeps its own record of every logout",
           "dev.chargeline.commerce.adapter.CustomerController.lookUpCustomer",

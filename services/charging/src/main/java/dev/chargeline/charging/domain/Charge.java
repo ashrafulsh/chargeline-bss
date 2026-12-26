@@ -6,12 +6,14 @@ import dev.chargeline.charging.domain.Arrangement.PeriodKey;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record Charge(
     UUID id,
     Source source,
     String sourceRef,
+    UUID matchId,
     int ratingVersion,
     UUID accountId,
     UUID subscriptionId,
@@ -42,7 +44,30 @@ public record Charge(
   }
 
   public record Explanation(
-      String offer, BigDecimal price, BigDecimal taxRate, Integer days, Integer daysInPeriod) {}
+      String offer,
+      BigDecimal price,
+      BigDecimal taxRate,
+      Integer days,
+      Integer daysInPeriod,
+      List<Part> parts) {}
+
+  public record Part(
+      Kind kind,
+      UUID bucketId,
+      BigDecimal units,
+      Long steps,
+      BigDecimal amount,
+      BigDecimal before,
+      BigDecimal after) {
+
+    public enum Kind {
+      ALLOWANCE,
+      WALLET,
+      BILL,
+      UNFUNDED,
+      LIMIT
+    }
+  }
 
   public static Charge renewal(UUID id, Account account, Opening opening) {
     Payment payment = opening.payment();
@@ -64,7 +89,8 @@ public record Charge(
             payment.price().net(),
             payment.price().taxRate(),
             payment.days(),
-            payment.daysInPeriod()));
+            payment.daysInPeriod(),
+            null));
   }
 
   public static Charge purchase(
@@ -81,7 +107,7 @@ public record Charge(
         plan.versionId(),
         price.taxCategory(),
         account.cycle().at(now).days().start(),
-        new Explanation(plan.name(), price.net(), price.taxRate(), null, null));
+        new Explanation(plan.name(), price.net(), price.taxRate(), null, null, null));
   }
 
   private static Charge fixed(
@@ -101,6 +127,7 @@ public record Charge(
         id,
         source,
         ref,
+        null,
         1,
         account.id(),
         line,
@@ -127,6 +154,7 @@ public record Charge(
         by,
         Source.REVERSAL,
         id.toString(),
+        matchId,
         ratingVersion,
         accountId,
         subscriptionId,

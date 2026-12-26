@@ -28,6 +28,7 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
 
   private final TenantDirectory tenants;
   private final ObjectProvider<SignedLinks> links;
+  private final ObjectProvider<NetworkCallers> network;
   private final Clock clock;
   private final Permissions permissions;
   private final IdempotentCalls calls;
@@ -35,11 +36,13 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   TenantScopedHandlerAdapter(
       TenantDirectory tenants,
       ObjectProvider<SignedLinks> links,
+      ObjectProvider<NetworkCallers> network,
       Clock clock,
       Permissions permissions,
       IdempotentCalls calls) {
     this.tenants = tenants;
     this.links = links;
+    this.network = network;
     this.clock = clock;
     this.permissions = permissions;
     this.calls = calls;
@@ -115,6 +118,7 @@ final class TenantScopedHandlerAdapter extends RequestMappingHandlerAdapter {
   private UUID tenantOf(TenantSource source, HttpServletRequest request) {
     return switch (source.value()) {
       case TOKEN -> ofToken();
+      case NF -> network.getObject().operatorOf(request, Permissions.token());
       case SERVICE_PATH -> ofServicePath(source.role(), request);
       case SIGNED_LINK -> ofSignedLink(source.link(), request);
       case SLUG ->

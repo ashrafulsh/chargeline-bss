@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,6 +25,17 @@ public final class Outbox {
       values (?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?,
         jsonb_strip_nulls(jsonb_build_object('traceparent', cast(? as text))))
       """;
+
+  public record Row(
+      UUID id,
+      String destination,
+      String target,
+      String key,
+      String type,
+      int version,
+      Object payload,
+      Instant at,
+      Map<String, String> headers) {}
 
   private final JdbcTemplate database;
   private final Clock clock;
@@ -52,6 +64,27 @@ public final class Outbox {
   public List<UUID> enqueue(JobQueue queue, List<Message> jobs) {
     requireDeclared(queues.contains(queue), queue.name());
     return write(RabbitBroker.DESTINATION, queue.name(), jobs);
+  }
+
+  public List<Row> prepared(EventTopic topic, List<Message> events) {
+    requireDeclared(topics.contains(topic), topic.name());
+    Instant now = clock.instant();
+    String trace = traces.current();
+    Map<String, String> headers = trace == null ? Map.of() : Map.of("traceparent", trace);
+    return events.stream()
+        .map(
+            event ->
+                new Row(
+                    Uuid7.at(now),
+                    KafkaBroker.DESTINATION,
+                    topic.name(),
+                    event.key(),
+                    event.type(),
+                    event.schemaVersion(),
+                    event.data(),
+                    now,
+                    headers))
+        .toList();
   }
 
   private static void requireDeclared(boolean declared, String target) {
