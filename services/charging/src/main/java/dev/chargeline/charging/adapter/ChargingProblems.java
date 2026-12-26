@@ -8,7 +8,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {BalanceController.class, PurchaseController.class})
+@RestControllerAdvice(
+    assignableTypes = {BalanceController.class, SessionController.class, PurchaseController.class})
 class ChargingProblems {
 
   @ExceptionHandler
@@ -16,6 +17,7 @@ class ChargingProblems {
     return switch (refused.reason()) {
       case VALUE_MISSING -> of(HttpStatus.BAD_REQUEST, "value-missing", refused);
       case ACCOUNT_UNKNOWN -> of(HttpStatus.NOT_FOUND, "account.unknown", refused);
+      case SESSION_UNKNOWN -> of(HttpStatus.NOT_FOUND, "session.unknown", refused);
       case BUCKET_UNKNOWN -> of(HttpStatus.NOT_FOUND, "bucket.unknown", refused);
       case CHANGE_UNKNOWN -> of(HttpStatus.NOT_FOUND, "balance-change.unknown", refused);
       case BUCKET_ENDED -> of(HttpStatus.CONFLICT, "bucket.ended", refused);

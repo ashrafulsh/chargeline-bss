@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useListBalanceEntries, type BalanceEntry, type BalanceEntryPage, type Balances as Found } from '../generated/charging'
 import { usePerson } from '../session/person'
-import { asFailure, DataTable, StateView, useAddress, When, type Column } from '../ui'
+import { asFailure, DataTable, LinkButton, StateView, useAddress, When, type Column } from '../ui'
 import { BalanceBar, useAmounts } from './BalanceBar'
 import { ChangeBalance } from './ChangeBalance'
 import { useBalances } from './useBalances'
@@ -50,7 +50,7 @@ function Entries({ balances }: { balances: Found }) {
 export function Balances({ account: { id, number } }: { account: { id: string; number: string } }) {
   const { permissions } = usePerson()
   const [asked, setAsked] = useState(false)
-  const { data, error, refetch } = useBalances(id)
+  const { data, error, refetch } = useBalances(id, { live: true })
   if (!data) {
     return error ? (
       <StateView kind="error" title="The balances could not be loaded" failure={asFailure(error)} onRetry={refetch} />
@@ -78,15 +78,18 @@ export function Balances({ account: { id, number } }: { account: { id: string; n
           <p>Allowances appear when the first line of the account works.</p>
         </StateView>
       )}
-      {mayAsk ? (
-        <ChangeBalance
-          balances={data}
-          number={number}
-          onAsked={() => {
-            setAsked(true)
-          }}
-        />
-      ) : null}
+      <div className="cl-form-end">
+        {mayAsk ? (
+          <ChangeBalance
+            balances={data}
+            number={number}
+            onAsked={() => {
+              setAsked(true)
+            }}
+          />
+        ) : null}
+        {permissions.includes('usage.read') ? <LinkButton to={`/console/accounts/${id}/sessions`}>See what was used</LinkButton> : null}
+      </div>
       <Entries balances={data} />
     </>
   )

@@ -132,7 +132,7 @@ class BalanceController implements BalancesApi {
     return Caller.current().orElseThrow().id();
   }
 
-  private static UUID ownCustomer() {
+  static UUID ownCustomer() {
     Caller caller = Caller.current().orElseThrow();
     if (PARTNER_ROLE.equals(caller.role())) {
       throw Problems.refusal(

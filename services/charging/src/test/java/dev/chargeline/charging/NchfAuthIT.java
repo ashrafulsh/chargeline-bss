@@ -113,7 +113,10 @@ class NchfAuthIT extends NetworkTest {
           .isIn(400, 404);
     }
     for (String token :
-        List.of(networkToken(networkFunction), service(), person("nadia.agent", "agent"))) {
+        List.of(
+            networkToken(networkFunction),
+            service("svc-commerce"),
+            person("nadia.agent", "agent"))) {
       client
           .post()
           .uri(BASE)
@@ -147,21 +150,5 @@ class NchfAuthIT extends NetworkTest {
 
   private String slug() {
     return "t" + operator.toString().substring(0, 13);
-  }
-
-  private static String service() {
-    return LocalServices.identity().withoutTenant("svc-commerce");
-  }
-
-  private String person(String name, String role) {
-    return LocalServices.identity()
-        .token(
-            Map.of(
-                "tenant_id",
-                operator.toString(),
-                "roles",
-                List.of(role),
-                "preferred_username",
-                name));
   }
 }

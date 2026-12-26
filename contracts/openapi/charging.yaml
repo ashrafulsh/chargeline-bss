@@ -13,6 +13,8 @@ security:
 tags:
   - name: Balances
     description: The buckets of an account with their entries, and manual changes with approval
+  - name: Sessions
+    description: What the network asked for and used, for people only
   - name: Purchases
     description: One time prices that are paid from the wallet of a prepaid account, for the ordering service only
 paths:
@@ -153,6 +155,51 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/sessions:
+    get:
+      tags: [Sessions]
+      operationId: listSessions
+      summary: The sessions and messages of an account, the newest first
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/SessionState" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of sessions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/sessions/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Sessions]
+      operationId: readSession
+      summary: One session with its newest 100 calls and what each call was granted
+      description: Calls are kept for seven days.
+      responses:
+        "200":
+          description: The session and its calls, the newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionDetail" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /internal/{tenantId}/purchases:
     parameters:
@@ -398,6 +445,77 @@ components:
           maxItems: 100
           items: { $ref: "#/components/schemas/BalanceChange" }
         next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    SessionState: { type: string, enum: [OPEN, RELEASED, EXPIRED, ABORTED] }
+    SessionUsage:
+      type: object
+      required: [ratingGroup, used, cost]
+      properties:
+        ratingGroup: { type: integer, example: 10 }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        used: { type: integer, format: int64, description: "Bytes, seconds or messages that the network reported" }
+        cost: { type: string, description: What was charged beyond the allowance with tax, example: "0.049200" }
+    Session:
+      type: object
+      required: [id, accountId, subscriptionId, currency, state, openedAt, lastRequestAt, anomalies, usage]
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        subscriptionId: { type: string, format: uuid }
+        line: { type: string, description: The number or the access of the line }
+        currency: { type: string, example: EUR }
+        state: { $ref: "#/components/schemas/SessionState" }
+        chargingId: { type: string, description: The name that the network and its files use for the session }
+        openedAt: { type: string, format: date-time }
+        lastRequestAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, description: Missing while the session is open }
+        anomalies:
+          type: array
+          description: What was unusual about its calls
+          items: { $ref: "#/components/schemas/SessionAnomaly" }
+        usage:
+          type: array
+          items: { $ref: "#/components/schemas/SessionUsage" }
+    SessionAnomaly:
+      type: string
+      enum: [SEQUENCE_GAP, SEQUENCE_BACK, CONTENT_CHANGED, UNKNOWN_SESSION, FOREIGN_SESSION, NO_CHARGING_ID, TOTAL_DIFFERS, TIME_IMPLAUSIBLE, OTHER_SUBSCRIBER, CHARGING_ID_REUSED, RETRY_NOT_PROVEN]
+    SessionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Session" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    SessionGrant:
+      type: object
+      required: [ratingGroup, result, last]
+      properties:
+        ratingGroup: { type: integer, example: 10 }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        result: { type: string, enum: [SUCCESS, END_USER_SERVICE_DENIED, QUOTA_MANAGEMENT_NOT_APPLICABLE, QUOTA_LIMIT_REACHED, RATING_FAILED] }
+        granted: { type: integer, format: int64, description: Missing when nothing was granted }
+        last: { type: boolean, description: Nothing more follows this grant }
+    SessionCall:
+      type: object
+      required: [sequence, kind, at, status, grants]
+      properties:
+        sequence: { type: integer, format: int64 }
+        kind: { type: string, enum: [CREATE, UPDATE, RELEASE, EVENT] }
+        at: { type: string, format: date-time }
+        status: { type: integer, description: The HTTP status that the network got, example: 200 }
+        grants:
+          type: array
+          items: { $ref: "#/components/schemas/SessionGrant" }
+    SessionDetail:
+      type: object
+      required: [session, calls]
+      properties:
+        session: { $ref: "#/components/schemas/Session" }
+        calls:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/SessionCall" }
     NewPurchase:
       type: object
       required: [orderItemId, accountId, subscriptionId, offeringVersionId]

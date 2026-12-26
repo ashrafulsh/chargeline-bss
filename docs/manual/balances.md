@@ -10,6 +10,12 @@ A balance of a single line names its phone number. A shared one serves every lin
 
 What you see is at most five seconds old.
 
+## See what was used
+
+**See what was used** opens the list of sessions of the account: each data session, call or message with its line, what it used and what it cost beyond the allowance. **Running** means that the network still reports. The page follows it by itself.
+
+Open a session to see each call of the network and what it was granted. "The last that is left" means that the network ends the session after it. "Unusual" explains what was odd, for example a report that never arrived. The single calls are kept for seven days, the session itself stays.
+
 ## Change a balance
 
 1. Choose **Change balance** at the balance.

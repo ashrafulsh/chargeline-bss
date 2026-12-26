@@ -7,6 +7,7 @@ public final class ChargingRefused extends RuntimeException {
   public enum Reason {
     VALUE_MISSING("A required value is missing."),
     ACCOUNT_UNKNOWN("There is no such account."),
+    SESSION_UNKNOWN("There is no such session."),
     BUCKET_UNKNOWN("This account has no such balance."),
     BUCKET_ENDED("This balance has ended while the request waited."),
     BUCKET_NOT_CHANGEABLE("A limit is not changed by hand."),

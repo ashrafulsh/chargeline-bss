@@ -5,7 +5,7 @@ import { useBalances } from './useBalances'
 export function Wallet({ account, now }: { account: string; now: string | undefined }) {
   const mayRead = usePerson().permissions.includes('balance.read')
   const { price } = useFormats()
-  const { data } = useBalances(account, mayRead)
+  const { data } = useBalances(account, { enabled: mayRead })
   const wallet = data?.buckets.find(({ kind }) => kind === 'WALLET')
   if (!mayRead || !data) return null
   const free = wallet?.free ?? '0'
