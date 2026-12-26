@@ -110,6 +110,7 @@ final class DyingCharging {
       dieAt(Point.AFTER_THE_LOCK);
     }
     if (sql.contains("session_write")) {
+      dieAt(Point.DURING_THE_WRITE);
       WROTE.set(true);
     }
   }
