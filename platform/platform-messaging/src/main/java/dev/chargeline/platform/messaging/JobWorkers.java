@@ -48,7 +48,9 @@ final class JobWorkers implements SmartLifecycle {
                   LOG.error("{} refuses job {}: {}", queue, id, failure.getMessage());
                   throw new AmqpRejectAndDontRequeueException(failure.getMessage());
                 }
-                LOG.warn("{} failed on job {}", queue, id, failure);
+                if (!(failure instanceof NotYet)) {
+                  LOG.warn("{} failed on job {}", queue, id, failure);
+                }
                 throw failure;
               });
         });
