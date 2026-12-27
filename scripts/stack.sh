@@ -46,7 +46,7 @@ check_host_memory() {
 check_ports() {
   local own busy
   own=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Ports}}' |
-    grep -oE '127\.0\.0\.1:[0-9]+' | cut -d: -f2 | sort -u || true)
+    grep -oE '127\.0\.0\.1:[0-9]+(-[0-9]+)?' | cut -d: -f2 | awk -F- '{ for (port = $1; port <= $NF; port++) print port }' || true)
   busy=$(ss -Hltn | awk '{ print $4 }' | grep -oE '[0-9]+$' | sort -u |
     awk '$1 >= 21000 && $1 <= 21040' | grep -vxF -e "${own:-none}" | paste -sd' ' || true)
   [ -z "$busy" ] || refuse "a port between 21000 and 21040 is taken" "$busy" "stop the program that listens there"
