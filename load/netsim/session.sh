@@ -8,6 +8,7 @@ port=${CHARGELINE_NCHF:-https://localhost:21003}
 identity=${CHARGELINE_KEYCLOAK:-http://127.0.0.1:21016}
 client=${NETSIM_CLIENT:-smf-larkfield}
 mib=1048576
+notify=${NETSIM_NOTIFY:-http://sandbox:21007/smf/notify?client=netsim}
 
 usage() {
   echo "usage: load/netsim/session.sh <tobias|phone number> s2 | open | again | update <used MiB> | release [<used MiB>] | sms | sms-again" >&2
@@ -41,14 +42,15 @@ send() {
 build() {
   local sequence=$1 used=${2:-} asks=$3
   report=$(jq --null-input --compact-output \
-    --arg supi "$supi" --arg now "$(date --utc +%Y-%m-%dT%H:%M:%SZ)" --argjson charging "$charging" \
+    --arg supi "$supi" --arg now "$(date --utc +%Y-%m-%dT%H:%M:%SZ)" --argjson charging "$charging" --arg notify "$notify" \
     --argjson sequence "$sequence" --argjson used "${used:-null}" --argjson asks "$asks" '
     {subscriberIdentifier: $supi, invocationTimeStamp: $now, invocationSequenceNumber: $sequence,
      nfConsumerIdentification: {nodeFunctionality: "SMF"},
      pDUSessionChargingInformation: {chargingId: $charging},
      multipleUnitUsage: [{ratingGroup: 10}
        + (if $asks then {requestedUnit: {}} else {} end)
-       + (if $used then {usedUnitContainer: [{localSequenceNumber: $sequence, totalVolume: $used}]} else {} end)]}')
+       + (if $used then {usedUnitContainer: [{localSequenceNumber: $sequence, totalVolume: $used}]} else {} end)]}
+    + (if $sequence == 1 and $notify != "" then {notifyUri: $notify} else {} end)')
 }
 
 keep() {
