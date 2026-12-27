@@ -17,6 +17,7 @@ export const ENTRIES: Record<BalanceEntryKind, string> = {
   RESERVE: 'Kept for usage',
   RELEASE: 'Set free again',
   SETTLE: 'Used',
+  EXPIRY: 'Set free, the session fell silent',
 }
 
 export const REASONS: Record<BalanceChangeReason, string> = {

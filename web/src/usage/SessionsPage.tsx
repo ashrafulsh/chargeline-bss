@@ -9,11 +9,12 @@ import {
   type SessionCall,
   type SessionDetail,
   type SessionGrant,
+  type SessionNotice,
   type SessionPage,
   type SessionState,
 } from '../generated/charging'
 import { asFailure, DataTable, FilterBar, PageHeader, StateView, useAddress, useFormats, When, type Column, type Filter } from '../ui'
-import { ANOMALIES, CALLS, groupName, measureOfGroup, RESULTS, SESSION_STATES } from './words'
+import { ABORT_REASONS, ANOMALIES, CALLS, groupName, measureOfGroup, NEVER_ENDED, NOTICE_REASONS, NOTICE_STATES, RESULTS, SESSION_STATES } from './words'
 
 const EVERY_FIVE_SECONDS = 5_000
 
@@ -79,10 +80,50 @@ function Calls({ calls }: { calls: SessionCall[] }) {
   )
 }
 
+function Notices({ notices }: { notices: SessionNotice[] }) {
+  const { count } = useFormats()
+  return (
+    <table className="cl-bill cl-calls" aria-label="Notices to the network">
+      <thead>
+        <tr>
+          <th scope="col">Told to the network</th>
+          <th scope="col">Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {notices.map(({ askedAt, reason, state, tries, lastStatus }) => (
+          <tr key={`${askedAt} ${reason}`}>
+            <td>
+              <div className="cl-bill-item">
+                <span className="cl-bill-title">{NOTICE_REASONS[reason]}</span>
+                <span className="cl-muted">
+                  <When at={askedAt} plain />
+                </span>
+              </div>
+            </td>
+            <td>
+              <div className="cl-bill-item">
+                <span>{NOTICE_STATES[state]}</span>
+                {tries > 0 ? (
+                  <span className="cl-muted">
+                    {tries === 1 ? '1 try' : `${count(tries)} tries`}
+                    {lastStatus === undefined ? '' : `, last answer ${String(lastStatus)}`}
+                  </span>
+                ) : null}
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 function OneSession({ row }: { row: Session }) {
   const { used, cost } = useWords()
   const { data, error, refetch } = useReadSession<SessionDetail, Error>(row.id, { query: { refetchInterval: ({ state }) => whileItRuns(state.data?.session) } })
   const session = data?.session ?? row
+  const why = session.state === 'EXPIRED' ? NEVER_ENDED : session.abortReason && ABORT_REASONS[session.abortReason]
   return (
     <>
       <dl className="cl-facts cl-facts-words">
@@ -106,6 +147,20 @@ function OneSession({ row }: { row: Session }) {
             </dd>
           </>
         ) : null}
+        {session.expiresAt ? (
+          <>
+            <dt>Ends by itself</dt>
+            <dd>
+              <When at={session.expiresAt} />
+            </dd>
+          </>
+        ) : null}
+        {why ? (
+          <>
+            <dt>Why it ended</dt>
+            <dd>{why}</dd>
+          </>
+        ) : null}
         {session.chargingId ? (
           <>
             <dt>Charging id</dt>
@@ -119,6 +174,7 @@ function OneSession({ row }: { row: Session }) {
           </Fragment>
         ))}
       </dl>
+      {data && data.notices.length > 0 ? <Notices notices={data.notices} /> : null}
       {data ? (
         data.calls.length > 0 ? (
           <Calls calls={data.calls} />

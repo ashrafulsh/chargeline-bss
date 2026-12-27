@@ -38,6 +38,7 @@ const RUNNING: Session = {
   chargingId: '4711',
   openedAt: '2027-01-05T10:00:00Z',
   lastRequestAt: '2027-01-05T10:20:00Z',
+  expiresAt: '2027-01-05T11:25:00Z',
   anomalies: ['SEQUENCE_GAP'],
   usage: [{ ratingGroup: 10, unit: 'BYTE', used: 29 * MIB, cost: '0.049200' }],
 }
@@ -46,13 +47,20 @@ const MESSAGE: Session = {
   ...RUNNING,
   id: 's-2',
   state: 'RELEASED',
+  expiresAt: undefined,
   closedAt: '2027-01-05T09:00:00Z',
   anomalies: [],
   usage: [{ ratingGroup: 40, unit: 'MESSAGE', used: 1, cost: '0.000000' }],
 }
 
+const STOPPED: Session = { ...MESSAGE, id: 's-3', state: 'ABORTED', abortReason: 'LINE_BARRED', usage: [{ ratingGroup: 10, unit: 'BYTE', used: 3 * MIB, cost: '0.000000' }] }
+
 const DETAIL: SessionDetail = {
   session: RUNNING,
+  notices: [
+    { kind: 'REAUTHORIZATION', reason: 'OFFERS_CHANGED', state: 'UNHEARD', askedAt: '2027-01-05T10:21:00Z', tries: 5, lastTryAt: '2027-01-05T10:22:00Z', lastStatus: 500 },
+    { kind: 'REAUTHORIZATION', reason: 'MONEY_CAME', state: 'WAITING', askedAt: '2027-01-05T10:19:00Z', tries: 0 },
+  ],
   calls: [
     { sequence: 3, kind: 'UPDATE', at: '2027-01-05T10:20:00Z', status: 200, grants: [{ ratingGroup: 10, unit: 'BYTE', result: 'SUCCESS', granted: 6 * MIB, last: true }] },
     { sequence: 2, kind: 'UPDATE', at: '2027-01-05T10:10:00Z', status: 200, grants: [{ ratingGroup: 10, unit: 'BYTE', result: 'QUOTA_LIMIT_REACHED', last: false }] },
@@ -73,10 +81,14 @@ beforeEach(() => {
   answers = {
     'GET /auth/me': [200, READER],
     'GET /api/commerce/v1/accounts/a-1': [200, ACCOUNT],
-    [`GET ${API}/sessions?accountId=a-1`]: [200, { items: [RUNNING, MESSAGE] }],
+    [`GET ${API}/sessions?accountId=a-1`]: [200, { items: [RUNNING, MESSAGE, STOPPED] }],
     [`GET ${API}/sessions?accountId=a-1&state=EXPIRED`]: [200, { items: [] }],
     [`GET ${API}/sessions/s-1`]: [200, DETAIL],
-    [`GET ${API}/sessions/s-2`]: [200, { session: MESSAGE, calls: [] }],
+    [`GET ${API}/sessions/s-2`]: [200, { session: MESSAGE, calls: [], notices: [] }],
+    [`GET ${API}/sessions/s-3`]: [
+      200,
+      { session: STOPPED, calls: [], notices: [{ kind: 'ABORT_CHARGING', reason: 'LINE_BARRED', state: 'TOLD', askedAt: '2027-01-05T09:00:00Z', tries: 1, lastStatus: 204 }] },
+    ],
   }
   server.mockImplementation((url, options) => {
     const [status, content] = answers[`${options?.method ?? 'GET'} ${url as string}`] ?? [404, { status: 404, detail: `nothing at ${url as string}` }]
@@ -118,6 +130,30 @@ test('an open session shows every call, what was granted and what was unusual', 
   ])
   expect(drawer.getByText(/never arrived/)).toBeTruthy()
   expect(drawer.getByText('4711')).toBeTruthy()
+})
+
+test('a session says when it ends by itself and what the network was told', async () => {
+  open(`${PAGE}?open=s-1`)
+  const notices = within(await screen.findByRole('table', { name: 'Notices to the network' }))
+  expect(notices.getAllByRole('row').slice(1).map(({ textContent }) => textContent)).toEqual([
+    expect.stringMatching(/^Ask again, the plan changed.*Given up, the network did not take it5 tries, last answer 500$/),
+    expect.stringMatching(/^Ask again, money came in.*On its way$/),
+  ])
+  expect(screen.getByText('Ends by itself')).toBeTruthy()
+  expect(screen.queryByText('Why it ended')).toBeNull()
+})
+
+test('a session that we stopped says why', async () => {
+  open(`${PAGE}?open=s-3`)
+  expect(await screen.findByText('The line was suspended or barred.')).toBeTruthy()
+  expect((await screen.findByRole('table', { name: 'Notices to the network' })).textContent).toMatch(/Stop, the line was suspended or barred.*Taken1 try, last answer 204$/)
+  expect(screen.queryByText('Ends by itself')).toBeNull()
+})
+
+test('a session that fell silent says that its quota is free again', async () => {
+  answers[`GET ${API}/sessions/s-3`] = [200, { session: { ...STOPPED, state: 'EXPIRED', abortReason: undefined }, calls: [], notices: [] }]
+  open(`${PAGE}?open=s-3`)
+  expect(await screen.findByText('No report came in time, so what was kept is free again.')).toBeTruthy()
 })
 
 test('a session whose calls are gone says why', async () => {
