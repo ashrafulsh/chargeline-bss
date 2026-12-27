@@ -131,25 +131,29 @@ class NotificationTable {
         database
             .sql(
                 """
-                insert into notification
-                  (id, tenant_id, account_id, customer_id, type, channel, dedupe_key, template_id,
-                   template_version, params, body_preview, state, reason, local_day, counts, created_at,
-                   due_at, send_after)
-                select n.id, ?, n."accountId", n."customerId", n.type, n.channel, n."dedupeKey",
-                       n."templateId", n."templateVersion", n.params, n.preview, n.state, n.reason,
-                       n."localDay", n.counts, ?, n."dueAt", n."sendAfter"
-                  from jsonb_to_recordset(cast(? as jsonb)) as n (
-                         id uuid, "accountId" uuid, "customerId" uuid, type text, channel text,
-                         "dedupeKey" text, "templateId" uuid, "templateVersion" int, params jsonb,
-                         preview text, state text, reason text, "localDay" date, counts boolean,
-                         "dueAt" timestamptz, "sendAfter" timestamptz)
-                on conflict (tenant_id, dedupe_key) do nothing
-                returning id
+                with added as (
+                  insert into notification
+                    (id, tenant_id, account_id, customer_id, type, channel, dedupe_key, template_id,
+                     template_version, params, body_preview, state, reason, local_day, counts, created_at,
+                     due_at, send_after)
+                  select n.id, ?, n."accountId", n."customerId", n.type, n.channel, n."dedupeKey",
+                         n."templateId", n."templateVersion", n.params, n.preview, n.state, n.reason,
+                         n."localDay", n.counts, ?, n."dueAt", n."sendAfter"
+                    from jsonb_to_recordset(cast(? as jsonb)) as n (
+                           id uuid, "accountId" uuid, "customerId" uuid, type text, channel text,
+                           "dedupeKey" text, "templateId" uuid, "templateVersion" int, params jsonb,
+                           preview text, state text, reason text, "localDay" date, counts boolean,
+                           "dueAt" timestamptz, "sendAfter" timestamptz)
+                  on conflict (tenant_id, dedupe_key) do nothing
+                  returning id
+                )
+                select id from added limit ?
                 """)
             .params(
                 TenantContext.require(),
                 Timestamp.from(now),
-                OfferTable.JSON.writeValueAsString(planned))
+                OfferTable.JSON.writeValueAsString(planned),
+                planned.size())
             .query(UUID.class)
             .list());
   }
