@@ -4,9 +4,11 @@ import static dev.chargeline.platform.test.TestIdentity.LARKFIELD;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.chargeline.platform.core.TenantContext;
+import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.RoundTrips;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -61,6 +63,8 @@ abstract class CatalogTest {
         "spring.security.oauth2.client.registration.charging.client-secret",
         () -> TestCharging.SECRET);
     properties.add("spring.security.oauth2.client.provider.test.token-uri", TestCharging::login);
+    properties.add("chargeline.notifications.provider", TestMessages::address);
+    properties.add("chargeline.notifications.pause", () -> "1h");
     properties.add("chargeline.commerce.engine-pause", () -> "1h");
     properties.add("chargeline.commerce.keeper-pause", () -> "1h");
   }
@@ -107,8 +111,15 @@ abstract class CatalogTest {
     }
   }
 
+  static final EventTopic BALANCES = EventTopic.kept("charging.balance.v1", Duration.ofDays(7));
+
   @TestConfiguration
   static class Time {
+
+    @Bean
+    EventTopic balancesOfCharging() {
+      return BALANCES;
+    }
 
     @Bean
     @Primary

@@ -43,6 +43,8 @@ Usage counts in the cap of the period in which it happened. When a period has no
 | `ALLOWANCE` | `balance.threshold-crossed` | at 80% and at 100% |
 | `CREDIT` | `balance.exhausted` | when the credit limit is reached. Usage past it is billed |
 
+The customer hears of these events by email or SMS, see [notifications.md](notifications.md).
+
 A mark is crossed when the use was below it before a report and is not below it after. When one report crosses several marks, only the highest is told; the others are remembered as crossed. `bucket_threshold` holds each mark of each balance once, so several instances still send one event.
 
 The last bit of a limit can be too small for one more step of the price that was just used. Then the limit counts as reached, even if a service with a smaller step still fits.

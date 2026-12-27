@@ -19,6 +19,8 @@ Every field about a person, why it is there, how long it stays and what an erasu
 | `subscription.access_ref` | the fixed connection of a line | row level security | while the line exists | stays; the same |
 | `product_order`, `product_order_item`, `order_task` | what the customer ordered, at which price and how far it is | row level security | a draft 7 days, a sent order while the account exists | stays; the order leads to a customer without a name |
 | `product_order.created_by`, `sim_card.reserved_by` | who began an order or holds a card. The username of a member of staff; empty when the customer did it | row level security | with the order; 30 minutes | not a customer |
+| `notification` | which message an account got, when, and how it begins. The beginning has `…` in place of the name; the values are amounts, days and offers. Never an address, never the full text | row level security | while the account exists | stays; the row leads to a customer without a name |
+| `notification_template` | the texts of an operator, with placeholders | row level security | for ever, each version | holds nothing about a person |
 | `account_receivable_view` | what an account owes, a copy from billing for the credit check | row level security | while the account exists | stays; the same |
 
 | `charged_subscription.supi`, `.msisdn`, `.access_ref` in charging | to find the line that the network asks for. A person only through the line; the name of the customer is not copied | row level security | while the line exists | stays; the line leads to a customer without a name |
@@ -38,6 +40,8 @@ Account number, cycle day, terms, limit and risk belong to the account and stay,
 | topic `commerce.account.v1` | the name of the customer; the phone number, SUPI or fixed access of a line, its state and whether it is blocked, never the reason. Never a contact, a birth date or a document number | 30 days. An erasure sends a new event for each account; the older ones go when their 30 days are over, not at the same moment |
 | topics `charging.charge.v1`, `charging.balance.v1` | amounts, units and the ids of customer, account and line. No name and no number | 45 and 7 days |
 | `outbox_event` | the same events | 3 days after sending |
+| RabbitMQ `notification.send`, `notification.urgent` | only the id of a message | until it is sent |
+| the provider of email and SMS | the address, the name and the full text of each message. The service gives them away just before the call and keeps no copy. In the demo it is the sandbox, which keeps the newest 20,000 in memory and sends nothing | the terms of the provider; the sandbox until it stops |
 | Redis `bal` | amounts and the phone number of a line, for the screen | 5 seconds |
 | `idempotency_record` | the answer to a request that created something: the name in clear, contacts with their private part replaced; of a line its number, card, access and reasons. Of the request only a hash made with a key that is not in the database, so nobody can test guesses against it | 48 hours |
 | logs and traces | no personal field. The route without its values; email addresses and phone numbers that get into a message are masked | see [observability.md](../observability.md) |

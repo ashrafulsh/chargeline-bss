@@ -65,6 +65,10 @@ export const routes: RouteObject[] = [
                   { path: '/console/customers', lazy: async () => ({ Component: (await import('./customers/CustomersPage')).CustomersPage }) },
                   { path: '/console/customers/:id', lazy: async () => ({ Component: (await import('./customers/CustomerPage')).CustomerPage }) },
                   { path: '/console/subscriptions/:id', lazy: async () => ({ Component: (await import('./lines/LinePage')).LinePage }) },
+                  {
+                    path: '/console/accounts/:id/notifications',
+                    lazy: async () => ({ Component: (await import('./messages/MessagesPage')).MessagesPage }),
+                  },
                 ],
               },
               {
@@ -123,6 +127,12 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: '/console/users', lazy: async () => ({ Component: (await import('./users/UsersPage')).UsersPage }) },
                   { path: '/console/users/new', lazy: async () => ({ Component: (await import('./users/NewUserPage')).NewUserPage }) },
+                ],
+              },
+              {
+                element: <Needs permission="template.manage" />,
+                children: [
+                  { path: '/console/settings/templates', lazy: async () => ({ Component: (await import('./messages/TemplatesPage')).TemplatesPage }) },
                 ],
               },
               {

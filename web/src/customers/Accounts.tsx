@@ -4,7 +4,7 @@ import { ifStill, oncePerContent } from '../api/request'
 import { changeAccount, openAccount, readAccount, type Account, type AccountKind, type Customer, type CustomerSegment, type Risk } from '../generated/commerce'
 import { Balances } from '../balances/Balances'
 import { usePerson } from '../session/person'
-import { Amount, Button, ConfirmAction, Flex, FormPage, LeaveGuard, StateView, StatusTag, useAddress, useFormats, useFormValue, When } from '../ui'
+import { Amount, Button, ConfirmAction, Flex, FormPage, LeaveGuard, LinkButton, StateView, StatusTag, useAddress, useFormats, useFormValue, When } from '../ui'
 import { Lines } from '../lines/Lines'
 import { AccountKindField, StaysHere, TermsFields } from './fields'
 import { ACCOUNT_STATES, ACCOUNTS, BUYS_AS, cycleOf, RISKS, termsOf, type Terms } from './words'
@@ -118,30 +118,33 @@ function OneAccount({ account, mayWrite, onChanged }: { account: Account; mayWri
           </>
         ) : null}
       </dl>
-      {mayWrite && state !== 'CLOSED' ? (
-        <Flex wrap gap="small">
-          <Button
-            onClick={() => {
-              setChanging(true)
-            }}
-          >
-            Change terms
-          </Button>
-          {state === 'OPEN' ? (
-            <ConfirmAction
-              action="Start final billing"
-              object={number}
-              effect="The account waits for its last bill. Until it is closed, a new line opens it again, and so can you."
-              onConfirm={turnTo('FINAL_BILLING')}
-            />
-          ) : (
-            <>
-              <ConfirmAction safe action="Open again" object={number} effect="The account can have lines again." keep="Not now" onConfirm={turnTo('OPEN')} />
-              <ConfirmAction action="Close account" object={number} effect="A closed account cannot be opened again." onConfirm={turnTo('CLOSED')} />
-            </>
-          )}
-        </Flex>
-      ) : null}
+      <Flex wrap gap="small">
+        <LinkButton to={`/console/accounts/${account.id}/notifications`}>See the messages</LinkButton>
+        {mayWrite && state !== 'CLOSED' ? (
+          <>
+            <Button
+              onClick={() => {
+                setChanging(true)
+              }}
+            >
+              Change terms
+            </Button>
+            {state === 'OPEN' ? (
+              <ConfirmAction
+                action="Start final billing"
+                object={number}
+                effect="The account waits for its last bill. Until it is closed, a new line opens it again, and so can you."
+                onConfirm={turnTo('FINAL_BILLING')}
+              />
+            ) : (
+              <>
+                <ConfirmAction safe action="Open again" object={number} effect="The account can have lines again." keep="Not now" onConfirm={turnTo('OPEN')} />
+                <ConfirmAction action="Close account" object={number} effect="A closed account cannot be opened again." onConfirm={turnTo('CLOSED')} />
+              </>
+            )}
+          </>
+        ) : null}
+      </Flex>
     </section>
   )
 }

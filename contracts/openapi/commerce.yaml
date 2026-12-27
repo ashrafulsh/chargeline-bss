@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Chargeline commerce
   version: 0.1.0
-  description: The operator, its staff logins and its catalog, its customers with their billing accounts, their orders and lines, and the stock of numbers and SIM cards.
+  description: The operator, its staff logins and its catalog, its customers with their billing accounts, their orders and lines, the messages to them, and the stock of numbers and SIM cards.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -25,6 +25,8 @@ tags:
     description: What a customer wants, its price, and the plan of tasks that makes it real
   - name: Fallout
     description: The tasks that an order could not finish by itself, and their repair
+  - name: Notifications
+    description: What customers were told, and the texts for it
   - name: Stock
     description: Phone numbers and SIM cards
   - name: Export
@@ -724,6 +726,127 @@ paths:
         "415": { $ref: "#/components/responses/NotJson" }
         "422": { $ref: "#/components/responses/CustomerFaults" }
         "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/accounts/{id}/notifications:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: The messages to the customer of an account, the newest first
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page, without the address and the full text. A login of a customer can read the messages of its own accounts only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchCustomer" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/notification-templates:
+    get:
+      tags: [Notifications]
+      operationId: listNotificationTemplates
+      summary: The texts in use and the messages they can be written for
+      responses:
+        "200":
+          description: All of them, by message and channel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationTemplates" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Notifications]
+      operationId: createNotificationTemplate
+      summary: Write a text for a message and a channel that has none
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewNotificationTemplate" }
+      responses:
+        "201":
+          description: The text, used from the next message on
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationTemplate" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/TemplateConflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/TemplateFaults" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/notification-templates/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [Notifications]
+      operationId: changeNotificationTemplate
+      summary: Replace a text
+      description: Makes a new version. Messages that wait already keep the version they were planned with.
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationText" }
+      responses:
+        "200":
+          description: The new version
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationTemplate" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchTemplate" }
+        "412": { $ref: "#/components/responses/ChangedMeanwhile" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/TemplateFaults" }
+        "428": { $ref: "#/components/responses/VersionMissing" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/commerce/v1/notification-templates/{id}/preview:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Notifications]
+      operationId: previewTemplate
+      summary: Show a text with sample values, without saving it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationText" }
+      responses:
+        "200":
+          description: The message as a customer would read it
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationText" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NoSuchTemplate" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/TemplateFaults" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/commerce/v1/orders:
     get:
@@ -1580,6 +1703,21 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/ProblemWithMatches" }
+    NoSuchTemplate:
+      description: The caller's operator has no such template
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TemplateConflict:
+      description: This message has a text for this channel already
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TemplateFaults:
+      description: Texts that are not possible, or a placeholder without a value. errors names each one.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemWithErrors" }
     CustomerFaults:
       description: Values that are not possible. errors names each one.
       content:
@@ -2302,6 +2440,95 @@ components:
           maxItems: 100
           items: { $ref: "#/components/schemas/SubscriptionEntry" }
         next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    NotificationChannel:
+      type: string
+      enum: [EMAIL, SMS]
+    NotificationState:
+      type: string
+      description: "PLANNED: waits for the morning or for the next try. QUEUED: on its way. SUPPRESSED: not sent on purpose"
+      enum: [PLANNED, QUEUED, SENT, FAILED, SUPPRESSED]
+    NotificationReason:
+      type: string
+      enum: [NO_ADDRESS, ADDRESS_UNREADABLE, VALUE_MISSING, REFUSED, PROVIDER_AWAY, DAILY_LIMIT, TOO_OLD]
+    Notification:
+      type: object
+      required: [id, type, channel, state, attempts, templateVersion, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: cap-80 }
+        channel: { $ref: "#/components/schemas/NotificationChannel" }
+        state: { $ref: "#/components/schemas/NotificationState" }
+        reason: { $ref: "#/components/schemas/NotificationReason" }
+        preview: { type: string, description: How the text begins. The name of the customer is left out. }
+        attempts: { type: integer }
+        templateVersion: { type: integer }
+        createdAt: { type: string, format: date-time }
+        sendAfter: { type: string, format: date-time, description: Only while it is planned }
+        sentAt: { type: string, format: date-time }
+    NotificationPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Notification" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    NotificationText:
+      type: object
+      required: [body]
+      properties:
+        subject: { type: string, maxLength: 150, description: An email needs one. An SMS has none. }
+        body: { type: string, minLength: 1, maxLength: 10000, description: "Plain text with placeholders like {{operator}}. An SMS has up to 480 characters." }
+    NewNotificationTemplate:
+      type: object
+      required: [type, channel, body]
+      properties:
+        type: { type: string, minLength: 1, maxLength: 40, example: allowance-80 }
+        channel: { $ref: "#/components/schemas/NotificationChannel" }
+        subject: { type: string, maxLength: 150, description: An email needs one. An SMS has none. }
+        body: { type: string, minLength: 1, maxLength: 10000 }
+    NotificationTemplate:
+      type: object
+      required: [id, version, type, channel, language, body, urgent, changedAt]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        type: { type: string }
+        channel: { $ref: "#/components/schemas/NotificationChannel" }
+        language: { type: string, example: en }
+        subject: { type: string }
+        body: { type: string }
+        urgent: { type: boolean, description: Sent at night too. It does not count for the limit of a day. }
+        changedAt: { type: string, format: date-time }
+    NotificationType:
+      type: object
+      required: [type, urgent, placeholders]
+      properties:
+        type: { type: string }
+        urgent: { type: boolean }
+        placeholders:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/NotificationPlaceholder" }
+    NotificationPlaceholder:
+      type: object
+      required: [name, sample]
+      properties:
+        name: { type: string }
+        sample: { type: string }
+    NotificationTemplates:
+      type: object
+      required: [items, types]
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/NotificationTemplate" }
+        types:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/NotificationType" }
     OrderState:
       type: string
       enum: [DRAFT, ACKNOWLEDGED, REJECTED, HELD, IN_PROGRESS, COMPLETED, PARTIAL, FAILED, CANCELLED, ASSESSING_CANCELLATION, PENDING_CANCELLATION]

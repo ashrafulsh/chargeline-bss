@@ -237,3 +237,19 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 
 [[operations]]
 include-operation-id = "readSession"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "listNotifications"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "createNotificationTemplate"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "changeNotificationTemplate"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 412, 422, 428, 503]
+
+[[operations]]
+include-operation-id = "previewTemplate"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 422, 503]

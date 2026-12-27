@@ -1,0 +1,70 @@
+[
+  {
+    "type": "allowance-80",
+    "urgent": false,
+    "noDailyLimit": false,
+    "samples": { "allowance": "10 GiB", "until": "1 February 2027" },
+    "subject": "You have used 80% of your {{allowance}}",
+    "email": "Hello {{customer}},\n\nyou have used 80% of your allowance of {{allowance}}. A new one starts on {{until}}.\n\n{{operator}}"
+  },
+  {
+    "type": "allowance-100",
+    "urgent": false,
+    "noDailyLimit": false,
+    "samples": { "allowance": "10 GiB", "until": "1 February 2027" },
+    "subject": "Your {{allowance}} are used up",
+    "email": "Hello {{customer}},\n\nyour allowance of {{allowance}} is used up. A new one starts on {{until}}. Until then your plan decides whether usage costs extra or stops.\n\n{{operator}}"
+  },
+  {
+    "type": "cap-80",
+    "urgent": true,
+    "noDailyLimit": false,
+    "samples": { "cap": "roaming", "used": "40.00 EUR", "limit": "50.00 EUR", "until": "1 February 2027" },
+    "subject": "Your {{cap}} costs are near the cap",
+    "email": "Hello {{customer}},\n\nyou have spent {{used}} on {{cap}}. At {{limit}} it stops, so that no bill surprises you. A new period starts on {{until}}.\n\nAll amounts are without tax.\n\n{{operator}}",
+    "sms": "{{operator}}: you have spent {{used}} on {{cap}}. It stops at {{limit}}. Amounts without tax."
+  },
+  {
+    "type": "cap-100",
+    "urgent": true,
+    "noDailyLimit": false,
+    "samples": { "cap": "roaming", "used": "50.00 EUR", "limit": "50.00 EUR", "until": "1 February 2027" },
+    "subject": "Your {{cap}} has stopped",
+    "email": "Hello {{customer}},\n\nyour {{cap}} costs have reached the cap of {{limit}}, so {{cap}} has stopped. It starts again on {{until}}. Call us if you want to go on now.\n\nAll amounts are without tax.\n\n{{operator}}",
+    "sms": "{{operator}}: your {{cap}} has reached the cap of {{limit}} and has stopped until {{until}}. Call us to go on now."
+  },
+  {
+    "type": "cap-extra",
+    "urgent": true,
+    "noDailyLimit": false,
+    "samples": { "cap": "roaming", "used": "100.00 EUR", "limit": "50.00 EUR", "until": "1 February 2027" },
+    "subject": "Your {{cap}} costs are at {{used}}",
+    "email": "Hello {{customer}},\n\nyou agreed to go on past the cap of {{limit}}. You have now spent {{used}} on {{cap}} in this period, which ends on {{until}}.\n\nAll amounts are without tax.\n\n{{operator}}",
+    "sms": "{{operator}}: you have spent {{used}} on {{cap}}, past your cap of {{limit}}. The period ends on {{until}}."
+  },
+  {
+    "type": "balance-exhausted",
+    "urgent": true,
+    "noDailyLimit": false,
+    "samples": { "limit": "200.00 EUR" },
+    "subject": "Your credit limit is reached",
+    "email": "Hello {{customer}},\n\nyour account has reached its credit limit of {{limit}}. Services that cost extra have stopped. They start again when a bill is paid.\n\n{{operator}}",
+    "sms": "{{operator}}: your account has reached its credit limit of {{limit}}. Services that cost extra have stopped."
+  },
+  {
+    "type": "renewal-failed",
+    "urgent": false,
+    "noDailyLimit": false,
+    "samples": { "offer": "Pocket 10", "price": "9.99 EUR", "available": "4.20 EUR" },
+    "subject": "{{offer}} could not be renewed",
+    "email": "Hello {{customer}},\n\nyour plan {{offer}} costs {{price}} for the new period, and your balance is {{available}}. Top up and it starts again.\n\n{{operator}}"
+  },
+  {
+    "type": "line-active",
+    "urgent": false,
+    "noDailyLimit": false,
+    "samples": { "offer": "Field 20" },
+    "subject": "Your line is active",
+    "email": "Hello {{customer}},\n\nyour new line with {{offer}} is active. Welcome!\n\n{{operator}}"
+  }
+]
