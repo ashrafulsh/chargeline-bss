@@ -21,7 +21,7 @@ public record Line(UUID id, List<Item> items) {
       return from.isBefore(end) && (to == null || to.isAfter(start) && to.isAfter(from));
     }
 
-    boolean isRunningAt(Instant moment) {
+    public boolean isRunningAt(Instant moment) {
       return !from.isAfter(moment) && !isOverAt(moment);
     }
 

@@ -9,6 +9,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -43,7 +44,8 @@ class BucketTable {
                'unit', unit, 'liftedAt', lifted_at, 'ratingGroups', to_jsonb(rating_groups),
                'granted', granted::text, 'used', used::text, 'reserved', reserved::text,
                'priority', priority, 'validFrom', valid_from, 'validTo', valid_to,
-               'source', source, 'sourceRef', source_ref)
+               'source', source, 'sourceRef', source_ref, 'warnRatio', warn_ratio::text,
+               'extraNoticeAmount', extra_notice_amount::text)
              order by valid_to, priority, id), '[]')
         from bucket
        where account_id = ? and valid_to > ?
@@ -52,15 +54,16 @@ class BucketTable {
   private static final String INSERT =
       """
       insert into bucket (id, tenant_id, account_id, subscription_id, role, kind, unit,
-        rating_groups, priority, valid_from, valid_to, source, source_ref)
+        rating_groups, priority, valid_from, valid_to, source, source_ref, warn_ratio,
+        extra_notice_amount)
       select id, :tenant, "accountId", "subscriptionId",
         case when kind in ('CREDIT', 'CAP') then 'LIMIT' else 'FUNDING' end, kind, unit,
         array(select jsonb_array_elements_text("ratingGroups")::int), priority, "validFrom",
-        "validTo", source, "sourceRef"
+        "validTo", source, "sourceRef", "warnRatio", "extraNoticeAmount"
       from jsonb_to_recordset(cast(:buckets as jsonb)) as made (
         id uuid, "accountId" uuid, "subscriptionId" uuid, kind text, unit text,
         "ratingGroups" jsonb, priority int, "validFrom" timestamptz, "validTo" timestamptz,
-        source text, "sourceRef" text)
+        source text, "sourceRef" text, "warnRatio" numeric, "extraNoticeAmount" numeric)
       """;
 
   private final JdbcClient database;
@@ -109,12 +112,27 @@ class BucketTable {
         .update();
   }
 
+  Set<String> known(List<Bucket> caps) {
+    return database
+        .sql("select source_ref from bucket where source = 'ACCOUNT' and source_ref = any(?)")
+        .param(caps.stream().map(Bucket::sourceRef).toArray(String[]::new))
+        .query(String.class)
+        .set();
+  }
+
   Moved move(List<Movement> movements) {
     return database
         .sql("select moved as count, stops_at_its_limit from move_buckets(cast(? as jsonb))")
         .param(Json.text(movements))
         .query(Moved.class)
         .single();
+  }
+
+  void lift(UUID bucket, Instant now) {
+    database
+        .sql("update bucket set lifted_at = ? where id = ?")
+        .params(Timestamp.from(now), bucket)
+        .update();
   }
 
   void end(List<NewEnd> ends) {

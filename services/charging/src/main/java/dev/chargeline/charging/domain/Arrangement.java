@@ -57,6 +57,7 @@ public final class Arrangement {
       Function<UUID, Plan> plans,
       List<KnownPeriod> periods,
       List<Bucket> buckets,
+      List<CapPolicy> caps,
       boolean moneyCame) {}
 
   public record Payment(
@@ -162,13 +163,16 @@ public final class Arrangement {
                         .filter(place -> isWanted(place.item(), period)))
             .sorted(PLANS_FIRST)
             .toList();
+    List<Running> used =
+        periods.stream()
+            .filter(period -> places.stream().anyMatch(place -> place.period().equals(period)))
+            .toList();
     if (account.isPrepaid()) {
       keepTheWallet();
     } else {
-      periods.stream()
-          .filter(period -> places.stream().anyMatch(place -> place.period().equals(period)))
-          .forEach(this::keepTheCredit);
+      used.forEach(this::keepTheCredit);
     }
+    used.forEach(this::keepTheCaps);
     places.forEach(this::open);
     return new Changes(
         List.copyOf(openings), List.copyOf(made), ends(), moved(), List.copyOf(limits), renewAt());
@@ -203,6 +207,13 @@ public final class Arrangement {
               Movement.RefType.ACCOUNT,
               account.id() + ":" + account.version()));
     }
+  }
+
+  private void keepTheCaps(Running period) {
+    scene.caps().stream()
+        .filter(
+            policy -> held(Source.ACCOUNT, Bucket.capRef(account, period, policy.code())) == null)
+        .forEach(policy -> made.add(Bucket.cap(ids.get(), account, period, policy)));
   }
 
   private Bucket held(Source source, String ref) {
@@ -311,13 +322,8 @@ public final class Arrangement {
   private Instant end(Bucket bucket, Map<UUID, Item> items) {
     Instant end =
         switch (bucket.source()) {
-          case ACCOUNT -> bucket.validTo();
-          case CREDIT ->
-              periods.stream()
-                  .filter(period -> Bucket.creditRef(account, period).equals(bucket.sourceRef()))
-                  .findFirst()
-                  .map(Running::end)
-                  .orElse(bucket.validTo());
+          case ACCOUNT -> bucket.kind() == Kind.CAP ? endOfPeriod(bucket) : bucket.validTo();
+          case CREDIT -> endOfPeriod(bucket);
           case PERIOD -> {
             PeriodRef ref = PeriodRef.of(bucket.sourceRef());
             Item item = items.get(ref.item());
@@ -328,6 +334,14 @@ public final class Arrangement {
           }
         };
     return end.isBefore(bucket.validFrom()) ? bucket.validFrom() : end;
+  }
+
+  private Instant endOfPeriod(Bucket limit) {
+    return periods.stream()
+        .filter(period -> limit.sourceRef().startsWith(Bucket.creditRef(account, period)))
+        .findFirst()
+        .map(Running::end)
+        .orElse(limit.validTo());
   }
 
   private Optional<Running> periodFrom(LocalDate start) {

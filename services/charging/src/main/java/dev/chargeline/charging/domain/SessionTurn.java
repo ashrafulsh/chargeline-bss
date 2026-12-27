@@ -310,6 +310,7 @@ public final class SessionTurn {
         containers,
         booking.charges(),
         booking.unfunded(),
+        booking.crossings(),
         operation,
         scene.session() == null ? identity : null);
   }
@@ -485,6 +486,9 @@ public final class SessionTurn {
     Optional<Priced> priced = known == null ? Optional.empty() : booking.priceOf(known, now);
     if (priced.isEmpty()) {
       return new GroupResult(group.code(), Code.RATING_FAILED, null);
+    }
+    if (!scene.isCapped(group.code(), now)) {
+      return new GroupResult(group.code(), Code.QUOTA_LIMIT_REACHED, null);
     }
     OptionalLong wanted =
         group.wanted() == null || group.wanted() == 0

@@ -146,6 +146,7 @@ class ArrangementTest {
                         .orElseThrow(),
                 List.copyOf(periods),
                 List.copyOf(buckets),
+                List.of(),
                 moneyCame),
             now,
             () -> new UUID(4, ids++));

@@ -4,7 +4,6 @@ import dev.chargeline.charging.domain.Line.Item;
 import dev.chargeline.charging.domain.SessionOutcome;
 import dev.chargeline.charging.domain.SessionOutcome.Unfunded;
 import dev.chargeline.charging.domain.SessionOutcome.Unpaid;
-import dev.chargeline.charging.domain.SessionOutcome.Work;
 import dev.chargeline.charging.domain.SessionScene;
 import dev.chargeline.charging.domain.SessionTurn;
 import dev.chargeline.charging.domain.UsageReport;
@@ -15,7 +14,6 @@ import dev.chargeline.charging.domain.UsageReport.Kind;
 import dev.chargeline.charging.domain.Verdict;
 import dev.chargeline.charging.domain.Verdict.Result;
 import dev.chargeline.platform.core.Uuid7;
-import dev.chargeline.platform.messaging.Outbox;
 import dev.chargeline.platform.web.TenantKeys;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
@@ -39,7 +37,7 @@ public class Sessions {
   private final SessionTable table;
   private final Periods periods;
   private final Plans plans;
-  private final Outbox outbox;
+  private final UsageBook book;
   private final TenantKeys keys;
   private final TransactionTemplate transaction;
   private final AccountTurns turns;
@@ -50,7 +48,7 @@ public class Sessions {
       SessionTable table,
       Periods periods,
       Plans plans,
-      Outbox outbox,
+      UsageBook book,
       TenantKeys keys,
       TransactionTemplate transaction,
       AccountTurns turns,
@@ -59,7 +57,7 @@ public class Sessions {
     this.table = table;
     this.periods = periods;
     this.plans = plans;
-    this.outbox = outbox;
+    this.book = book;
     this.keys = keys;
     this.transaction = transaction;
     this.turns = turns;
@@ -97,7 +95,8 @@ public class Sessions {
   }
 
   SessionOutcome worked(UsageReport report, Identity identity, Instant now) {
-    Optional<SessionScene> found = periods.upToDate(() -> table.scene(report, identity, now), now);
+    Optional<SessionScene> found =
+        periods.upToDate(() -> table.scene(report, identity, now), report.uses(now), now);
     if (found.isEmpty()) {
       return withoutALine(report, now);
     }
@@ -110,10 +109,8 @@ public class Sessions {
             plans.among(scene.line().items().stream().map(Item::offeringVersionId).toList()),
             now,
             () -> Uuid7.at(now));
-    Work work = outcome.work();
-    if (work != null) {
-      table.write(
-          work, outbox.prepared(Charges.TOPIC, Charges.messages(scene.account(), work.charges())));
+    if (outcome.work() != null) {
+      book.write(scene, outcome.work());
     }
     return outcome;
   }
@@ -128,7 +125,7 @@ public class Sessions {
                         .map(used -> lost(report, group, used, now)))
             .toList();
     if (!lost.isEmpty()) {
-      table.keep(lost);
+      book.keep(lost);
     }
     return new SessionOutcome(
         Verdict.refused(Result.LINE_UNKNOWN, now, report.sequence()), false, Set.of(), null);

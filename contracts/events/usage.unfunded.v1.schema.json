@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The network reported usage that nobody pays for",
+  "type": "object",
+  "required": [
+    "unfundedId",
+    "reason",
+    "ratingGroup",
+    "units",
+    "at"
+  ],
+  "properties": {
+    "unfundedId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message. Missing when no line was found, then unfundedId is the key"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "FUNDS",
+        "CAP",
+        "NO_PRICE",
+        "NO_LINE"
+      ],
+      "description": "FUNDS: the wallet was empty. CAP: past a spending cap. NO_PRICE: the plan has no price. NO_LINE: no line has this subscriber"
+    },
+    "ratingGroup": {
+      "type": "integer"
+    },
+    "units": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$",
+      "description": "Bytes, seconds or messages"
+    },
+    "listValue": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$",
+      "description": "What it would have cost without tax. Missing when no price is known"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was used"
+    }
+  }
+}

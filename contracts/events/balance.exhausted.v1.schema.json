@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A limit on what an account may owe is reached. New usage is not granted any more",
+  "type": "object",
+  "required": [
+    "accountId",
+    "customerId",
+    "bucketId",
+    "kind",
+    "limit",
+    "used",
+    "currency",
+    "exhaustedAt"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bucketId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "type": "string",
+      "description": "CREDIT: the credit limit of an account that pays by bill"
+    },
+    "limit": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
+    },
+    "used": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "exhaustedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

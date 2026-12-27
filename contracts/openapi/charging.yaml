@@ -13,6 +13,8 @@ security:
 tags:
   - name: Balances
     description: The buckets of an account with their entries, and manual changes with approval
+  - name: Caps
+    description: Spending caps with the consent that lifts them, and usage that nobody pays for
   - name: Sessions
     description: What the network asked for and used, for people only
   - name: Purchases
@@ -155,6 +157,89 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/accounts/{id}/caps:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Caps]
+      operationId: readCaps
+      summary: The spending caps of an account in the running period
+      responses:
+        "200":
+          description: One entry for each cap, none for an account without a running line
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Caps" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/accounts/{id}/caps/{code}/lift:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - name: code
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 30, pattern: '^[A-Z][A-Z0-9-]*$' }
+    post:
+      tags: [Caps]
+      operationId: liftCap
+      summary: Let spending go on past a cap until the running period ends
+      description: >-
+        The version of the words that the customer agreed to is kept with the time and the person. The next period
+        has a new cap. Usage that was not charged because of the cap stays uncharged.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CapLift" }
+      responses:
+        "200":
+          description: The caps after the lift
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Caps" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/unfunded-usage:
+    get:
+      tags: [Caps]
+      operationId: listUnfundedUsage
+      summary: Usage that the network reported and nobody pays for, the newest first
+      parameters:
+        - name: from
+          in: query
+          description: First day, in the time zone of the operator
+          schema: { type: string, format: date, example: "2026-12-01" }
+        - name: to
+          in: query
+          description: Last day, in the time zone of the operator
+          schema: { type: string, format: date, example: "2026-12-31" }
+        - name: reason
+          in: query
+          schema: { $ref: "#/components/schemas/UnfundedReason" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnfundedPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/charging/v1/sessions:
     get:
@@ -445,6 +530,78 @@ components:
           maxItems: 100
           items: { $ref: "#/components/schemas/BalanceChange" }
         next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    Caps:
+      type: object
+      required: [accountId, currency, caps]
+      properties:
+        accountId: { type: string, format: uuid }
+        currency: { type: string, example: EUR }
+        caps:
+          type: array
+          items: { $ref: "#/components/schemas/Cap" }
+    Cap:
+      type: object
+      description: Amounts are without tax
+      required: [code, ratingGroups, limit, used, reserved, extraNoticeAmount, validFrom, validTo, prices]
+      properties:
+        code: { type: string, example: ROAMING }
+        ratingGroups:
+          type: array
+          items: { type: integer }
+        limit: { $ref: "#/components/schemas/Quantity" }
+        used: { $ref: "#/components/schemas/Quantity" }
+        reserved: { $ref: "#/components/schemas/Quantity" }
+        extraNoticeAmount: { $ref: "#/components/schemas/Quantity" }
+        validFrom: { type: string, format: date-time }
+        validTo: { type: string, format: date-time, description: A new cap begins here and a lift ends }
+        liftedAt: { type: string, format: date-time, description: Missing while the cap holds }
+        prices:
+          type: array
+          description: What the capped usage costs now
+          items: { $ref: "#/components/schemas/CapPrice" }
+    CapPrice:
+      type: object
+      required: [ratingGroup, unit, stepUnits, net, gross]
+      properties:
+        ratingGroup: { type: integer, example: 20 }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        stepUnits: { type: integer, format: int64, description: The price is for this many units, example: 102400 }
+        net: { $ref: "#/components/schemas/Quantity" }
+        gross: { $ref: "#/components/schemas/Quantity" }
+    CapLift:
+      type: object
+      required: [textVersion]
+      properties:
+        textVersion:
+          type: string
+          description: Which words the customer agreed to
+          minLength: 1
+          maxLength: 40
+          example: roaming-cap-1
+    UnfundedReason: { type: string, enum: [FUNDS, CAP, NO_PRICE, NO_LINE] }
+    UnfundedEntry:
+      type: object
+      required: [id, at, reason, ratingGroup, units, currency]
+      properties:
+        id: { type: string, format: uuid }
+        at: { type: string, format: date-time, description: When it was used }
+        reason: { $ref: "#/components/schemas/UnfundedReason" }
+        ratingGroup: { type: integer, example: 20 }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        units: { $ref: "#/components/schemas/Quantity" }
+        listValue: { type: string, description: What it would have cost without tax. Missing when no price is known, example: "0.022000" }
+        currency: { type: string, example: EUR }
+        accountId: { type: string, format: uuid, description: Missing when no line was found }
+        customerId: { type: string, format: uuid }
+    UnfundedPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/UnfundedEntry" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
     SessionState: { type: string, enum: [OPEN, RELEASED, EXPIRED, ABORTED] }
     SessionUsage:
       type: object
@@ -528,7 +685,7 @@ components:
       required: [kind, reason, state, askedAt, tries]
       properties:
         kind: { type: string, enum: [REAUTHORIZATION, ABORT_CHARGING] }
-        reason: { type: string, enum: [OFFERS_CHANGED, MONEY_CAME, LINE_ENDED, LINE_BARRED, ACCOUNT_CLOSED] }
+        reason: { type: string, enum: [OFFERS_CHANGED, MONEY_CAME, CAP_LIFTED, LINE_ENDED, LINE_BARRED, ACCOUNT_CLOSED] }
         state: { type: string, enum: [WAITING, TOLD, UNKNOWN, REFUSED, UNHEARD, NEEDLESS] }
         askedAt: { type: string, format: date-time }
         tries: { type: integer, example: 1 }

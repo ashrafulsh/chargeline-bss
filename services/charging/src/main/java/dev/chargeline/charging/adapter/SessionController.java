@@ -138,7 +138,7 @@ class SessionController implements SessionsApi {
         .granted(hasQuota ? result.quota().units() : null);
   }
 
-  private static BucketUnit unitOf(int ratingGroup) {
+  static BucketUnit unitOf(int ratingGroup) {
     return Arrays.stream(RatingGroup.values())
         .filter(group -> group.code() == ratingGroup)
         .findFirst()

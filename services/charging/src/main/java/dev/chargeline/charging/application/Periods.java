@@ -12,6 +12,7 @@ import dev.chargeline.charging.domain.Charge;
 import dev.chargeline.charging.domain.Line;
 import dev.chargeline.charging.domain.Line.Item;
 import dev.chargeline.charging.domain.SessionScene;
+import dev.chargeline.charging.domain.SessionScene.Use;
 import dev.chargeline.platform.core.Uuid7;
 import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.messaging.Outbox;
@@ -52,6 +53,7 @@ public class Periods {
   private final BalanceBook book;
   private final PeriodTable table;
   private final Plans plans;
+  private final CapPolicies caps;
   private final Charges charges;
   private final Outbox outbox;
   private final Clock clock;
@@ -61,6 +63,7 @@ public class Periods {
       BalanceBook book,
       PeriodTable table,
       Plans plans,
+      CapPolicies caps,
       Charges charges,
       Outbox outbox,
       Clock clock,
@@ -68,6 +71,7 @@ public class Periods {
     this.book = book;
     this.table = table;
     this.plans = plans;
+    this.caps = caps;
     this.charges = charges;
     this.outbox = outbox;
     this.clock = clock;
@@ -79,17 +83,26 @@ public class Periods {
     arrange(book.lock(id).orElseThrow(), false);
   }
 
-  Optional<SessionScene> upToDate(Supplier<Optional<SessionScene>> scene, Instant now) {
+  Optional<SessionScene> upToDate(
+      Supplier<Optional<SessionScene>> scene, List<Use> uses, Instant now) {
     Optional<SessionScene> found = scene.get();
-    Optional<Account> due =
-        found
-            .map(SessionScene::account)
-            .filter(account -> account.renewAt() != null && !account.renewAt().isAfter(now));
-    if (due.isEmpty()) {
+    if (found.isEmpty()) {
       return found;
     }
-    arrange(due.get(), false);
+    if (isDue(found.get().account(), now) || found.get().policies().isEmpty()) {
+      arrange(found.get().account(), false);
+      found = scene.get();
+    }
+    List<Bucket> missing = found.orElseThrow().missingCaps(uses, now, () -> Uuid7.at(now));
+    if (missing.isEmpty()) {
+      return found;
+    }
+    book.openCaps(missing);
     return scene.get();
+  }
+
+  private static boolean isDue(Account account, Instant now) {
+    return account.renewAt() != null && !account.renewAt().isAfter(now);
   }
 
   void arrange(Account account, boolean moneyCame) {
@@ -116,6 +129,7 @@ public class Periods {
                         .toList()),
                 known,
                 buckets,
+                caps.all(),
                 moneyCame),
             now,
             () -> Uuid7.at(now));

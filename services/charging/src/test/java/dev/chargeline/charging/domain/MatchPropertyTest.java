@@ -226,6 +226,7 @@ class MatchPropertyTest {
           null,
           List.of(),
           List.of(),
+          List.of(),
           Set.of(),
           all.values().stream()
               .filter(row -> session != null && session.equals(row.liveSession()))

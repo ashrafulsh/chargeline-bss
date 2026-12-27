@@ -125,6 +125,7 @@ class ReservationLeakTest {
               session,
               known,
               List.copyOf(buckets.values()),
+              List.of(),
               List.copyOf(held.values()),
               Set.copyOf(containers),
               List.copyOf(matches.values()),

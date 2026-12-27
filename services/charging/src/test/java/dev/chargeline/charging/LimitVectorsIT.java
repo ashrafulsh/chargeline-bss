@@ -17,7 +17,7 @@ class LimitVectorsIT extends NetworkTest {
   @Test
   void theCapEndsTheGrantAndTheCreditLimitHoldsTheSame() {
     UUID line = lineOf("POSTPAID", "0.00", 1, false, "0");
-    cap(line, "49.90");
+    used(line, "CAP", "49.90");
     used(line, "CREDIT", "60.00");
 
     Reply created = asksForRoaming(line);
@@ -33,7 +33,6 @@ class LimitVectorsIT extends NetworkTest {
   @Test
   void theCapCountsNetAndTheWalletGross() {
     UUID line = lineWith("0.00", 1, false, "0.05");
-    cap(line, "0");
 
     Reply created = asksForRoaming(line);
 
@@ -69,33 +68,6 @@ class LimitVectorsIT extends NetworkTest {
     Reply created = send(BASE, asking(report(1), 20).put("subscriberIdentifier", subscriber(line)));
     assertThat(created.status()).as(String.valueOf(created.body())).isEqualTo(201);
     return created;
-  }
-
-  private void cap(UUID line, String used) {
-    UUID bucket = UUID.randomUUID();
-    owner()
-        .update(
-            """
-            insert into bucket (id, tenant_id, account_id, subscription_id, role, kind, unit,
-              rating_groups, granted, priority, valid_from, valid_to, source, source_ref)
-            values (?, ?, ?, ?, 'LIMIT', 'CAP', 'MONEY', '{20}', 50, 10,
-              '2026-12-31T23:00:00Z', '2027-01-31T23:00:00Z', 'ACCOUNT', ?)
-            """,
-            bucket,
-            operator,
-            accountOf(line),
-            line,
-            "cap of " + line);
-    owner()
-        .update(
-            """
-            insert into balance_entry (tenant_id, bucket_id, kind, d_granted, ref_type, ref_id)
-            values (?, ?, 'LIMIT', 50, 'BUCKET', ?)
-            """,
-            operator,
-            bucket,
-            bucket.toString());
-    used(line, "CAP", used);
   }
 
   private void used(UUID line, String kind, String amount) {

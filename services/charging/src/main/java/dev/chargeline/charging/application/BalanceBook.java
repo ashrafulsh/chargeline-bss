@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -81,6 +82,11 @@ public class BalanceBook {
     }
   }
 
+  void openCaps(List<Bucket> caps) {
+    Set<String> known = buckets.known(caps);
+    open(caps.stream().filter(cap -> !known.contains(cap.sourceRef())).toList());
+  }
+
   public int post(List<Movement> movements) {
     if (movements.isEmpty()) {
       return 0;
@@ -96,6 +102,10 @@ public class BalanceBook {
     if (!ends.isEmpty()) {
       buckets.end(ends);
     }
+  }
+
+  public void lift(UUID cap, Instant now) {
+    buckets.lift(cap, now);
   }
 
   public void pay(Account account, UUID wallet, List<Charge> fixed) {

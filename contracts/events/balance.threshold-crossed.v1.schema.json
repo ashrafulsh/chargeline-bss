@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A given share of an allowance is used up. Sent once for each share, and only the highest when several were passed at once",
+  "type": "object",
+  "required": [
+    "accountId",
+    "customerId",
+    "bucketId",
+    "unit",
+    "ratingGroups",
+    "ratio",
+    "granted",
+    "used",
+    "validFrom",
+    "validTo",
+    "crossedAt"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Missing when all lines of the account share the allowance"
+    },
+    "bucketId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "unit": {
+      "type": "string",
+      "enum": [
+        "BYTE",
+        "SECOND",
+        "MESSAGE"
+      ]
+    },
+    "ratingGroups": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "ratio": {
+      "type": "string",
+      "pattern": "^[0-9]{1,9}(\\.[0-9]{1,3})?$",
+      "description": "0.8 for four fifths, 1 for all of it"
+    },
+    "granted": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
+    },
+    "used": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "validTo": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "crossedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

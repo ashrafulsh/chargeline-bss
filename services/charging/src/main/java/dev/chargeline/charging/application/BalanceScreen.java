@@ -91,7 +91,7 @@ public class BalanceScreen {
                           where e.tenant_id = b.tenant_id and e.bucket_id = b.id and e.id < :before
                           order by e.id desc
                           limit :size) e
-                   where b.account_id = :account
+                   where b.account_id = :account and b.kind <> 'CAP'
                    order by e.id desc
                    limit :size
                   """)
@@ -130,7 +130,10 @@ public class BalanceScreen {
   private BalanceView view(Account account) {
     Instant now = clock.instant();
     Cycle.Running period = account.cycle().at(now);
-    List<Bucket> buckets = book.living(account, now);
+    List<Bucket> buckets =
+        book.living(account, now).stream()
+            .filter(bucket -> bucket.kind() != Bucket.Kind.CAP)
+            .toList();
     Map<UUID, String> names = lines.names(account.id());
     Map<UUID, String> offers = offers(account, buckets);
     return new BalanceView(

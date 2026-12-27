@@ -11,7 +11,7 @@ A balance is a row in `bucket`. What the two roles are is in [ADR-003](../adr/AD
 | `ALLOWANCE` | funding | bytes, seconds or messages | a line, or the whole account when it is shared | one period |
 | `WALLET` | funding | money with tax | a prepaid account | for ever |
 | `CREDIT` | limit | money without tax | a postpaid account | one period |
-| `CAP` | limit | money without tax | not built yet | |
+| `CAP` | limit | money without tax | an account, see [caps.md](caps.md) | one period |
 
 What is free is `granted - used - reserved`.
 

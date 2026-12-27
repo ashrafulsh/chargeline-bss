@@ -1,5 +1,6 @@
 package dev.chargeline.charging.domain;
 
+import dev.chargeline.charging.domain.SessionScene.Use;
 import dev.chargeline.rating.RatingGroup;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -111,6 +112,15 @@ public record UsageReport(
 
   public Instant latest() {
     return times().max(Comparator.naturalOrder()).orElseThrow();
+  }
+
+  public List<Use> uses(Instant now) {
+    return groups.stream()
+        .flatMap(
+            group ->
+                Stream.concat(Stream.of(now), group.used().stream().map(Container::at))
+                    .map(at -> new Use(group.code(), at)))
+        .toList();
   }
 
   public UsageReport within(Instant oldest, Instant latest) {
