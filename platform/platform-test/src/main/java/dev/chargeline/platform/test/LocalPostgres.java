@@ -42,6 +42,7 @@ public final class LocalPostgres implements AutoCloseable {
   static LocalPostgres disposable() {
     PostgreSQLContainer container = image();
     container.setPortBindings(List.of("127.0.0.1::5432"));
+    container.withCommand("postgres", "-c", "max_connections=500", "-c", "fsync=off");
     return new LocalPostgres(container);
   }
 

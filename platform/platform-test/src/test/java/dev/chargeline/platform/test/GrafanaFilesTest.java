@@ -46,7 +46,7 @@ class GrafanaFilesTest {
     try (Stream<Path> found = Files.list(GRAFANA.resolve("dashboards"))) {
       files = found.sorted().toList();
     }
-    assertThat(files).hasSize(3);
+    assertThat(files).hasSize(4);
     return files.stream()
         .map(
             file ->

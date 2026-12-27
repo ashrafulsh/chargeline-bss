@@ -141,6 +141,40 @@ groups:
         labels: { severity: critical, runbook: docs/runbooks/strict-consumer-stopped.md }
         annotations:
           summary: '{{ $labels.service_name }}, consumer {{ $labels.consumer }}'
+      - uid: charging-fails
+        title: Charging fails
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: '((sum(rate(cl_nchf_seconds_count{result=~"5.."}[1h])) / sum(rate(cl_nchf_seconds_count[1h]))) > 0.0072 and (sum(rate(cl_nchf_seconds_count{result=~"5.."}[5m])) / sum(rate(cl_nchf_seconds_count[5m]))) > 0.0072) or ((sum(rate(cl_nchf_seconds_count{result=~"5.."}[6h])) / sum(rate(cl_nchf_seconds_count[6h]))) > 0.003 and (sum(rate(cl_nchf_seconds_count{result=~"5.."}[30m])) / sum(rate(cl_nchf_seconds_count[30m]))) > 0.003)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: { severity: critical, runbook: docs/runbooks/charging-latency.md }
+        annotations:
+          summary: 'Too many calls of the network end with a status of 500 or more for the target of 99.95 of 100.'
+      - uid: charging-slow
+        title: Charging is slow
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: '((1 - sum(rate(cl_nchf_seconds_bucket{le="0.1"}[1h])) / sum(rate(cl_nchf_seconds_count[1h]))) > 0.144 and (1 - sum(rate(cl_nchf_seconds_bucket{le="0.1"}[5m])) / sum(rate(cl_nchf_seconds_count[5m]))) > 0.144) or ((1 - sum(rate(cl_nchf_seconds_bucket{le="0.1"}[6h])) / sum(rate(cl_nchf_seconds_count[6h]))) > 0.06 and (1 - sum(rate(cl_nchf_seconds_bucket{le="0.1"}[30m])) / sum(rate(cl_nchf_seconds_count[30m]))) > 0.06)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: { severity: warning, runbook: docs/runbooks/charging-latency.md }
+        annotations:
+          summary: 'Too many calls of the network take longer than 100 ms for the target of 99 of 100.'
       - uid: service-errors
         title: A service fails too often
         condition: over

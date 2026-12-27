@@ -52,6 +52,24 @@ class MonthCrossingIT extends MessagingTest {
   }
 
   @Test
+  void aNewMonthGetsPlansThatFitEveryOperator() {
+    at("2058-01-15T00:00:00Z").ensure();
+
+    assertThat(
+            database
+                .sql(
+                    """
+                    select part.relid::text
+                      from pg_partition_tree('probe_month') part
+                      join pg_attribute a on a.attrelid = part.relid and a.attname = 'tenant_id'
+                     where a.attstattarget is distinct from 0
+                    """)
+                .query(String.class)
+                .list())
+        .isEmpty();
+  }
+
+  @Test
   void theServiceMayAskForMonthsAndNothingMore() {
     at("2057-01-01T00:00:00Z").ensure();
 

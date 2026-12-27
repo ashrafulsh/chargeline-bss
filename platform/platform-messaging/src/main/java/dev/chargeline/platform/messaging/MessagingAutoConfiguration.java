@@ -203,7 +203,7 @@ class MessagingAutoConfiguration {
   @Bean
   Housekeeping housekeeping(
       JdbcClient database, TransactionTemplate transaction, TenantDirectory tenants, Clock clock) {
-    return new Housekeeping(database, transaction, tenants, clock);
+    return new Housekeeping(database, transaction, tenants, clock, Clock.systemUTC());
   }
 
   @Bean

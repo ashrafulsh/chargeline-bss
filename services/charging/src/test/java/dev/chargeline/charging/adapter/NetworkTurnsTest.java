@@ -2,6 +2,7 @@ package dev.chargeline.charging.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.FilterChain;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -26,7 +27,8 @@ class NetworkTurnsTest {
       new NetworkPort()
           .eachPortHasItsPaths(
               new NetworkPort.Settings("127.0.0.1", PORT, "test", 256, 16, Duration.ofMillis(50)),
-              JsonMapper.shared());
+              JsonMapper.shared(),
+              new SimpleMeterRegistry());
 
   @Test
   void theCallAfterTheLastTurnIsAskedToComeBack() throws Exception {

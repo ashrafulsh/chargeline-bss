@@ -8,7 +8,9 @@ import dev.chargeline.charging.DyingCharging.Point;
 import dev.chargeline.platform.test.ChildJvm;
 import dev.chargeline.platform.test.TestCertificates;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.Socket;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +33,7 @@ class CrashPointIT extends NetworkTest {
 
   private static final String NOW = "2027-01-05T10:00:00Z";
   private static final Instant START = Instant.parse(NOW);
+  private static final int LAST_WORDS = 8000;
 
   @Autowired private ConfigurableEnvironment settings;
 
@@ -135,7 +138,7 @@ class CrashPointIT extends NetworkTest {
                     TestCertificates.CLIENT,
                     networkToken(networkFunction),
                     report.toString()))
-        .isInstanceOf(java.io.UncheckedIOException.class);
+        .isInstanceOf(UncheckedIOException.class);
     assertThat(child.waitFor(10, TimeUnit.SECONDS)).isTrue();
     assertThat(child.exitValue()).as(point.name()).isEqualTo(DyingCharging.DIED);
   }
@@ -160,19 +163,16 @@ class CrashPointIT extends NetworkTest {
         List.of(
             "--server.port=0",
             "--chargeline.nchf.port=" + port,
+            "--chargeline.charging.warm-up=0s",
             "--chargeline.charging.renewal-pause=1h"));
-    Process child =
-        ChildJvm.start(
-            DyingCharging.class,
-            Path.of("target", "crash-point", point + ".log"),
-            environment,
-            arguments);
+    Path log = Path.of("target", "crash-point", point + ".log");
+    Process child = ChildJvm.start(DyingCharging.class, log, environment, arguments);
     children.add(child);
     await()
         .atMost(Duration.ofSeconds(90))
         .until(
             () -> {
-              assertThat(child.isAlive()).as("the child service").isTrue();
+              assertThat(child.isAlive()).as(() -> theEndOf(point, child, log)).isTrue();
               try (Socket _ = new Socket("127.0.0.1", port)) {
                 return true;
               } catch (IOException notYet) {
@@ -180,5 +180,19 @@ class CrashPointIT extends NetworkTest {
               }
             });
     return child;
+  }
+
+  private static String theEndOf(Point point, Process child, Path log) {
+    if (child.isAlive()) {
+      return "the child service";
+    }
+    try {
+      String said = Files.readString(log);
+      return "the child service for %s ended with %d and said: %s"
+          .formatted(
+              point, child.exitValue(), said.substring(Math.max(0, said.length() - LAST_WORDS)));
+    } catch (IOException failed) {
+      throw new UncheckedIOException(failed);
+    }
   }
 }

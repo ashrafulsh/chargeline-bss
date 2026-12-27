@@ -66,7 +66,20 @@ Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer
 |---|---|
 | `cl_bucket_faults` | measured once an hour over all operators: `balances` that do not add up, and `unchecked_operators` whose check did not finish |
 | `cl_bucket_lock_wait_seconds` | how long a change waits for the lock of its account |
+| `cl_nchf_seconds` | how long the calls of the network take, with everything around them, per `operation` and `result` (the HTTP status) |
+| `cl_grants_total` | quotas that were granted, per rating `group` |
+| `cl_nchf_replay_total` | calls that came again and got their first answer |
+| `cl_nchf_anomaly_total` | what was unusual about calls, per `kind` |
 | `cl_renewals_total` | periods that began, per `result`: `OPEN`, or `UNPAID` when the wallet had too little |
+
+The span of a call from the network has the id of the session (`charging.session`) and the rating groups (`charging.groups`), never the subscriber.
+
+## Targets
+
+| What | Target over 30 days | Alert |
+|---|---|---|
+| Answers to the network | 99.95 of 100 without a status of 500 or more | the rest is used up 14.4 times too fast for 1 hour, or 6 times too fast for 6 hours |
+| Time of these answers | 99 of 100 within 100 ms | the same |
 
 ## Dashboards and alerts
 
@@ -77,6 +90,7 @@ Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer
 | Service overview | How many requests, how many fail, how long do they take, which route is slow |
 | Messaging | Do changes reach the other services, what stays behind |
 | Database pools | Does work wait for a connection |
+| Charging | Does the network get its answers in time, what does it get, is anything unusual |
 
 The files are in `deploy/compose/grafana`. Each alert has a label `runbook` with the page that says what to do, and the build fails when that page is missing. Alerts show in Grafana; where they are sent is a decision of each installation.
 

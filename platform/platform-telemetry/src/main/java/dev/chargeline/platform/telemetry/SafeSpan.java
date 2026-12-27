@@ -18,6 +18,8 @@ final class SafeSpan extends DelegatingSpanData {
   private static final AttributeKey<String> CLASS = AttributeKey.stringKey("exception.type");
   private static final Set<String> KEPT =
       Set.of(
+          "charging.groups",
+          "charging.session",
           "client.name",
           "error",
           "exception",

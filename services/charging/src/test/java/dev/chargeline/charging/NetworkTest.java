@@ -27,13 +27,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-abstract class NetworkTest extends ChargingTest {
+abstract class NetworkTest extends ApiTest {
 
   record Reply(int status, String location, JsonNode body) {
 
@@ -46,16 +47,18 @@ abstract class NetworkTest extends ChargingTest {
   static final String BASE = "/nchf-convergedcharging/v3/chargingdata";
 
   private static final TestCertificates CERTIFICATES = certificates();
-  private static final int PORT = freePort();
   private static final Map<String, HttpClient> CLIENTS = new ConcurrentHashMap<>();
+
+  private static volatile int port;
 
   @Autowired Records records;
   String networkFunction;
 
   @DynamicPropertySource
   static void theNetworkPortIsOpen(DynamicPropertyRegistry settings) {
+    int free = freePort();
     settings.add("chargeline.nchf.enabled", () -> true);
-    settings.add("chargeline.nchf.port", () -> PORT);
+    settings.add("chargeline.nchf.port", () -> free);
     settings.add("chargeline.nchf.bundle", () -> "test");
     settings.add("spring.ssl.bundle.jks.test.key.alias", () -> TestCertificates.SERVER);
     for (String kind : List.of("keystore", "truststore")) {
@@ -69,6 +72,11 @@ abstract class NetworkTest extends ChargingTest {
       settings.add(store + ".password", CERTIFICATES::password);
       settings.add(store + ".type", () -> "PKCS12");
     }
+  }
+
+  @BeforeEach
+  void thePortOfThisContext(@Value("${chargeline.nchf.port}") int open) {
+    port = open;
   }
 
   @BeforeEach
@@ -261,7 +269,7 @@ abstract class NetworkTest extends ChargingTest {
   }
 
   static Reply send(String certificate, String token, String path, String body) {
-    return sendTo("https://localhost:" + PORT + path, certificate, token, body);
+    return sendTo("https://localhost:" + port + path, certificate, token, body);
   }
 
   static Reply sendTo(String address, String certificate, String token, String body) {
@@ -380,7 +388,7 @@ abstract class NetworkTest extends ChargingTest {
   }
 
   static int port() {
-    return PORT;
+    return port;
   }
 
   private static HttpClient client(String certificate) {

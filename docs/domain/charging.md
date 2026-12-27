@@ -90,3 +90,22 @@ scripts/tenant.sh network <slug> <client> <notify address>
 makes a certificate, a login client and the row in `nf_registration`. The operator of a call always comes from that row, never from the message. A call needs all three: the token with the scope `nchf-convergedcharging`, and the certificate whose subject stands in the row of the same client.
 
 `load/netsim/session.sh tobias s2` plays a session against the running stack.
+
+## Before the first call
+
+A new instance plays some hundred sessions with an invented line before it reports ready, in transactions that are always rolled back. Without this the first calls of the day are ten times slower, because neither Java nor the prepared plans of PostgreSQL are warm. `CHARGING_WARM_UP` sets the longest time for it, `0s` turns it off.
+
+## Why it is slow or refuses
+
+Targets and alerts stand in [observability.md](../observability.md), what to do in the runbook [charging-latency.md](../runbooks/charging-latency.md).
+
+## Measured
+
+The target is a p99 under 100 ms at 350 calls a second. **On the laptop of this project it is missed.** Runs of 5 minutes on 2026-12-27 with `load/sessions.js`, 100,000 lines, HTTP/2 with client certificates, after three minutes of warm-up, k6 and the whole stack on the same machine:
+
+| Calls a second | p50 | p95 | p99 | Refused with 429 | Not sent, since too many waited |
+|---|---|---|---|---|---|
+| 200 | 16 ms | 40 ms | 115 ms | 0 of 60,001 | 0 |
+| 350 | 394 ms | 557 ms | 597 ms | 2.7 % of 98,552 | 6,449 |
+
+At 200 a second it is just over the target, at 350 a queue forms: about 330 calls a second got through. The laptop holds its processor at 12 W, near 1.4 GHz under a long load, and a call needs about 11 ms of processor time in PostgreSQL and 6.5 ms in Java there. In both runs no other call failed and `verify_buckets()` found nothing.

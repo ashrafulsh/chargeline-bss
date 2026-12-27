@@ -1,0 +1,40 @@
+import { GROUPS } from '../catalog/offers'
+import type { SessionAnomaly, SessionCallKind, SessionGrantResult, SessionState } from '../generated/charging'
+import type { Measure, StateMap } from '../ui'
+
+export const SESSION_STATES: Record<SessionState, StateMap[string]> = {
+  OPEN: { word: 'Running', tone: 'good' },
+  RELEASED: { word: 'Ended', tone: 'quiet' },
+  EXPIRED: { word: 'Never ended', tone: 'waiting' },
+  ABORTED: { word: 'Stopped by us', tone: 'waiting' },
+}
+
+export const CALLS: Record<SessionCallKind, string> = { CREATE: 'Started', UPDATE: 'Reported and asked for more', RELEASE: 'Ended', EVENT: 'Sent as one message' }
+
+export const RESULTS: Record<SessionGrantResult, string> = {
+  SUCCESS: '',
+  END_USER_SERVICE_DENIED: 'nothing, the session had ended or the line may not use this',
+  QUOTA_MANAGEMENT_NOT_APPLICABLE: 'no limit',
+  QUOTA_LIMIT_REACHED: 'nothing, no allowance and no money is left',
+  RATING_FAILED: 'nothing, the offer has no price for it',
+}
+
+export const ANOMALIES: Record<SessionAnomaly, string> = {
+  SEQUENCE_GAP: 'A report between two others never arrived. Its use may come later in a file.',
+  SEQUENCE_BACK: 'An old report came again under a number that was never seen. It was refused.',
+  CONTENT_CHANGED: 'A report was sent twice with different content. The first one counts.',
+  UNKNOWN_SESSION: 'We never saw the start of this session. Its use is charged all the same.',
+  FOREIGN_SESSION: 'Another network function tried to change this session. It was refused.',
+  NO_CHARGING_ID: 'The session has no charging id, so it cannot be compared with a file.',
+  TOTAL_DIFFERS: 'Upload and download do not add up to the total. The total counts.',
+  TIME_IMPLAUSIBLE: 'A time was far in the past or in the future. The time of sending counts.',
+  OTHER_SUBSCRIBER: 'A report named another subscriber. The line that started the session pays.',
+  CHARGING_ID_REUSED: 'The charging id was used before within a week.',
+  RETRY_NOT_PROVEN: 'It was marked as sent again, but nothing earlier fits. It was charged.',
+}
+
+const known = (group: number) => GROUPS[group as keyof typeof GROUPS] as (typeof GROUPS)[keyof typeof GROUPS] | undefined
+
+export const groupName = (group: number) => known(group)?.label ?? `Rating group ${String(group)}`
+
+export const measureOfGroup = (group: number): Measure => known(group)?.measure ?? 'BYTE'
