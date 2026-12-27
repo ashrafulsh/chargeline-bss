@@ -379,3 +379,20 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/reservation-leak.md }
         annotations:
           summary: 'The clock of charging is {{ $values.value.Value }} seconds away from the clock of the database.'
+      - uid: unfunded-usage
+        title: Usage is not paid by anyone
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cl_unfunded_value_day)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [50] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/unfunded-usage.md }
+        annotations:
+          summary: 'Usage worth {{ $values.value.Value }} at list price was not charged for one operator within 24 hours.'
