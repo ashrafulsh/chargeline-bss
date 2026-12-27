@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.chargeline.charging.adapter.NchfRefused.Cause;
 import dev.chargeline.charging.application.NetworkClients;
+import dev.chargeline.charging.domain.NotifyAddress;
 import dev.chargeline.charging.domain.UsageReport;
 import dev.chargeline.charging.domain.UsageReport.Anomaly;
 import dev.chargeline.charging.domain.UsageReport.Client;
@@ -15,8 +16,6 @@ import dev.chargeline.charging.domain.Verdict.GroupResult;
 import dev.chargeline.charging.domain.Verdict.Quota;
 import dev.chargeline.rating.RatingGroup;
 import dev.chargeline.rating.UsageUnit;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
@@ -68,7 +67,8 @@ final class NchfMessages {
       require(session != null || subscriberIdentifier != null);
       require(isShort(subscriberIdentifier, LONGEST_SUBSCRIBER));
       require(isShort(notifyUri, LONGEST_NOTIFY));
-      require(notifyUri == null || isBelow(notifyUri, client.notifyPrefix()));
+      require(
+          notifyUri == null || NotifyAddress.below(client.notifyPrefix(), notifyUri).isPresent());
       List<Usage> usages = multipleUnitUsage == null ? List.of() : multipleUnitUsage;
       require(usages.size() <= MOST_GROUPS && usages.stream().allMatch(Objects::nonNull));
       Instant sent = invocationTimeStamp.toInstant();
@@ -290,25 +290,6 @@ final class NchfMessages {
 
   private static long sum(Long one, Long other) {
     return (one == null ? 0 : one) + (other == null ? 0 : other);
-  }
-
-  private static boolean isBelow(String address, String prefix) {
-    try {
-      URI asked = new URI(address);
-      URI allowed = new URI(prefix);
-      return asked.getScheme() != null
-          && asked.getScheme().equals(allowed.getScheme())
-          && asked.getHost() != null
-          && asked.getHost().equals(allowed.getHost())
-          && asked.getPort() == allowed.getPort()
-          && asked.getRawUserInfo() == null
-          && asked.normalize().equals(asked)
-          && !asked.getRawPath().contains("%")
-          && !(asked.getRawPath() + "/").contains("/../")
-          && asked.getRawPath().startsWith(allowed.getRawPath());
-    } catch (URISyntaxException unreadable) {
-      return false;
-    }
   }
 
   private static boolean isWithin(Long number, long most) {

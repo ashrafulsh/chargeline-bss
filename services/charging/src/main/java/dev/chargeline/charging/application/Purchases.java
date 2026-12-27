@@ -39,6 +39,7 @@ public class Purchases {
   private final Plans plans;
   private final PeriodTable lines;
   private final Periods periods;
+  private final Notices notices;
   private final JdbcClient database;
   private final TransactionTemplate transaction;
   private final Audit audit;
@@ -49,6 +50,7 @@ public class Purchases {
       Plans plans,
       PeriodTable lines,
       Periods periods,
+      Notices notices,
       JdbcClient database,
       TransactionTemplate transaction,
       Audit audit,
@@ -57,6 +59,7 @@ public class Purchases {
     this.plans = plans;
     this.lines = lines;
     this.periods = periods;
+    this.notices = notices;
     this.database = database;
     this.transaction = transaction;
     this.audit = audit;
@@ -140,6 +143,7 @@ public class Purchases {
         .param(item)
         .update();
     periods.arrange(payer, true);
+    notices.moneyCame(payer.id());
     told(item, State.CHARGED.name());
     return new Purchase(item, accountId, State.CANCELLED, earlier.chargeId());
   }

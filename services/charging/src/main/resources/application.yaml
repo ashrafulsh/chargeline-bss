@@ -49,3 +49,9 @@ chargeline:
     connections: 256
     at-once: 16
     patience: 500ms
+  sweeper:
+    enabled: ${SWEEPER_ENABLED:true}
+    pause: 10s
+  notify:
+    enabled: ${NOTIFY_ENABLED:true}
+    allowed: ${NOTIFY_ALLOWED:}

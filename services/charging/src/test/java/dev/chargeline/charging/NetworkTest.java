@@ -3,9 +3,11 @@ package dev.chargeline.charging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.chargeline.charging.application.Records;
+import dev.chargeline.charging.application.Sweeper;
 import dev.chargeline.charging.domain.Match;
 import dev.chargeline.charging.domain.SessionOutcome.Work;
 import dev.chargeline.charging.domain.UsageRecord;
+import dev.chargeline.platform.core.TenantContext;
 import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.TestCertificates;
 import java.io.IOException;
@@ -52,11 +54,13 @@ abstract class NetworkTest extends ApiTest {
   private static volatile int port;
 
   @Autowired Records records;
+  @Autowired Sweeper sweeper;
   String networkFunction;
 
   @DynamicPropertySource
   static void theNetworkPortIsOpen(DynamicPropertyRegistry settings) {
     int free = freePort();
+    settings.add("chargeline.sweeper.enabled", () -> false);
     settings.add("chargeline.nchf.enabled", () -> true);
     settings.add("chargeline.nchf.port", () -> free);
     settings.add("chargeline.nchf.bundle", () -> "test");
@@ -385,6 +389,15 @@ abstract class NetworkTest extends ApiTest {
             "select unnest(anomalies) from charging_session where subscription_id = ? order by 1",
             String.class,
             line);
+  }
+
+  boolean sweep() {
+    return TenantContext.call(
+        operator,
+        () -> {
+          sweeper.workForOne();
+          return true;
+        });
   }
 
   static int port() {

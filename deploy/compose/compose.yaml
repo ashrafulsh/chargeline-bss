@@ -98,6 +98,7 @@ services:
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
       JAVA_TOOL_OPTIONS: -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:-UseDynamicNumberOfCompilerThreads -XX:+UseCompactObjectHeaders
       NCHF_ENABLED: "true"
+      NOTIFY_ALLOWED: sandbox:21007
       NCHF_ADDRESS: 0.0.0.0
       NCHF_CERTIFICATE: file:/run/secrets/network-port.pem
       NCHF_KEY: file:/run/secrets/network-port.key

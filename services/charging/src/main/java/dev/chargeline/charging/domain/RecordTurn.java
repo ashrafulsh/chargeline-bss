@@ -56,6 +56,7 @@ public final class RecordTurn {
         scene.account().id(),
         scene.line().id(),
         null,
+        null,
         0,
         List.of(),
         List.of(),

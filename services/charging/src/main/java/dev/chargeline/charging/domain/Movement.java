@@ -25,7 +25,8 @@ public record Movement(
     REVERSAL,
     RESERVE,
     RELEASE,
-    SETTLE
+    SETTLE,
+    EXPIRY
   }
 
   public enum RefType {

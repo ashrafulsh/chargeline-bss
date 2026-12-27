@@ -8,6 +8,7 @@ import dev.chargeline.charging.adapter.generated.SessionAnomaly;
 import dev.chargeline.charging.adapter.generated.SessionCall;
 import dev.chargeline.charging.adapter.generated.SessionDetail;
 import dev.chargeline.charging.adapter.generated.SessionGrant;
+import dev.chargeline.charging.adapter.generated.SessionNotice;
 import dev.chargeline.charging.adapter.generated.SessionPage;
 import dev.chargeline.charging.adapter.generated.SessionState;
 import dev.chargeline.charging.adapter.generated.SessionUsage;
@@ -75,7 +76,8 @@ class SessionController implements SessionsApi {
     return ResponseEntity.ok(
         new SessionDetail(
             session(found.session()),
-            found.calls().stream().map(SessionController::call).toList()));
+            found.calls().stream().map(SessionController::call).toList(),
+            found.notices().stream().map(SessionController::notice).toList()));
   }
 
   private static Session session(SessionView view) {
@@ -96,7 +98,23 @@ class SessionController implements SessionsApi {
                 .toList())
         .line(view.line())
         .chargingId(view.chargingId())
-        .closedAt(view.closedAt());
+        .closedAt(view.closedAt())
+        .expiresAt(view.expiresAt())
+        .abortReason(
+            view.abortReason() == null
+                ? null
+                : Session.AbortReasonEnum.valueOf(view.abortReason()));
+  }
+
+  private static SessionNotice notice(SessionView.Told told) {
+    return new SessionNotice(
+            SessionNotice.KindEnum.valueOf(told.reason().kind().name()),
+            SessionNotice.ReasonEnum.valueOf(told.reason().name()),
+            SessionNotice.StateEnum.valueOf(told.state()),
+            told.askedAt(),
+            told.tries())
+        .lastTryAt(told.lastTryAt())
+        .lastStatus(told.lastStatus());
   }
 
   private static SessionCall call(SessionView.Call call) {

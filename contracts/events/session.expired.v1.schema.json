@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The network was silent for so long that a session ended by itself. What it had reserved is free again",
+  "type": "object",
+  "required": [
+    "accountId",
+    "customerId",
+    "subscriptionId",
+    "sessionId",
+    "openedAt",
+    "lastRequestAt",
+    "expiredAt",
+    "currency",
+    "released"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sessionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "chargingId": {
+      "type": "string",
+      "description": "The name that the network and its files use for the session. Missing when the network gave none"
+    },
+    "openedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "lastRequestAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the network reported for the last time"
+    },
+    "expiredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "released": {
+      "type": "array",
+      "description": "What is free again, one entry for each rating group that held something",
+      "items": {
+        "type": "object",
+        "required": ["ratingGroup", "units", "money"],
+        "properties": {
+          "ratingGroup": {
+            "type": "integer"
+          },
+          "units": {
+            "type": "string",
+            "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$",
+            "description": "From allowances: bytes, seconds or messages"
+          },
+          "money": {
+            "type": "string",
+            "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$",
+            "description": "From the wallet or below a limit, with tax"
+          }
+        }
+      }
+    }
+  }
+}
