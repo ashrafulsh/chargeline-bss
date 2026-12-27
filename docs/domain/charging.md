@@ -81,6 +81,24 @@ Its limit: an id that comes back within hours, together with lost messages, can 
 
 What is odd about a session stands in `charging_session.anomalies` and is counted in `cl_nchf_anomaly_total`.
 
+## A session that falls silent
+
+Every report gives a session new time: the 3,600 seconds of its grant and 300 seconds of margin. Every 10 seconds the sweeper looks for sessions past that time. For each one it locks the account, **reads the session again**, and only when it is still open and still past its time it frees the reservations, sets `EXPIRED` and sends `session.expired`. Without the second look a report that arrives in between would lose its quota; `ExpiryRaceIT` plays that 500 times.
+
+So one silent session holds at most one grant for each rating group for at most 3,910 seconds. The dashboard shows the longest silence as `cl_reserved_units_oldest_seconds`. What to do when it grows is in [reservation-leak.md](../runbooks/reservation-leak.md).
+
+## Telling the network
+
+| What happens | The network hears | What becomes of the session |
+|---|---|---|
+| the offers of the line change | `REAUTHORIZATION` | goes on, and asks for quota under the new terms |
+| money or more data comes in after the last quota was given | `REAUTHORIZATION` | goes on |
+| the line is ended, suspended or barred, the account is closed | `ABORT_CHARGING` | `ABORTED` as soon as the network took the notice |
+
+The notice is written in the transaction of the change, one for each open session that named a `notifyUri`. A session without an address is ended at once. 200 and 204 mean taken. 404 means the network no longer knows the session: it is ended and its quota is back. Anything else is tried again, five times in all, and then the session runs until it expires. One network function gets at most two calls at once. A notice waits half a second for its turn at a quick one; at a slow one it goes back to the queue, so the others are not held up.
+
+**Which addresses are called.** The `notifyUri` comes from outside, so it could point at our own machines. It must lie below the registered address of the client, compared part by part and not as text. Its name is resolved once, every address found is checked, and the connection goes to exactly that address. Loopback, private and link local addresses are refused unless `NOTIFY_ALLOWED` names the host and port; link local ones always. Redirects are not followed. `NotifySsrfIT` tries the known tricks. What to do when notices fail is in [notify-failing.md](../runbooks/notify-failing.md).
+
 ## A network function
 
 ```
@@ -89,7 +107,9 @@ scripts/tenant.sh network <slug> <client> <notify address>
 
 makes a certificate, a login client and the row in `nf_registration`. The operator of a call always comes from that row, never from the message. A call needs all three: the token with the scope `nchf-convergedcharging`, and the certificate whose subject stands in the row of the same client.
 
-`load/netsim/session.sh tobias s2` plays a session against the running stack.
+`load/netsim/session.sh tobias s2` plays a session against the running stack. The sandbox takes its notices: `curl http://127.0.0.1:21007/smf/notifications` lists them. With `NETSIM_NOTIFY='http://sandbox:21007/smf/notify?client=netsim-slow'` it answers after 6 seconds, with `netsim-gone` it does not know the session.
+
+In the demo the time of a service can be moved, for example to see a session expire: `load/netsim/clock.sh PT3911S`, and `PT0S` to go back.
 
 ## Before the first call
 

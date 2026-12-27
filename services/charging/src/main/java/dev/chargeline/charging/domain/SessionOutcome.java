@@ -50,6 +50,7 @@ public record SessionOutcome(Verdict verdict, boolean again, Set<Anomaly> anomal
       UUID accountId,
       UUID subscriptionId,
       Session session,
+      Notice abortReason,
       int opened,
       List<Ended> ended,
       List<Reserved> reserved,

@@ -32,7 +32,7 @@ final class DyingCharging {
 
   private static final Point DEATH = Point.valueOf(System.getenv(POINT));
   private static final AtomicBoolean WORKING = new AtomicBoolean();
-  private static final AtomicBoolean WROTE = new AtomicBoolean();
+  private static final ThreadLocal<Boolean> WROTE = ThreadLocal.withInitial(() -> false);
 
   private DyingCharging() {}
 

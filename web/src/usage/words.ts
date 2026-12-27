@@ -1,5 +1,5 @@
 import { GROUPS } from '../catalog/offers'
-import type { SessionAnomaly, SessionCallKind, SessionGrantResult, SessionState } from '../generated/charging'
+import type { SessionAbortReason, SessionAnomaly, SessionCallKind, SessionGrantResult, SessionNoticeReason, SessionNoticeState, SessionState } from '../generated/charging'
 import type { Measure, StateMap } from '../ui'
 
 export const SESSION_STATES: Record<SessionState, StateMap[string]> = {
@@ -17,6 +17,32 @@ export const RESULTS: Record<SessionGrantResult, string> = {
   QUOTA_MANAGEMENT_NOT_APPLICABLE: 'no limit',
   QUOTA_LIMIT_REACHED: 'nothing, no allowance and no money is left',
   RATING_FAILED: 'nothing, the offer has no price for it',
+}
+
+export const ABORT_REASONS: Record<SessionAbortReason, string> = {
+  LINE_ENDED: 'The line was ended.',
+  LINE_BARRED: 'The line was suspended or barred.',
+  ACCOUNT_CLOSED: 'The account was closed.',
+  UNKNOWN_TO_NETWORK: 'The network no longer knew the session.',
+}
+
+export const NEVER_ENDED = 'No report came in time, so what was kept is free again.'
+
+export const NOTICE_REASONS: Record<SessionNoticeReason, string> = {
+  OFFERS_CHANGED: 'Ask again, the plan changed',
+  MONEY_CAME: 'Ask again, money came in',
+  LINE_ENDED: 'Stop, the line was ended',
+  LINE_BARRED: 'Stop, the line was suspended or barred',
+  ACCOUNT_CLOSED: 'Stop, the account was closed',
+}
+
+export const NOTICE_STATES: Record<SessionNoticeState, string> = {
+  WAITING: 'On its way',
+  TOLD: 'Taken',
+  UNKNOWN: 'The network does not know the session',
+  REFUSED: 'Not sent, the address is not allowed',
+  UNHEARD: 'Given up, the network did not take it',
+  NEEDLESS: 'Not needed, the session had ended',
 }
 
 export const ANOMALIES: Record<SessionAnomaly, string> = {

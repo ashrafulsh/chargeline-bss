@@ -31,7 +31,11 @@ public abstract class LayerRules {
           "dev.chargeline.platform.web.ErrorPage.problem",
           "shows the problem of a request that has already ended",
           "dev.chargeline.sandbox.adapter.NetworkController.command",
-          "plays a system outside of Chargeline, which keeps no audit trail of ours");
+          "plays a system outside of Chargeline, which keeps no audit trail of ours",
+          "dev.chargeline.sandbox.adapter.NotifyController.hear",
+          "plays a system outside of Chargeline, which keeps no audit trail of ours",
+          "dev.chargeline.platform.web.TestClock$Controller.move",
+          "moves the invented time of the demo and changes no data");
 
   @Test
   void domainStaysFrameworkFree() {

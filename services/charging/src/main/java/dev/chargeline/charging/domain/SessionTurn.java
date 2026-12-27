@@ -301,6 +301,7 @@ public final class SessionTurn {
         scene.account().id(),
         scene.line().id(),
         session,
+        session.state() == State.ABORTED ? whyStopped() : null,
         opened,
         ended,
         reserved,
@@ -311,6 +312,10 @@ public final class SessionTurn {
         booking.unfunded(),
         operation,
         scene.session() == null ? identity : null);
+  }
+
+  private Notice whyStopped() {
+    return scene.line().ended() ? Notice.LINE_ENDED : Notice.LINE_BARRED;
   }
 
   private Session sessionAfter(State state) {

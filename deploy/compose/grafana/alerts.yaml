@@ -311,3 +311,71 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/fallout-surge.md }
         annotations:
           summary: '{{ $values.value.Value }} stuck orders should have been repaired by now.'
+      - uid: sessions-expire
+        title: Many sessions end in silence
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum(increase(cl_sessions_expired_total[15m])) / (sum(increase(cl_sessions_expired_total[15m])) + (sum(increase(cl_nchf_seconds_count{operation="release"}[15m])) or vector(0)))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0.05] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/reservation-leak.md }
+        annotations:
+          summary: 'More than 5 of 100 sessions ended without a word of the network within 15 minutes. It may have lost contact.'
+      - uid: quota-held-too-long
+        title: Quota stays with a silent session
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cl_reserved_units_oldest_seconds)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [4200] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/reservation-leak.md }
+        annotations:
+          summary: 'A session has been silent for {{ $values.value.Value }} seconds and still holds quota. The sweeper does not end it.'
+      - uid: network-not-told
+        title: The network does not take notices
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum by (result) (increase(cl_notify_total{result=~"UNHEARD|REFUSED"}[15m]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/notify-failing.md }
+        annotations:
+          summary: 'Notices ended with {{ $labels.result }} within 15 minutes.'
+      - uid: clock-differs
+        title: A clock differs from the database
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (instance) (cl_clock_difference_seconds)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [5] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels: { severity: warning, runbook: docs/runbooks/reservation-leak.md }
+        annotations:
+          summary: 'The clock of charging is {{ $values.value.Value }} seconds away from the clock of the database.'

@@ -64,6 +64,7 @@ public class BalanceChanges {
 
   private final BalanceBook book;
   private final Periods periods;
+  private final Notices notices;
   private final Charges charges;
   private final BalanceScreen screen;
   private final JdbcClient database;
@@ -74,6 +75,7 @@ public class BalanceChanges {
   BalanceChanges(
       BalanceBook book,
       Periods periods,
+      Notices notices,
       Charges charges,
       BalanceScreen screen,
       JdbcClient database,
@@ -82,6 +84,7 @@ public class BalanceChanges {
       Clock clock) {
     this.book = book;
     this.periods = periods;
+    this.notices = notices;
     this.charges = charges;
     this.screen = screen;
     this.database = database;
@@ -195,6 +198,8 @@ public class BalanceChanges {
       charges.walletChanged(
           account, Uuid7.at(now), Charges.MoneyIn.MANUAL, id.toString(), change.amount());
       periods.arrange(account, change.amount().signum() > 0);
+    } else if (change.amount().signum() > 0) {
+      notices.moneyCame(account.id());
     }
     screen.forgetAfterwards(account.id());
     return approved;

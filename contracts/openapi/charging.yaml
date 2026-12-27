@@ -385,7 +385,7 @@ components:
         unit: { $ref: "#/components/schemas/BucketUnit" }
         kind:
           type: string
-          enum: [GRANT, LIMIT, TOPUP, MANUAL, REFUND, RENEWAL, PURCHASE, REVERSAL, RESERVE, RELEASE, SETTLE]
+          enum: [GRANT, LIMIT, TOPUP, MANUAL, REFUND, RENEWAL, PURCHASE, REVERSAL, RESERVE, RELEASE, SETTLE, EXPIRY]
         granted: { $ref: "#/components/schemas/Quantity" }
         used: { $ref: "#/components/schemas/Quantity" }
         reserved: { $ref: "#/components/schemas/Quantity" }
@@ -468,6 +468,8 @@ components:
         openedAt: { type: string, format: date-time }
         lastRequestAt: { type: string, format: date-time }
         closedAt: { type: string, format: date-time, description: Missing while the session is open }
+        expiresAt: { type: string, format: date-time, description: "When the session ends by itself if the network stays silent. Missing when it has ended" }
+        abortReason: { type: string, enum: [LINE_ENDED, LINE_BARRED, ACCOUNT_CLOSED, UNKNOWN_TO_NETWORK], description: Why the session was ABORTED }
         anomalies:
           type: array
           description: What was unusual about its calls
@@ -509,13 +511,29 @@ components:
           items: { $ref: "#/components/schemas/SessionGrant" }
     SessionDetail:
       type: object
-      required: [session, calls]
+      required: [session, calls, notices]
       properties:
         session: { $ref: "#/components/schemas/Session" }
         calls:
           type: array
           maxItems: 100
           items: { $ref: "#/components/schemas/SessionCall" }
+        notices:
+          type: array
+          description: What the network was told about the session, the newest first
+          maxItems: 20
+          items: { $ref: "#/components/schemas/SessionNotice" }
+    SessionNotice:
+      type: object
+      required: [kind, reason, state, askedAt, tries]
+      properties:
+        kind: { type: string, enum: [REAUTHORIZATION, ABORT_CHARGING] }
+        reason: { type: string, enum: [OFFERS_CHANGED, MONEY_CAME, LINE_ENDED, LINE_BARRED, ACCOUNT_CLOSED] }
+        state: { type: string, enum: [WAITING, TOLD, UNKNOWN, REFUSED, UNHEARD, NEEDLESS] }
+        askedAt: { type: string, format: date-time }
+        tries: { type: integer, example: 1 }
+        lastTryAt: { type: string, format: date-time, description: Missing before the first try }
+        lastStatus: { type: integer, description: "The HTTP status of the last answer, missing when there was none", example: 204 }
     NewPurchase:
       type: object
       required: [orderItemId, accountId, subscriptionId, offeringVersionId]

@@ -18,3 +18,4 @@ chargeline:
   sandbox:
     data: ${SANDBOX_DATA:target/sandbox-data}
     silence: 3s
+    slowness: 6s

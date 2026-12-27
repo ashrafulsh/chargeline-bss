@@ -55,6 +55,7 @@ A field with `"x-sensitive": true` is shown as `***` in the list of dead letters
 | `charging.charge.v1` | `charge.recorded`, `charge.reversed` | account | money was used or given back, with net, tax, gross, units and the price behind it | 45 days |
 | `charging.charge.v1` | `wallet.changed` | account | money came into a wallet, or left it, without a charge | 45 days |
 | `charging.balance.v1` | `period.renewed`, `period.renewal-failed` | account | a new period of a line began, or its wallet had too little for it | 7 days |
+| `charging.balance.v1` | `session.expired` | account | the network fell silent and the session was ended, with the quota that came back | 7 days |
 | `billing.receivable.v1` | `payment.captured` | account | a payment arrived, with its purpose. Only `TOPUP` moves a wallet. Billing sends it as soon as it takes payments; charging reads it already | 45 days |
 
 Accounts and lines share one topic and one key, so a reader never sees a line before its account. The topic is not kept for ever, because a kept topic holds one event for each key and the lines of an account would push each other out. A new reader, or one that lost its copy, first takes everything from `GET /internal/{tenantId}/export/{accounts|subscriptions}` of commerce and then follows the topic. The higher `version` wins. How charging uses them is in [domain/balances.md](domain/balances.md). What a line is and how it changes is in [domain/subscription.md](domain/subscription.md).

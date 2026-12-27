@@ -80,7 +80,9 @@ final class Traces {
     try {
       handle.run();
     } catch (RuntimeException failure) {
-      spans.forEach(span -> span.error(failure));
+      if (!(failure instanceof NotYet)) {
+        spans.forEach(span -> span.error(failure));
+      }
       failed.accept(failure);
     } finally {
       scope.close();

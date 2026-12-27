@@ -2,6 +2,7 @@ package dev.chargeline.charging.application;
 
 import dev.chargeline.charging.domain.Account;
 import dev.chargeline.charging.domain.Line.Item;
+import dev.chargeline.charging.domain.LineChange;
 import dev.chargeline.platform.core.TenantContext;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -32,6 +33,8 @@ public class Projections {
       LocalDate cycleFrom,
       BigDecimal creditLimit,
       String state) {}
+
+  public record AccountChange(UUID accountId, boolean closed) {}
 
   public record LineFact(
       UUID subscriptionId,
@@ -81,8 +84,10 @@ public class Projections {
             cycle_from = excluded.cycle_from, credit_limit = excluded.credit_limit,
             status = excluded.status, source_version = excluded.source_version
         where excluded.source_version > a.source_version
-      returning id)
-      select coalesce(jsonb_agg(id), '[]') from stored
+      returning new.id, new.status = 'CLOSED' and old.status <> 'CLOSED' as closed)
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'accountId', id, 'closed', coalesce(closed, false))), '[]')
+        from stored
       """;
 
   private static final String LINES =
@@ -101,8 +106,10 @@ public class Projections {
             restriction = excluded.restriction, items = excluded.items,
             source_version = excluded.source_version
         where excluded.source_version > s.source_version
-      returning account_id)
-      select coalesce(jsonb_agg(account_id), '[]') from stored
+      returning new.account_id, new.id, line_state(old) as before, line_state(new) as after)
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'accountId', account_id, 'lineId', id, 'before', before, 'after', after)), '[]')
+        from stored
       """;
 
   private final JdbcClient database;
@@ -111,7 +118,7 @@ public class Projections {
     this.database = database;
   }
 
-  public List<UUID> accounts(List<AccountFact> facts) {
+  public List<AccountChange> accounts(List<AccountFact> facts) {
     return apply(
         ACCOUNTS,
         newest(
@@ -119,19 +126,21 @@ public class Projections {
                 .sorted(Comparator.comparing(fact -> fact.accountId().toString()))
                 .toList(),
             AccountFact::accountId,
-            AccountFact::version));
+            AccountFact::version),
+        AccountChange[].class);
   }
 
-  public List<UUID> lines(List<LineFact> facts) {
+  public List<LineChange> lines(List<LineFact> facts) {
     return apply(
         LINES,
         newest(
             facts.stream().map(LineFact::withItsEnd).toList(),
             LineFact::subscriptionId,
-            LineFact::version));
+            LineFact::version),
+        LineChange[].class);
   }
 
-  private List<UUID> apply(String upsert, Collection<?> facts) {
+  private <C> List<C> apply(String upsert, Collection<?> facts, Class<C[]> changes) {
     if (facts.isEmpty()) {
       return List.of();
     }
@@ -143,7 +152,7 @@ public class Projections {
                 .param("facts", Json.text(facts))
                 .query(String.class)
                 .single(),
-            UUID[].class));
+            changes));
   }
 
   private static <F> Collection<F> newest(

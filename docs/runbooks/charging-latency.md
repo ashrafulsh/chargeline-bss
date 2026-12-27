@@ -45,4 +45,4 @@ Do not raise the number of calls at once. The limit is lower than the pool on pu
 
 ## Afterwards
 
-The alert ends when the share is normal again. `select count(*) from verify_buckets()` in the database `charging` is 0. Sessions that the network gave up show "Never ended" until they expire.
+The alert ends when the share is normal again. `select count(*) from verify_buckets()` in the database `charging` is 0. Sessions that the network gave up show "Running" until they expire, then "Never ended".

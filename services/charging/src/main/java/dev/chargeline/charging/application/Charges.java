@@ -61,10 +61,12 @@ public class Charges {
 
   private final JdbcClient database;
   private final Outbox outbox;
+  private final Notices notices;
 
-  Charges(JdbcClient database, Outbox outbox) {
+  Charges(JdbcClient database, Outbox outbox, Notices notices) {
     this.database = database;
     this.outbox = outbox;
+    this.notices = notices;
   }
 
   List<Charge> of(Account account, Charge.Source source, List<String> refs) {
@@ -135,6 +137,9 @@ public class Charges {
                     amount,
                     account.currency(),
                     account.txid()))));
+    if (amount.signum() > 0) {
+      notices.moneyCame(account.id());
+    }
   }
 
   static Message message(Account account, String type, Object data) {
