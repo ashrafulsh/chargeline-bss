@@ -67,6 +67,7 @@ services:
       KEYCLOAK_ADDRESS: http://keycloak:8080
       SANDBOX_ADDRESS: sandbox:21007
       CHARGING_ADDRESS: charging:21002
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
@@ -99,6 +100,7 @@ services:
       JAVA_TOOL_OPTIONS: -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:-UseDynamicNumberOfCompilerThreads -XX:+UseCompactObjectHeaders
       NCHF_ENABLED: "true"
       NOTIFY_ALLOWED: sandbox:21007
+      NOTIFY_ENABLED: ${NOTIFY_ENABLED:-true}
       NCHF_ADDRESS: 0.0.0.0
       NCHF_CERTIFICATE: file:/run/secrets/network-port.pem
       NCHF_KEY: file:/run/secrets/network-port.key

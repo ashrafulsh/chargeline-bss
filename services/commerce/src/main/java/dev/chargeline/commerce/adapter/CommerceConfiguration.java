@@ -6,6 +6,7 @@ import dev.chargeline.commerce.adapter.generated.FalloutCode;
 import dev.chargeline.commerce.application.Accounts;
 import dev.chargeline.commerce.application.Catalog;
 import dev.chargeline.commerce.application.LineKeeper;
+import dev.chargeline.commerce.application.Notifications;
 import dev.chargeline.commerce.application.OrderEngine;
 import dev.chargeline.commerce.application.Orders;
 import dev.chargeline.commerce.application.TaskFlow;
@@ -65,6 +66,16 @@ class CommerceConfiguration {
   }
 
   @Bean
+  JobQueue notificationQueue() {
+    return Notifications.QUEUE;
+  }
+
+  @Bean
+  JobQueue urgentNotificationQueue() {
+    return Notifications.URGENT_QUEUE;
+  }
+
+  @Bean
   ThreadPoolTaskScheduler fulfilmentScheduler() {
     ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
     scheduler.setThreadNamePrefix("fulfilment-");
@@ -86,6 +97,14 @@ class CommerceConfiguration {
       @Qualifier("messagingScheduler") TaskScheduler scheduler,
       @Value("${chargeline.commerce.keeper-pause}") Duration pause) {
     return started -> scheduler.scheduleWithFixedDelay(keeper::work, pause);
+  }
+
+  @Bean
+  ApplicationRunner messagesAreSentWhenDue(
+      Notifications notifications,
+      @Qualifier("messagingScheduler") TaskScheduler scheduler,
+      @Value("${chargeline.notifications.pause}") Duration pause) {
+    return started -> scheduler.scheduleWithFixedDelay(notifications::sendWhatIsDue, pause);
   }
 
   @Bean

@@ -104,6 +104,7 @@ class DemoLines {
       PrivateValues values,
       TaxDisplay tax,
       Network network,
+      Notifications notifications,
       TransactionTemplate transaction,
       Audit audit,
       Outbox outbox,
@@ -145,7 +146,16 @@ class DemoLines {
                   time,
                   metrics);
           OrderEngine engine =
-              new OrderEngine(directory, work, flow, orderTable, lines, stock, transaction, time);
+              new OrderEngine(
+                  directory,
+                  work,
+                  flow,
+                  orderTable,
+                  lines,
+                  stock,
+                  notifications,
+                  transaction,
+                  time);
           NetworkTasks tasks =
               new NetworkTasks(
                   work, flow, lineTable, offers, orderTable, network, engine, transaction, time);

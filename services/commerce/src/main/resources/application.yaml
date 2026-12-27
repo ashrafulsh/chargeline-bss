@@ -40,3 +40,8 @@ chargeline:
     charging-patience: 3s
     engine-pause: 500ms
     keeper-pause: 1m
+  notifications:
+    enabled: ${NOTIFICATIONS_ENABLED:true}
+    provider: http://${SANDBOX_ADDRESS:127.0.0.1:21007}
+    patience: 5s
+    pause: 1m

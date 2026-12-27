@@ -1,6 +1,7 @@
 package dev.chargeline.commerce.application;
 
 import dev.chargeline.commerce.application.FalloutTable.Solution;
+import dev.chargeline.commerce.application.Notifications.Wish;
 import dev.chargeline.commerce.application.OrderTable.Mode;
 import dev.chargeline.commerce.application.Subscriptions.Person;
 import dev.chargeline.commerce.domain.FalloutCode;
@@ -17,6 +18,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -39,6 +41,7 @@ public class OrderEngine {
   private final OrderTable orders;
   private final Subscriptions lines;
   private final Stock stock;
+  private final Notifications notifications;
   private final TransactionTemplate transaction;
   private final Clock clock;
 
@@ -49,6 +52,7 @@ public class OrderEngine {
       OrderTable orders,
       Subscriptions lines,
       Stock stock,
+      Notifications notifications,
       TransactionTemplate transaction,
       Clock clock) {
     this.operators = operators;
@@ -57,6 +61,7 @@ public class OrderEngine {
     this.orders = orders;
     this.lines = lines;
     this.stock = stock;
+    this.notifications = notifications;
     this.transaction = nested(transaction);
     this.clock = clock;
   }
@@ -193,8 +198,25 @@ public class OrderEngine {
         }
       }
       case RELEASE_RESOURCES -> lines.giveBack(line);
-      case NOTIFY -> {}
+      case NOTIFY -> tell(work, task);
       default -> throw new IllegalStateException(task.kind() + " is no work of the engine");
+    }
+  }
+
+  private void tell(OrderWork work, TaskWork task) {
+    boolean isANewLine =
+        work.tasksOf(task.item()).stream()
+            .anyMatch(other -> other.kind() == TaskKind.CREATE_SUBSCRIPTION);
+    if (isANewLine) {
+      String offer = work.item(task.item()).offer().name();
+      notifications.plan(
+          List.of(
+              new Wish(
+                  task.id(),
+                  work.account().id(),
+                  "line-active",
+                  work.now(),
+                  zone -> Map.of("offer", offer))));
     }
   }
 
