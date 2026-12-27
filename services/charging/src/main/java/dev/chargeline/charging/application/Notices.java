@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -58,7 +59,7 @@ public class Notices {
   private final Clock clock;
   private final MeterRegistry metrics;
   private final boolean isOn;
-  private final Map<String, Semaphore> places = new ConcurrentHashMap<>();
+  private final Map<String, Place> places = new ConcurrentHashMap<>();
 
   Notices(
       NoticeTable table,
@@ -143,18 +144,19 @@ public class Notices {
   }
 
   public void deliver(Job job) {
-    Semaphore place = places.computeIfAbsent(job.clientId(), one -> new Semaphore(AT_ONCE_FOR_ONE));
-    if (!place.tryAcquire()) {
+    Place place = places.computeIfAbsent(job.clientId(), one -> new Place());
+    if (!place.taken()) {
       if (job.askedAt().plus(LONGEST_WAIT).isBefore(clock.instant())) {
         transaction.execute(status -> table.waiting(job.noticeId())).ifPresent(this::giveUp);
         return;
       }
       throw new NotYet(job.clientId() + " still answers others");
     }
+    long began = System.nanoTime();
     try {
       transaction.execute(status -> table.waiting(job.noticeId())).ifPresent(this::tellOrDrop);
     } finally {
-      place.release();
+      place.freedAfter(Duration.ofNanos(System.nanoTime() - began));
     }
   }
 
@@ -225,5 +227,32 @@ public class Notices {
 
   private Counter counted(Kind kind, State state) {
     return metrics.counter("cl.notify", "type", kind.name(), "result", state.name());
+  }
+
+  private static final class Place {
+
+    private static final Duration QUICK = Duration.ofMillis(100);
+    private static final long PATIENCE_MILLIS = 500;
+
+    private final Semaphore free = new Semaphore(AT_ONCE_FOR_ONE);
+    private volatile boolean isSlow;
+
+    boolean taken() {
+      try {
+        boolean isTaken = free.tryAcquire(isSlow ? 0 : PATIENCE_MILLIS, TimeUnit.MILLISECONDS);
+        if (!isTaken) {
+          isSlow = true;
+        }
+        return isTaken;
+      } catch (InterruptedException stopped) {
+        Thread.currentThread().interrupt();
+        return false;
+      }
+    }
+
+    void freedAfter(Duration time) {
+      isSlow = time.compareTo(QUICK) > 0;
+      free.release();
+    }
   }
 }

@@ -362,6 +362,22 @@ class NotifyOnChangeIT extends NetworkTest {
   }
 
   @Test
+  void aQuickNetworkHearsManyNoticesWithoutAPause() {
+    Item large = main(plan("0.00", 20_480), JANUARY);
+    UUID crowd = line(account, large);
+    for (int one = 1; one <= 50; one++) {
+      session(crowd, one, "/ok/" + one);
+    }
+
+    lineIs(account, crowd, "TERMINATED", large.until(START));
+
+    await()
+        .atMost(Duration.ofSeconds(8))
+        .untilAsserted(() -> assertThat(sessions(crowd)).hasSize(50).containsOnly("ABORTED 1"));
+    assertThat(CALLS).hasSize(50);
+  }
+
+  @Test
   void aSlowNetworkDelaysNoOther() {
     for (int session = 1; session <= 12; session++) {
       session(line, session, "/slow/" + session);
