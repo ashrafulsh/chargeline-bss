@@ -160,6 +160,7 @@ class CrashPointIT extends NetworkTest {
         List.of(
             "--server.port=0",
             "--chargeline.nchf.port=" + port,
+            "--chargeline.charging.warm-up=0s",
             "--chargeline.charging.renewal-pause=1h"));
     Process child =
         ChildJvm.start(
