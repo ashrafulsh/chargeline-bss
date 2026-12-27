@@ -362,6 +362,23 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/notify-failing.md }
         annotations:
           summary: 'Notices ended with {{ $labels.result }} within 15 minutes.'
+      - uid: messages-failing
+        title: Messages do not reach customers
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum(increase(cl_notifications_total{result="FAILED"}[15m])) / (sum(increase(cl_notifications_total{result=~"SENT|FAILED"}[15m])) > 0)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0.05] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/messages-failing.md }
+        annotations:
+          summary: 'More than 5% of the messages of the last 15 minutes failed. The share is {{ $values.value.Value }}.'
       - uid: clock-differs
         title: A clock differs from the database
         condition: over
