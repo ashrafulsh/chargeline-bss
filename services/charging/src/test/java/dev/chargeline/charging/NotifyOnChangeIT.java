@@ -120,6 +120,21 @@ class NotifyOnChangeIT extends NetworkTest {
   }
 
   @Test
+  void aClosedAccountLosesItsSessions() {
+    session(line, 1, "/ok/one");
+
+    hears(
+        "charging-accounts",
+        event("account.changed", account, accountFacts(account, "PREPAID").put("state", "CLOSED")));
+
+    waitFor("TOLD 1 204");
+    assertThat(CALLS).containsExactly("/ok/one" + STOP);
+    assertThat(sessions(line)).containsExactly("ABORTED 1");
+    assertThat(reasons()).containsExactly("ACCOUNT_CLOSED");
+    assertThat(active(line)).isZero();
+  }
+
+  @Test
   void aSessionWithoutAnAddressEndsAtOnce() {
     open(line);
 

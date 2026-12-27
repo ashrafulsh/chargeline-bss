@@ -41,7 +41,7 @@ class NoticeTable {
       """
       select s.id, s.account_id, s.subscription_id as line_id, s.client_id, s.notify_uri is not null as can_be_told
         from charging_session s
-       where s.state = 'OPEN' and s.account_id = any(?)
+       where s.state = 'OPEN'
       """;
 
   private final JdbcClient database;
@@ -52,14 +52,18 @@ class NoticeTable {
 
   List<Open> ofLines(Collection<UUID> accounts, Collection<UUID> lines) {
     return database
-        .sql(OPEN + " and s.subscription_id = any(?) order by s.id")
+        .sql(OPEN + " and s.account_id = any(?) and s.subscription_id = any(?) order by s.id")
         .params(ids(accounts), ids(lines))
         .query(Open.class)
         .list();
   }
 
   List<Open> ofAccounts(Collection<UUID> accounts) {
-    return database.sql(OPEN + " order by s.id").param(ids(accounts)).query(Open.class).list();
+    return database
+        .sql(OPEN + " and s.account_id = any(?) order by s.id")
+        .param(ids(accounts))
+        .query(Open.class)
+        .list();
   }
 
   List<Open> thatRanOut(UUID account) {
@@ -67,6 +71,7 @@ class NoticeTable {
         .sql(
             OPEN
                 + """
+                   and s.account_id = any(?)
                    and exists (
                      select
                        from (
