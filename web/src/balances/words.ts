@@ -1,4 +1,4 @@
-import type { BalanceChangeReason, BalanceChangeState, BalanceEntryKind, Bucket, BucketKind, BucketUnit } from '../generated/charging'
+import type { BalanceChangeReason, BalanceChangeState, BalanceEntryKind, Bucket, BucketKind, BucketUnit, Cap } from '../generated/charging'
 import type { StateMap } from '../ui'
 
 export const KINDS: Record<BucketKind, string> = { ALLOWANCE: 'Allowance', WALLET: 'Wallet', CREDIT: 'Credit for usage', CAP: 'Spending cap' }
@@ -32,6 +32,10 @@ export const CHANGE_STATES: Record<BalanceChangeState, StateMap[string]> = {
   APPROVED: { word: 'Approved', tone: 'good' },
   REJECTED: { word: 'Rejected', tone: 'quiet' },
 }
+
+export const CAP_WORDS = 'roaming-cap-1'
+
+export const capName = ({ code }: Pick<Cap, 'code'>) => (code === 'ROAMING' ? 'Roaming cap' : `Cap ${code}`)
 
 export const titleOf = ({ kind, unit }: Pick<Bucket, 'kind' | 'unit'>) => (kind === 'ALLOWANCE' ? WHAT[unit] : KINDS[kind])
 

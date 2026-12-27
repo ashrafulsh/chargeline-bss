@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useListBalanceEntries, type BalanceEntry, type BalanceEntryPage, type Balances as Found } from '../generated/charging'
 import { usePerson } from '../session/person'
 import { asFailure, DataTable, LinkButton, StateView, useAddress, When, type Column } from '../ui'
+import { Caps } from './Caps'
 import { BalanceBar, useAmounts } from './BalanceBar'
 import { ChangeBalance } from './ChangeBalance'
 import { useBalances } from './useBalances'
@@ -90,6 +91,7 @@ export function Balances({ account: { id, number } }: { account: { id: string; n
         ) : null}
         {permissions.includes('usage.read') ? <LinkButton to={`/console/accounts/${id}/sessions`}>See what was used</LinkButton> : null}
       </div>
+      <Caps account={id} />
       <Entries balances={data} />
     </>
   )

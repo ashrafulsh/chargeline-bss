@@ -16,6 +16,16 @@ What you see is at most five seconds old.
 
 Open a session to see each call of the network and what it was granted. "The last that is left" means that the network ends the session after it. "Unusual" explains what was odd, for example a report that never arrived. The single calls are kept for seven days, the session itself stays.
 
+## The roaming cap
+
+**Spending caps** shows how much of the roaming cap is spent. Roaming stops at the cap, for all lines of the account together, until the next period.
+
+When the customer wants to go on, tell them the prices in the dialog, ask whether they agree, and choose **Lift the cap**. Phones that are connected go on within seconds. The lift ends with the period and cannot be taken back before.
+
+## Usage that nobody pays for
+
+For billing and support staff with the right for it: **Unfunded usage** in the menu lists what the network reported and nobody was charged for, with the reason and the list value. Choose days or a reason to narrow it down.
+
 ## Change a balance
 
 1. Choose **Change balance** at the balance.

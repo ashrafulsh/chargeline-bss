@@ -5,7 +5,7 @@ import { titleOf } from './words'
 
 const WHOLE = 100
 
-function shareOf(part: string, whole: number) {
+export function shareOf(part: string, whole: number) {
   return whole > 0 ? Math.min(WHOLE, Math.max(0, (Number(part) / whole) * WHOLE)) : 0
 }
 
