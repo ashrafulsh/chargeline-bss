@@ -34,13 +34,13 @@ export function make<Answer>(page: Page, path: string, data: object) {
   return send<Answer>(page, 'POST', path, { data })
 }
 
-export async function newCustomer(page: Page, name: string, kind: 'POSTPAID' | 'PREPAID' = 'POSTPAID') {
+export async function newCustomer(page: Page, name: string, kind: 'POSTPAID' | 'PREPAID' = 'POSTPAID', contacts: { kind: 'EMAIL' | 'PHONE'; value: string }[] = []) {
   return make<{ id: string; accounts: { id: string; number: string }[] }>(page, '/customers', {
     kind: 'INDIVIDUAL',
     name,
     segment: 'CONSUMER',
     birthDate: '1990-04-12',
-    contacts: [],
+    contacts,
     account: { kind, cycleDay: 1 },
   })
 }
