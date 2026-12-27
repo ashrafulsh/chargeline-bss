@@ -113,6 +113,10 @@ public class Notices {
     ask(table.thatRanOut(account), session -> Notice.MONEY_CAME);
   }
 
+  void capLifted(UUID account) {
+    ask(table.thatRanOut(account), session -> Notice.CAP_LIFTED);
+  }
+
   private void ask(List<Open> sessions, Function<Open, Notice> why) {
     if (!isOn) {
       return;

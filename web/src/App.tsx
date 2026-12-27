@@ -92,6 +92,10 @@ export const routes: RouteObject[] = [
                 ],
               },
               {
+                element: <Needs permission="usage.unfunded.read" />,
+                children: [{ path: '/console/charging/unfunded', lazy: async () => ({ Component: (await import('./usage/UnfundedPage')).UnfundedPage }) }],
+              },
+              {
                 element: <Needs permission="balance.adjust.approve" />,
                 children: [{ path: '/console/approvals', lazy: async () => ({ Component: (await import('./balances/ApprovalsPage')).ApprovalsPage }) }],
               },

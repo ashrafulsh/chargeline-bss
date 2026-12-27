@@ -59,6 +59,7 @@ public record SessionOutcome(Verdict verdict, boolean again, Set<Anomaly> anomal
       List<Place> containers,
       List<Charge> charges,
       List<Unfunded> unfunded,
+      List<Crossing> crossings,
       Done operation,
       Identity identity) {}
 }

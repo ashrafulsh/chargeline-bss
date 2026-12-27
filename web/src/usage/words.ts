@@ -1,5 +1,5 @@
 import { GROUPS } from '../catalog/offers'
-import type { SessionAbortReason, SessionAnomaly, SessionCallKind, SessionGrantResult, SessionNoticeReason, SessionNoticeState, SessionState } from '../generated/charging'
+import type { SessionAbortReason, SessionAnomaly, SessionCallKind, SessionGrantResult, SessionNoticeReason, SessionNoticeState, SessionState, UnfundedReason } from '../generated/charging'
 import type { Measure, StateMap } from '../ui'
 
 export const SESSION_STATES: Record<SessionState, StateMap[string]> = {
@@ -31,9 +31,17 @@ export const NEVER_ENDED = 'No report came in time, so what was kept is free aga
 export const NOTICE_REASONS: Record<SessionNoticeReason, string> = {
   OFFERS_CHANGED: 'Ask again, the plan changed',
   MONEY_CAME: 'Ask again, money came in',
+  CAP_LIFTED: 'Ask again, a spending cap was lifted',
   LINE_ENDED: 'Stop, the line was ended',
   LINE_BARRED: 'Stop, the line was suspended or barred',
   ACCOUNT_CLOSED: 'Stop, the account was closed',
+}
+
+export const UNFUNDED_REASONS: Record<UnfundedReason, string> = {
+  FUNDS: 'The wallet was empty',
+  CAP: 'Past a spending cap',
+  NO_PRICE: 'The offer has no price',
+  NO_LINE: 'No line was found',
 }
 
 export const NOTICE_STATES: Record<SessionNoticeState, string> = {

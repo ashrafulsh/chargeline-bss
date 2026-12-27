@@ -1,6 +1,7 @@
 package dev.chargeline.charging.adapter;
 
 import dev.chargeline.charging.application.BookCheck;
+import dev.chargeline.charging.application.CapPolicies;
 import dev.chargeline.charging.application.Charges;
 import dev.chargeline.charging.application.Notices;
 import dev.chargeline.charging.application.PeriodKeeper;
@@ -46,6 +47,12 @@ class ChargingConfiguration {
       @Qualifier("messagingScheduler") TaskScheduler scheduler,
       @Value("${chargeline.charging.renewal-pause}") Duration pause) {
     return started -> scheduler.scheduleWithFixedDelay(keeper::work, pause);
+  }
+
+  @Bean
+  ApplicationRunner capPoliciesAreThere(
+      CapPolicies policies, @Qualifier("messagingScheduler") TaskScheduler scheduler) {
+    return started -> scheduler.scheduleWithFixedDelay(policies::work, Duration.ofMinutes(1));
   }
 
   @Bean

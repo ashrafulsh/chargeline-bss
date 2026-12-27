@@ -70,6 +70,10 @@ Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer
 | `cl_grants_total` | quotas that were granted, per rating `group` |
 | `cl_nchf_replay_total` | calls that came again and got their first answer |
 | `cl_nchf_anomaly_total` | what was unusual about calls, per `kind` |
+| `cl_unfunded_units_total` | usage that nobody pays for, in bytes, seconds or messages, per `reason` |
+| `cl_unfunded_value_day` | what it was worth at list price within 24 hours, for the operator with the most |
+| `cl_thresholds_total` | marks of balances that were crossed, per `kind` |
+| `cl_caps_lifted_total` | caps that were lifted |
 | `cl_renewals_total` | periods that began, per `result`: `OPEN`, or `UNPAID` when the wallet had too little |
 
 The span of a call from the network has the id of the session (`charging.session`) and the rating groups (`charging.groups`), never the subscriber.

@@ -65,6 +65,7 @@ public final class RecordTurn {
         List.of(),
         booking.charges(),
         booking.unfunded(),
+        booking.crossings(),
         null,
         null);
   }

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The spending of an account reached a mark of its spending cap. Sent once for each mark in a period",
+  "type": "object",
+  "required": [
+    "accountId",
+    "customerId",
+    "bucketId",
+    "code",
+    "kind",
+    "limit",
+    "used",
+    "currency",
+    "lifted",
+    "validTo",
+    "crossedAt"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bucketId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The cap of this one period"
+    },
+    "code": {
+      "type": "string",
+      "description": "Which cap, for example ROAMING"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "WARNING",
+        "REACHED",
+        "EXTRA"
+      ],
+      "description": "WARNING: near the cap. REACHED: nothing more fits below it. EXTRA: the cap was lifted and spending went on to the next notice"
+    },
+    "limit": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$",
+      "description": "Without tax"
+    },
+    "used": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$",
+      "description": "Without tax"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "lifted": {
+      "type": "boolean",
+      "description": "The customer had the cap lifted for this period"
+    },
+    "validTo": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the period ends and a new cap begins"
+    },
+    "crossedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

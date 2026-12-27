@@ -1,6 +1,7 @@
 package dev.chargeline.charging.application;
 
 import dev.chargeline.charging.domain.Bucket;
+import dev.chargeline.charging.domain.CapPolicy;
 import dev.chargeline.charging.domain.Match;
 import dev.chargeline.charging.domain.SessionOutcome.Unfunded;
 import dev.chargeline.charging.domain.SessionOutcome.Work;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @Component
@@ -35,6 +37,7 @@ class SessionTable {
       Session session,
       Operation operation,
       List<Bucket> buckets,
+      List<CapPolicy> policies,
       List<Held> held,
       Set<Place> known,
       List<Match> matches,
@@ -50,6 +53,7 @@ class SessionTable {
           session,
           operation,
           buckets,
+          policies,
           held,
           known,
           matches,
@@ -143,8 +147,10 @@ class SessionTable {
     return Optional.ofNullable(found.account()).map(account -> found.scene());
   }
 
-  void write(Work work, List<Outbox.Row> events) {
+  void write(Work work, List<Outbox.Row> events, List<Outbox.Row> ofUnfunded) {
     ObjectNode outcome = Json.MAPPER.valueToTree(work);
+    outcome.remove("crossings");
+    outcome.set("unfunded", withEvents(work.unfunded(), ofUnfunded));
     outcome.set("events", Json.MAPPER.valueToTree(events));
     database
         .sql("select session_write(cast(? as jsonb))::text")
@@ -153,11 +159,34 @@ class SessionTable {
         .single();
   }
 
-  void keep(List<Unfunded> unfunded) {
-    database
-        .sql("select record_unfunded(cast(? as jsonb))::text")
-        .param(Json.text(unfunded))
-        .query((row, number) -> number)
-        .single();
+  List<UUID> keep(List<Unfunded> unfunded, List<Outbox.Row> events) {
+    return List.of(
+        Json.MAPPER.readValue(
+            database
+                .sql("select to_jsonb(record_unfunded(cast(? as jsonb)))::text")
+                .param(Json.text(withEvents(unfunded, events)))
+                .query(String.class)
+                .single(),
+            UUID[].class));
+  }
+
+  List<String> cross(List<UsageBook.Crossed> crossings) {
+    return List.of(
+        Json.MAPPER.readValue(
+            database
+                .sql("select to_jsonb(record_crossings(cast(? as jsonb)))::text")
+                .param(Json.text(crossings))
+                .query(String.class)
+                .single(),
+            String[].class));
+  }
+
+  private static ArrayNode withEvents(List<Unfunded> unfunded, List<Outbox.Row> events) {
+    ArrayNode rows = Json.MAPPER.createArrayNode();
+    for (int number = 0; number < unfunded.size(); number++) {
+      ObjectNode row = Json.MAPPER.valueToTree(unfunded.get(number));
+      rows.add(row.set("event", Json.MAPPER.valueToTree(events.get(number))));
+    }
+    return rows;
   }
 }

@@ -476,6 +476,9 @@ section + section {
 .cl-balance p {
   margin: 0;
 }
+.cl-balance > button {
+  margin-top: var(--cl-space-2);
+}
 .cl-balance-free strong {
   font-size: var(--cl-text-lead);
 }

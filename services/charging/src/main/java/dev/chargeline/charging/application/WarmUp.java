@@ -157,6 +157,10 @@ class WarmUp implements ApplicationRunner {
                          'gross', '0.0012', 'stepUnits', 102400, 'minimumUnits', 0,
                          'taxCategory', 'DEMO-STD', 'taxRate', '0.20')))
                 from facts
+            ), capped as (
+              insert into cap_policy (tenant_id, code, rating_groups, default_amount, warn_ratio,
+                extra_notice_amount)
+              select tenant, 'WARM-UP', '{20}', 50, 0.8, 100 from facts
             ), opened as (
               insert into charging_account (id, tenant_id, customer_id, kind, currency, zone,
                 cycle_day, status, source_version)

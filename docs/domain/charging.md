@@ -19,7 +19,7 @@ sequenceDiagram
   C-->>N: 200 with the next quota, after the commit
 ```
 
-The lock of the account is held for two round trips. A call that waits longer than 250 ms for it gets 429 and nothing has changed. One instance works on at most 8 calls of an account at once, others wait 100 ms and then get 429, so a busy account does not take the connections of the others. When the database cannot be reached the network gets 503 after half a second and sends the use again later.
+The lock of the account is held for two round trips. A call that crosses a mark of a balance, or finds no [cap](caps.md) yet, takes some more; that happens a few times in a period. A call that waits longer than 250 ms for it gets 429 and nothing has changed. One instance works on at most 8 calls of an account at once, others wait 100 ms and then get 429, so a busy account does not take the connections of the others. When the database cannot be reached the network gets 503 after half a second and sends the use again later.
 
 | Killed | The network sees | After it sends the call again |
 |---|---|---|
@@ -74,7 +74,7 @@ Its limit: an id that comes back within hours, together with lost messages, can 
 | The session has ended | 200, `END_USER_SERVICE_DENIED` for each group | the use is booked |
 | The line is suspended or restricted | 403 | the use is booked |
 | Nothing is left at the opening | 403 `QUOTA_LIMIT_REACHED` | no session |
-| More was used than there is money for | 200 | the rest, in `unfunded_usage` with `FUNDS` or `CAP` |
+| More was used than there is money for | 200 | the rest, in [`unfunded_usage`](caps.md) with `FUNDS` or `CAP` |
 | The group has no price | 200, `RATING_FAILED` | the use, in `unfunded_usage` with `NO_PRICE` |
 | No charging id, and the traffic of this client also comes in files | 400 | nothing, the file brings the use |
 | A sequence number that jumps ahead | works as usual | `SEQUENCE_GAP` on the session |
@@ -93,6 +93,7 @@ So one silent session holds at most one grant for each rating group for at most 
 |---|---|---|
 | the offers of the line change | `REAUTHORIZATION` | goes on, and asks for quota under the new terms |
 | money or more data comes in after the last quota was given | `REAUTHORIZATION` | goes on |
+| a [spending cap](caps.md) is lifted | `REAUTHORIZATION` | goes on |
 | the line is ended, suspended or barred, the account is closed | `ABORT_CHARGING` | `ABORTED` as soon as the network took the notice |
 
 The notice is written in the transaction of the change, one for each open session that named a `notifyUri`. A session without an address is ended at once. 200 and 204 mean taken. 404 means the network no longer knows the session: it is ended and its quota is back. Anything else is tried again, five times in all, and then the session runs until it expires. One network function gets at most two calls at once. A notice waits half a second for its turn at a quick one; at a slow one it goes back to the queue, so the others are not held up.
@@ -107,7 +108,7 @@ scripts/tenant.sh network <slug> <client> <notify address>
 
 makes a certificate, a login client and the row in `nf_registration`. The operator of a call always comes from that row, never from the message. A call needs all three: the token with the scope `nchf-convergedcharging`, and the certificate whose subject stands in the row of the same client.
 
-`load/netsim/session.sh tobias s2` plays a session against the running stack. The sandbox takes its notices: `curl http://127.0.0.1:21007/smf/notifications` lists them. With `NETSIM_NOTIFY='http://sandbox:21007/smf/notify?client=netsim-slow'` it answers after 6 seconds, with `netsim-gone` it does not know the session.
+`load/netsim/session.sh tobias s2` plays a session against the running stack, `load/netsim/session.sh ilse roaming` one that roams until just below the cap. The sandbox takes its notices: `curl http://127.0.0.1:21007/smf/notifications` lists them. With `NETSIM_NOTIFY='http://sandbox:21007/smf/notify?client=netsim-slow'` it answers after 6 seconds, with `netsim-gone` it does not know the session.
 
 In the demo the time of a service can be moved, for example to see a session expire: `load/netsim/clock.sh PT3911S`, and `PT0S` to go back.
 

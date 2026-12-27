@@ -12,6 +12,7 @@ import dev.chargeline.charging.domain.SessionOutcome.Unpaid;
 import dev.chargeline.charging.domain.SessionScene.ServedLine;
 import dev.chargeline.rating.Allowance;
 import dev.chargeline.rating.BucketView;
+import dev.chargeline.rating.Counted;
 import dev.chargeline.rating.Counter;
 import dev.chargeline.rating.CounterKey;
 import dev.chargeline.rating.FromAllowance;
@@ -36,6 +37,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,23 +69,30 @@ final class Booking {
 
   record Booked(Match match, Map<UUID, BigDecimal> spent) {}
 
+  private static final UUID NO_CAP = new UUID(0, 0);
+
+  private final SessionScene scene;
   private final Account account;
   private final ServedLine line;
   private final Function<UUID, Optional<Plan>> plans;
   private final Instant now;
   private final Supplier<UUID> ids;
+  private final List<Bucket> before;
   private final Map<UUID, Bucket> buckets = new LinkedHashMap<>();
+  private final Map<UUID, BigDecimal> smallestSteps = new HashMap<>();
   private final List<Charge> charges = new ArrayList<>();
   private final List<Unfunded> unfunded = new ArrayList<>();
 
   Booking(
       SessionScene scene, Function<UUID, Optional<Plan>> plans, Instant now, Supplier<UUID> ids) {
+    this.scene = scene;
     this.account = scene.account();
     this.line = scene.line();
     this.plans = plans;
     this.now = now;
     this.ids = ids;
-    scene.buckets().forEach(bucket -> buckets.put(bucket.id(), bucket));
+    this.before = scene.buckets();
+    before.forEach(bucket -> buckets.put(bucket.id(), bucket));
   }
 
   List<Charge> charges() {
@@ -92,6 +101,16 @@ final class Booking {
 
   List<Unfunded> unfunded() {
     return unfunded;
+  }
+
+  List<Crossing> crossings() {
+    return before.stream()
+        .flatMap(
+            bucket ->
+                Crossing.between(
+                    bucket, bucket(bucket.id()), smallestSteps.getOrDefault(bucket.id(), ZERO))
+                    .stream())
+        .toList();
   }
 
   Bucket bucket(UUID id) {
@@ -173,7 +192,10 @@ final class Booking {
     if (fromAllowance + fromMoney == 0) {
       return new Booked(counted, Map.of());
     }
-    rated.counted().forEach(limit -> spent.put(limit.limit(), limit.net()));
+    for (Counted limit : rated.counted()) {
+      spent.put(limit.limit(), limit.net());
+      smallestSteps.merge(limit.limit(), priced.rule().net(), BigDecimal::min);
+    }
     spent.values().removeIf(amount -> amount.signum() == 0);
     spent.forEach((bucket, used) -> change(bucket, used, ZERO));
 
@@ -352,10 +374,14 @@ final class Booking {
         at,
         Optional.of(tariff),
         money(),
-        buckets.values().stream()
-            .filter(bucket -> bucket.kind() != Bucket.Kind.WALLET)
-            .filter(bucket -> bucket.ratingGroups().contains(group.code()))
-            .map(bucket -> view(bucket, group))
+        Stream.concat(
+                buckets.values().stream()
+                    .filter(bucket -> bucket.kind() != Bucket.Kind.WALLET)
+                    .filter(bucket -> bucket.ratingGroups().contains(group.code()))
+                    .map(bucket -> view(bucket, group)),
+                Stream.of(group)
+                    .filter(one -> !scene.isCapped(one.code(), at))
+                    .map(one -> nothingAllowed(one, at)))
             .toList());
   }
 
@@ -369,6 +395,11 @@ final class Booking {
             .findFirst()
             .orElseThrow();
     return new Wallet(wallet.id(), wallet.free());
+  }
+
+  private static BucketView nothingAllowed(RatingGroup group, Instant at) {
+    return new Limit(
+        NO_CAP, Limit.Kind.CAP, Set.of(group), at, at.plusSeconds(1), ZERO, ZERO, ZERO, false);
   }
 
   private static BucketView view(Bucket bucket, RatingGroup asked) {
