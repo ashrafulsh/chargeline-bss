@@ -1,7 +1,9 @@
+spring:
+  config:
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
+---
 server:
   port: 21005
 spring:
   application:
     name: billing
-  config:
-    import: [classpath:platform.yaml, classpath:messaging.yaml]
