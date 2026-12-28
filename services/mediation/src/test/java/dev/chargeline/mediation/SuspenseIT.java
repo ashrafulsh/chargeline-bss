@@ -212,8 +212,7 @@ class SuspenseIT extends MediationTest {
     try (var threads = Executors.newFixedThreadPool(2);
         Connection holder = owner().getDataSource().getConnection();
         var lock =
-            holder.prepareStatement(
-                "select id from usage_source where tenant_id = ? for update")) {
+            holder.prepareStatement("select id from usage_source where tenant_id = ? for update")) {
       holder.setAutoCommit(false);
       lock.setObject(1, operator);
       lock.executeQuery();
