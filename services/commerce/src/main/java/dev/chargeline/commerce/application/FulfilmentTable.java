@@ -171,11 +171,13 @@ class FulfilmentTable {
                    undo_state = n.undo ->> 'state',
                    undo_command = n.undo -> 'command',
                    tries = n.tries
-              from jsonb_to_recordset(cast(? as jsonb)) as n (
-                     task jsonb, attempts int, failures int, "lastError" text,
-                     "notBefore" timestamptz, "startedAt" timestamptz, "finishedAt" timestamptz,
-                     forward jsonb, undo jsonb, tries jsonb)
-             where t.id = cast(n.task ->> 'id' as uuid)
+              from (select cast(l.task ->> 'id' as uuid) as id, l.*
+                      from jsonb_to_recordset(cast(? as jsonb)) as l (
+                             task jsonb, attempts int, failures int, "lastError" text,
+                             "notBefore" timestamptz, "startedAt" timestamptz,
+                             "finishedAt" timestamptz, forward jsonb, undo jsonb, tries jsonb)
+                    offset 0) n
+             where t.id = n.id
             """)
         .param(OfferTable.JSON.writeValueAsString(tasks))
         .update();
