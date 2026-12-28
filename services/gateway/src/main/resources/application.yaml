@@ -57,6 +57,9 @@ spring:
     clients:
       connect-timeout: 2s
       read-timeout: 10s
+  servlet:
+    multipart:
+      enabled: false
   mvc:
     problemdetails:
       enabled: true
@@ -68,6 +71,7 @@ spring:
 chargeline:
   gateway:
     address: http://localhost:21000
+    upload-timeout: 5m
     issuer: http://localhost:21016/realms/chargeline
     keycloak: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21016}
     commerce: http://${COMMERCE_ADDRESS:127.0.0.1:21001}

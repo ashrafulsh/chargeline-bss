@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
@@ -54,8 +56,12 @@ class ComposeBindingTest {
   private static Object listeningPort(String service) throws IOException {
     Path module = REPOSITORY.resolve(service.equals("sandbox") ? service : "services/" + service);
     Path settings = module.resolve("src/main/resources/application.yaml");
-    Map<String, Map<String, Object>> yaml = new Yaml().load(Files.readString(settings));
-    return yaml.get("server").get("port");
+    return StreamSupport.stream(new Yaml().loadAll(Files.readString(settings)).spliterator(), false)
+        .map(part -> ((Map<?, ?>) part).get("server"))
+        .filter(Objects::nonNull)
+        .map(server -> ((Map<?, ?>) server).get("port"))
+        .findFirst()
+        .orElseThrow();
   }
 
   private static void assertConfined(Map<String, Object> service) {

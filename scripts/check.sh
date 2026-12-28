@@ -88,7 +88,8 @@ java_tests() {
   if $fast; then
     options+=(-DskipITs -Djacoco.skip)
   fi
-  ./mvnw "${options[@]}" verify
+  ./mvnw "${options[@]}" -DexcludedGroups=undisturbed verify
+  $fast || ./mvnw "${options[@]}" -Dgroups=undisturbed -Djacoco.skip verify
 }
 
 free=${CHARGELINE_HOST_MEMORY:-$(($(awk '/^MemAvailable/ { print $2 }' /proc/meminfo) * 1024))}

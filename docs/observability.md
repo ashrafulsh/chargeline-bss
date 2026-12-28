@@ -75,6 +75,12 @@ Metrics go to Prometheus every 30 seconds. Labels never hold an id of a customer
 | `cl_thresholds_total` | marks of balances that were crossed, per `kind` |
 | `cl_caps_lifted_total` | caps that were lifted |
 | `cl_renewals_total` | periods that began, per `result`: `OPEN`, or `UNPAID` when the wallet had too little |
+| `cl_med_records_total` | records of usage, per `result`: `ACCEPTED`, `DUPLICATE` or `SUSPENDED`. A record that is repaired counts again with its new result |
+| `cl_med_file_age_seconds` | time since the last file, per `source` |
+| `cl_med_source_silence_ratio` | the same, divided by the time that is expected between two files |
+| `cl_med_gap_age_seconds` | how long the oldest missing file of a `source` has been missing, 0 when none is |
+| `cl_med_file_suspended_ratio` | the largest share of records in suspense in a file of the last 24 hours, per `source` |
+| `cl_suspense_open` | records in suspense, per `reason`, over all operators |
 
 The span of a call from the network has the id of the session (`charging.session`) and the rating groups (`charging.groups`), never the subscriber.
 

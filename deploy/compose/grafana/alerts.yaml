@@ -413,3 +413,54 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/unfunded-usage.md }
         annotations:
           summary: 'Usage worth {{ $values.value.Value }} at list price was not charged for one operator within 24 hours.'
+      - uid: source-silent
+        title: A source sends no files
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (source) (cl_med_source_silence_ratio)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [2] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/source-silent.md }
+        annotations:
+          summary: '{{ $labels.source }} sent no file for {{ $values.value.Value }} times the expected time.'
+      - uid: file-missing
+        title: A file of a source is missing
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (source) (cl_med_gap_age_seconds)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [7200] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/source-silent.md }
+        annotations:
+          summary: 'A file number of {{ $labels.source }} has been missing for {{ $values.value.Value }} seconds.'
+      - uid: suspense-high
+        title: Many records of a file cannot be used
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (source) (cl_med_file_suspended_ratio)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0.01] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/suspense-high.md }
+        annotations:
+          summary: 'The share of records in suspense in a file of {{ $labels.source }} is {{ $values.value.Value }}.'

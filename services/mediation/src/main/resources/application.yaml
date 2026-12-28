@@ -1,7 +1,27 @@
+spring:
+  config:
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
+---
 server:
   port: 21004
+  tomcat:
+    max-swallow-size: 66MB
 spring:
   application:
     name: mediation
-  config:
-    import: [classpath:platform.yaml, classpath:messaging.yaml]
+  jackson:
+    default-property-inclusion: non_null
+    factory:
+      constraints:
+        read:
+          max-document-length: 1048576
+  servlet:
+    multipart:
+      enabled: true
+      resolve-lazily: true
+      location: ${chargeline.mediation.volume}
+      max-file-size: 64MB
+      max-request-size: 65MB
+chargeline:
+  mediation:
+    volume: ${MEDIATION_VOLUME:${user.dir}/.local/mediation}
