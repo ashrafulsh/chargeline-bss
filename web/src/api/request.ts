@@ -12,6 +12,7 @@ interface ProblemWithDetails extends Problem {
 }
 
 const TIME_LIMIT = 10_000
+const UPLOAD_TIME_LIMIT = 300_000
 const PROOF = '__Host-cl-csrf='
 
 export class RequestFailed extends Error implements Failure {
@@ -56,7 +57,7 @@ async function contentOf(response: Response): Promise<unknown> {
 }
 
 export async function request<T>(url: string, options: RequestInit): Promise<T> {
-  const timeLimit = AbortSignal.timeout(TIME_LIMIT)
+  const timeLimit = AbortSignal.timeout(options.body instanceof FormData ? UPLOAD_TIME_LIMIT : TIME_LIMIT)
   const signal = options.signal ? AbortSignal.any([options.signal, timeLimit]) : timeLimit
   const response = await fetch(url, { ...options, headers: headersOf(options), signal }).catch((failure: unknown) => {
     if (options.signal?.aborted) throw failure

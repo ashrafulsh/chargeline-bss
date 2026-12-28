@@ -1,17 +1,20 @@
 import { expect, test, type Page } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { seriousFindings } from './axe.ts'
 import { choose } from './choose.ts'
 import { newCustomer } from './commerce.ts'
 import { count } from './database.ts'
 import { signIn } from './staff.ts'
 
-async function pickTheSecond(page: Page, field: string) {
-  await page.getByRole('combobox', { name: field, exact: true }).click()
+async function pickByLastDigits(page: Page, field: string) {
+  const digits = String(randomInt(10, 97))
+  const box = page.getByRole('combobox', { name: field, exact: true })
+  await box.click()
+  await box.fill(digits)
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasNotText: /9[789]$/ })
-    .nth(1)
+    .filter({ hasText: new RegExp(`${digits}$`) })
+    .nth(2)
     .click()
 }
 
@@ -19,8 +22,8 @@ async function addLine(page: Page, offer: string) {
   const dialog = page.getByRole('dialog')
   await page.getByRole('button', { name: 'Add a line' }).click()
   await choose(page, 'Offer', offer)
-  await pickTheSecond(page, 'Number')
-  await pickTheSecond(page, 'SIM card')
+  await pickByLastDigits(page, 'Number')
+  await pickByLastDigits(page, 'SIM card')
   expect(await seriousFindings(page)).toEqual([])
   await dialog.getByRole('button', { name: 'Add a line' }).click()
   await expect(dialog).toHaveCount(0)

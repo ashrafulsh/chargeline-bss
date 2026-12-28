@@ -18,6 +18,7 @@ import {
   Changes,
   DataTable,
   FilterBar,
+  ExportCsv,
   Flex,
   IdText,
   PageHeader,
@@ -181,40 +182,6 @@ function CheckResult({ id }: { id: string }) {
   )
 }
 
-function save(file: Blob) {
-  const address = URL.createObjectURL(file)
-  Object.assign(document.createElement('a'), { href: address, download: 'audit-trail.csv' }).click()
-  URL.revokeObjectURL(address)
-}
-
-function Export({ search }: { search: ExportAuditParams }) {
-  const [running, setRunning] = useState(false)
-  const [failure, setFailure] = useState<string>()
-  const run = async () => {
-    setRunning(true)
-    setFailure(undefined)
-    try {
-      save(await exportAudit(search))
-    } catch (thrown) {
-      setFailure(asFailure(thrown).message)
-    } finally {
-      setRunning(false)
-    }
-  }
-  return (
-    <>
-      {failure ? (
-        <span role="alert" className="cl-danger">
-          Nothing was exported. {failure}
-        </span>
-      ) : null}
-      <Button loading={running} onClick={() => void run()}>
-        Export CSV
-      </Button>
-    </>
-  )
-}
-
 export function AuditPage() {
   const after = useAddress().params.get('after')
   const search = useSearch()
@@ -234,7 +201,7 @@ export function AuditPage() {
             >
               Check the trail
             </Button>
-            <Export search={search} />
+            <ExportCsv file="audit-trail.csv" load={() => exportAudit(search)} />
           </Flex>
         }
       />
