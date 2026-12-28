@@ -4,6 +4,7 @@ import dev.chargeline.insight.application.Trail.Place;
 import dev.chargeline.insight.domain.Recorded;
 import dev.chargeline.insight.domain.Search;
 import dev.chargeline.platform.core.CanonicalJson;
+import dev.chargeline.platform.web.Csv;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
@@ -11,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
@@ -21,10 +21,8 @@ public class Table {
 
   private static final int MOST = 10_000;
   private static final int PART = 200;
-  private static final Pattern FORMULA = Pattern.compile("(^|;)(?=[=+\\-@\t\r\n])");
-  private static final String BYTE_ORDER_MARK = "\uFEFF";
   private static final String TITLES =
-      line(
+      Csv.line(
           Stream.of(
               "Time",
               "Service",
@@ -56,7 +54,7 @@ public class Table {
 
     private final Search search;
     private List<Recorded> part;
-    private String titles = BYTE_ORDER_MARK + TITLES;
+    private String titles = Csv.BYTE_ORDER_MARK + TITLES;
     private int written;
 
     Parts(Search search, List<Recorded> first) {
@@ -86,7 +84,7 @@ public class Table {
   }
 
   private static String line(Recorded entry) {
-    return line(
+    return Csv.line(
         Stream.of(
             entry.at().toString(),
             entry.service(),
@@ -103,14 +101,6 @@ public class Table {
             json(entry.before()),
             json(entry.after()),
             entry.hash()));
-  }
-
-  private static String line(Stream<String> cells) {
-    return cells.map(Table::cell).collect(Collectors.joining(",", "", "\r\n"));
-  }
-
-  private static String cell(String text) {
-    return '"' + FORMULA.matcher(text).replaceAll("$0'").replace("\"", "\"\"") + '"';
   }
 
   private static String text(String value) {

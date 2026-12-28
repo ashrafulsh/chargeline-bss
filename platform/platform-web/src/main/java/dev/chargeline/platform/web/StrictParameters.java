@@ -22,7 +22,8 @@ final class StrictParameters {
 
   private static void requireValue(String name, HttpServletRequest request) {
     String text = request.getParameter(name);
-    if (text != null && (text.isEmpty() || !text.equals(text.strip()))) {
+    if (text != null
+        && (text.isEmpty() || !text.equals(text.strip()) || !text.equals(text.trim()))) {
       throw Problems.refusal(
           HttpStatus.BAD_REQUEST,
           "parameter-invalid",

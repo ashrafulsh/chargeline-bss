@@ -40,6 +40,11 @@ class TenancyAutoConfiguration {
   }
 
   @Bean
+  Rounds rounds(TenantDirectory tenantDirectory) {
+    return new Rounds(tenantDirectory);
+  }
+
+  @Bean
   Permissions permissions(MeterRegistry metrics) {
     return new Permissions(metrics);
   }
