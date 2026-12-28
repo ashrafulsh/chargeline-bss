@@ -7,6 +7,7 @@ import dev.chargeline.platform.test.LocalPostgres;
 import dev.chargeline.platform.test.LocalServices;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
@@ -26,8 +27,8 @@ class FalloutIT extends DrivenCase {
                                    state, created_at, changed_at, submitted_at, completed_at)
         select uuidv7(), r.tenant_id, 'OTHER-' || n, r.customer_id, r.billing_account_id,
                r.channel, r.state, r.created_at, r.changed_at, r.submitted_at, r.completed_at
-          from product_order r cross join generate_series(1, :tasks / 5) n
-         where r.id = cast(:order as uuid)
+          from product_order r cross join generate_series(1, ? / 5) n
+         where r.id = cast(? as uuid)
         returning id, tenant_id
       ), items as (
         insert into product_order_item (id, tenant_id, order_id, line_no, action, state)
@@ -72,15 +73,7 @@ class FalloutIT extends DrivenCase {
     Answer finished = ordered(newLineOf(field20));
     settle();
     assertThat(orderState(finished)).isEqualTo("COMPLETED");
-    inside(
-        () ->
-            database
-                .sql(GROW)
-                .param("order", finished.id())
-                .param("tasks", OTHER_TASKS)
-                .query(Long.class)
-                .single());
-    refreshFigures();
+    addOrdersLike(finished);
     ordered(newLineOf(field20));
 
     long read =
@@ -93,12 +86,16 @@ class FalloutIT extends DrivenCase {
     assertThat(read).isPositive().isLessThan(OTHER_TASKS);
   }
 
-  private static void refreshFigures() throws SQLException {
+  private static void addOrdersLike(Answer order) throws SQLException {
     LocalPostgres postgres = LocalServices.postgres();
     try (Connection connection =
             DriverManager.getConnection(
                 postgres.url("commerce"), "postgres", postgres.superuserPassword());
+        PreparedStatement grow = connection.prepareStatement(GROW);
         Statement statement = connection.createStatement()) {
+      grow.setInt(1, OTHER_TASKS);
+      grow.setString(2, order.id());
+      grow.execute();
       statement.execute("analyze product_order, product_order_item, order_task");
     }
   }
