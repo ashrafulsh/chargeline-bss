@@ -9,6 +9,7 @@ import dev.chargeline.platform.test.LocalLogin;
 import dev.chargeline.platform.test.TestBrowser;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.util.List;
@@ -62,6 +63,8 @@ abstract class GatewayTest {
       stub.createContext(
           "/",
           call -> {
+            long length = call.getRequestBody().transferTo(OutputStream.nullOutputStream());
+            call.getResponseHeaders().add("X-Body-Length", Long.toString(length));
             byte[] answer = (service + " got " + call.getRequestURI()).getBytes(UTF_8);
             call.sendResponseHeaders(200, answer.length);
             call.getResponseBody().write(answer);

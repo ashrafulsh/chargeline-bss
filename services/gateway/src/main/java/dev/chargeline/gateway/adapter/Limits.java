@@ -23,7 +23,7 @@ final class Limits extends OncePerRequestFilter {
   private static final int CALLS = 100;
   private static final Duration CALLS_WITHIN = Duration.ofSeconds(10);
   private static final Duration LOGINS_WITHIN = Duration.ofMinutes(1);
-  private static final long LONGEST_BODY = 1024L * 1024;
+  private static final long MEBIBYTE = 1024L * 1024;
   private static final RedisScript<Long> MILLISECONDS_TO_WAIT =
       RedisScript.of(
           """
@@ -73,13 +73,13 @@ final class Limits extends OncePerRequestFilter {
             LoginStart.pageWithReason("limited", ReturnPath.of(request.getParameter("return"))));
         return;
       }
-    } else if (request.getContentLengthLong() > LONGEST_BODY) {
+    } else if (request.getContentLengthLong() > longestBody(request)) {
       refuse(
           request,
           response,
           HttpStatus.CONTENT_TOO_LARGE,
           "body.too-large",
-          "A request may carry 1 MiB at most.");
+          "This request may carry %d MiB at most.".formatted(longestBody(request) / MEBIBYTE));
       return;
     } else if (request.getHeader(HttpHeaders.TRANSFER_ENCODING) != null) {
       refuse(
@@ -107,6 +107,12 @@ final class Limits extends OncePerRequestFilter {
       }
     }
     chain.doFilter(request, response);
+  }
+
+  private static long longestBody(HttpServletRequest request) {
+    return UsageUpload.is(request.getMethod(), request.getRequestURI())
+        ? UsageUpload.LONGEST_BODY
+        : MEBIBYTE;
   }
 
   private long toWait(String who, int most, Duration within) {

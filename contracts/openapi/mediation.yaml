@@ -1,0 +1,648 @@
+openapi: 3.0.3
+info:
+  title: Chargeline mediation
+  version: 0.1.0
+  description: Usage from files and event batches. Every record ends as accepted, duplicate, in suspense or rejected.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /
+security:
+  - accessToken: []
+tags:
+  - name: Files
+    description: Sources, files and batches of usage
+  - name: Suspense
+    description: Records that wait for a repair
+  - name: Discards
+    description: Records given up for good, always with two persons
+paths:
+  /api/mediation/v1/sources:
+    get:
+      tags: [Files]
+      operationId: listUsageSources
+      summary: Where usage comes from, by code
+      responses:
+        "200":
+          description: All sources with the file numbers that are missing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageSourceList" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/files:
+    get:
+      tags: [Files]
+      operationId: listUsageFiles
+      summary: Files of usage, the newest first
+      parameters:
+        - name: source
+          in: query
+          description: The code of a source
+          schema: { type: string, minLength: 2, maxLength: 20, pattern: "^[A-Z0-9][A-Z0-9-]{1,19}$", example: LK-PGW-01 }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of files
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageFilePage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Files]
+      operationId: uploadUsageFile
+      summary: Give in a file of usage
+      description: >-
+        64 MiB at most. The header names the source and the number of the file. The rest is checked in the background,
+        read the file with the id of the answer. A file with the same content is refused with the id of the first one.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: In the format clg-csv-1 or clg-jsonl-1 }
+      responses:
+        "202":
+          description: The file is stored and waits to be read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageFile" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        "507": { $ref: "#/components/responses/NoRoom" }
+  /api/mediation/v1/files/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Files]
+      operationId: readUsageFile
+      summary: One file with its counts
+      responses:
+        "200":
+          description: The file. While it is read the counts grow
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageFile" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/usage-events:
+    post:
+      tags: [Files]
+      operationId: sendUsageEvents
+      summary: Give in 1 to 1,000 records without a file
+      description: A record that was given in before is answered with DUPLICATE, so the call may be repeated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UsageBatch" }
+      responses:
+        "200":
+          description: What became of each record, in the order of the request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageBatchResult" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense:
+    get:
+      tags: [Suspense]
+      operationId: listSuspense
+      summary: Records that could not be used, the newest first
+      description: Without the identifier of the line. Read one record to see it.
+      parameters:
+        - name: reason
+          in: query
+          schema: { $ref: "#/components/schemas/SuspenseReason" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspensePage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense/summary:
+    get:
+      tags: [Suspense]
+      operationId: readSuspenseSummary
+      summary: How many records wait, by reason
+      responses:
+        "200":
+          description: One entry for each reason that has a record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspenseSummary" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense/export:
+    get:
+      tags: [Suspense]
+      operationId: exportSuspense
+      summary: The newest 10,000 records as a table for a spreadsheet
+      description: >-
+        Without identifiers. A cell that a spreadsheet would run as a formula begins with an apostrophe. Every export
+        leaves an entry in the audit trail.
+      parameters:
+        - name: reason
+          in: query
+          schema: { $ref: "#/components/schemas/SuspenseReason" }
+      responses:
+        "200":
+          description: Comma separated values in UTF-8, with a line of titles
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense/records/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Suspense]
+      operationId: readSuspenseRecord
+      summary: One record as it was given in, with the identifier of the line
+      description: Reading a record leaves an entry in the audit trail.
+      responses:
+        "200":
+          description: The record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuspenseDetail" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense/reprocess:
+    post:
+      tags: [Suspense]
+      operationId: reprocessSuspense
+      summary: Try records again, with a repair if needed
+      description: Up to 10,000 records, named by id or by one reason. A repair is only for records named by id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Reprocess" }
+      responses:
+        "200":
+          description: What became of the records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReprocessResult" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense/discard-requests:
+    get:
+      tags: [Discards]
+      operationId: listDiscardRequests
+      summary: Requests to give up records, the newest first
+      parameters:
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/DiscardState" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of requests
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscardPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Discards]
+      operationId: requestDiscard
+      summary: Ask to give up records that can never be used
+      description: >-
+        Another person has to approve it within 7 days. Until then the records can neither be repaired nor asked for
+        again, so a repeated call makes no second request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewDiscard" }
+      responses:
+        "201":
+          description: The request, OPEN
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscardRequest" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense/discard-requests/{id}/approve:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Discards]
+      operationId: approveDiscard
+      summary: Give up the records for good
+      description: Never by the person who asked.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The request, APPROVED
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscardRequest" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/mediation/v1/suspense/discard-requests/{id}/reject:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Discards]
+      operationId: rejectDiscard
+      summary: Keep the records in suspense
+      description: Never by the person who asked.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The request, REJECTED
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscardRequest" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  securitySchemes:
+    accessToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: One value for each intention, repeated when the call is repeated. Without it the answer is 400.
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[!-~]+$" }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    After:
+      name: after
+      in: query
+      description: The value of next from the page before
+      schema: { type: string, minLength: 1, maxLength: 500 }
+  responses:
+    NotUnderstood:
+      description: A value is not allowed
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    SignInFirst:
+      description: There is no access token, or it is not valid any more
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotOpen:
+      description: The caller may not do this, or the operator is not active
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotThere:
+      description: There is nothing with this id for the caller
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: It does not fit what is there now. The type says why
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooLarge:
+      description: The request is too large
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotJson:
+      description: The body has another type
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotAllowed:
+      description: The change breaks a rule, or the key was used for another request
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: The database did not answer in time, or something this call needs has not arrived yet
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NoRoom:
+      description: There is no room to store the file now
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Gap:
+      type: object
+      description: File numbers that never arrived
+      required: [from, to, openedAt]
+      properties:
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+        openedAt: { type: string, format: date-time }
+    UsageSource:
+      type: object
+      required: [code, format, active, overlapsLive, expectedEveryMinutes, silent, gaps]
+      properties:
+        code: { type: string, example: LK-PGW-01 }
+        format: { type: string, enum: [clg-csv-1, clg-jsonl-1] }
+        active: { type: boolean }
+        overlapsLive: { type: boolean, description: "The network charges the same traffic live, so every record needs a charging id" }
+        lastSequence: { type: integer, format: int64, description: The highest file number so far }
+        lastFileAt: { type: string, format: date-time }
+        expectedEveryMinutes: { type: integer }
+        silent: { type: boolean, description: No file came for twice the expected time }
+        gaps:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/Gap" }
+    UsageSourceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/UsageSource" }
+    UsageFile:
+      type: object
+      required: [id, source, name, sha256, size, sequence, state, received, accepted, duplicate, suspended, rejected, uploadedBy, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string }
+        name: { type: string }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        size: { type: integer, format: int64, description: Bytes }
+        sequence: { type: integer, format: int64 }
+        state: { type: string, enum: [RECEIVED, PROCESSING, DONE, REJECTED] }
+        records: { type: integer, format: int64, description: How many records the file has. Missing until it is checked }
+        received: { type: integer, format: int64 }
+        accepted: { type: integer, format: int64 }
+        duplicate: { type: integer, format: int64 }
+        suspended: { type: integer, format: int64 }
+        rejected: { type: integer, format: int64 }
+        rejectReason: { type: string, enum: [FILE_HEADER_INVALID, FILE_FORMAT_WRONG, FILE_SOURCE_WRONG, FILE_LINE_INVALID, FILE_LINE_TOO_LONG, FILE_NOT_UTF8, FILE_TRAILER_MISSING, FILE_TRAILER_MISMATCH, FILE_LINE_AFTER_TRAILER] }
+        rejectLine: { type: integer, format: int64 }
+        uploadedBy: { type: string }
+        receivedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+    UsageFilePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/UsageFile" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    UsageValues:
+      type: object
+      description: The fields of a record as text, exactly as a file has them
+      required: [recordId, identifierKind, identifier, ratingGroup, start, seconds, part, last]
+      properties:
+        recordId: { type: string, maxLength: 200, description: "The name of the record at its source", example: "rec-000001" }
+        identifierKind: { type: string, maxLength: 200, description: "SUPI, MSISDN or ACCESS_REF", example: "SUPI" }
+        identifier: { type: string, maxLength: 200, description: "The line", example: "imsi-001010000000001" }
+        ratingGroup: { type: string, maxLength: 200, example: "10" }
+        start: { type: string, maxLength: 200, description: "In UTC", example: "2027-01-16T08:00:00Z" }
+        seconds: { type: string, maxLength: 200, description: "0 to 86400", example: "600" }
+        uplink: { type: string, maxLength: 200, description: "Bytes", example: "1048576" }
+        downlink: { type: string, maxLength: 200, description: "Bytes", example: "4194304" }
+        otherUnits: { type: string, maxLength: 200, description: "Seconds or messages" }
+        network: { type: string, maxLength: 200, description: "The serving network", example: "00101" }
+        chargingId: { type: string, maxLength: 200, description: "Needed when the network charges the same traffic live", example: "ch-77001" }
+        part: { type: string, maxLength: 200, description: "1 or more", example: "1" }
+        last: { type: string, maxLength: 200, description: "F for the final part of a session, P when more come", example: "F" }
+    UsageBatch:
+      type: object
+      required: [source, records]
+      properties:
+        source: { type: string, minLength: 2, maxLength: 20, example: LK-ROAM-01 }
+        records:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/UsageValues" }
+    UsageResult:
+      type: object
+      required: [recordId, part, result]
+      properties:
+        recordId: { type: string }
+        part: { type: string }
+        result: { type: string, enum: [ACCEPTED, DUPLICATE, SUSPENDED] }
+        reason: { $ref: "#/components/schemas/SuspenseReason" }
+    UsageBatchResult:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/UsageResult" }
+    SuspenseReason:
+      type: string
+      enum: [UNKNOWN_IDENTIFIER, NO_OWNER_AT_TIME, UNKNOWN_RATING_GROUP, FUTURE_EVENT, TOO_OLD, BAD_VALUE, CONFLICT]
+    SuspenseItem:
+      type: object
+      required: [id, source, reason, recordId, ratingGroup, start, units, state, attempts, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string }
+        fileId: { type: string, format: uuid, description: Missing for a record of an event batch }
+        fileName: { type: string }
+        reason: { $ref: "#/components/schemas/SuspenseReason" }
+        recordId: { type: string }
+        ratingGroup: { type: string }
+        start: { type: string, description: As it was given in }
+        units: { type: string, description: "Bytes, seconds or messages" }
+        state: { type: string, enum: [OPEN, DISCARD_ASKED, REPROCESSED, DISCARDED] }
+        attempts: { type: integer }
+        nextTryAt: { type: string, format: date-time, description: When the service tries again by itself }
+        receivedAt: { type: string, format: date-time }
+    SuspensePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/SuspenseItem" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    SuspenseGroup:
+      type: object
+      required: [reason, records, oldestAt]
+      properties:
+        reason: { $ref: "#/components/schemas/SuspenseReason" }
+        records: { type: integer, format: int64 }
+        oldestAt: { type: string, format: date-time }
+    SuspenseSummary:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 7
+          items: { $ref: "#/components/schemas/SuspenseGroup" }
+    SuspenseFix:
+      type: object
+      description: At least one value. An identifier comes with its kind
+      properties:
+        identifierKind: { type: string, enum: [SUPI, MSISDN, ACCESS_REF] }
+        identifier: { type: string, minLength: 1, maxLength: 40 }
+        ratingGroup: { type: string, minLength: 1, maxLength: 9, pattern: "^[0-9]+$" }
+    SuspenseDetail:
+      type: object
+      required: [record, raw]
+      properties:
+        record: { $ref: "#/components/schemas/SuspenseItem" }
+        raw: { $ref: "#/components/schemas/UsageValues" }
+        fix: { $ref: "#/components/schemas/SuspenseFix" }
+    Reprocess:
+      type: object
+      description: Either ids or a reason
+      properties:
+        ids:
+          type: array
+          maxItems: 10000
+          items: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/SuspenseReason" }
+        fix: { $ref: "#/components/schemas/SuspenseFix" }
+    ReprocessResult:
+      type: object
+      required: [accepted, duplicate, suspended]
+      properties:
+        accepted: { type: integer, format: int64 }
+        duplicate: { type: integer, format: int64 }
+        suspended: { type: integer, format: int64 }
+    NewDiscard:
+      type: object
+      description: Either ids or a reason, and always a note
+      required: [note]
+      properties:
+        ids:
+          type: array
+          maxItems: 10000
+          items: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/SuspenseReason" }
+        note: { type: string, minLength: 1, maxLength: 500 }
+    DiscardState:
+      type: string
+      enum: [OPEN, APPROVED, REJECTED, EXPIRED]
+    DiscardCount:
+      type: object
+      required: [name, records]
+      properties:
+        name: { type: string }
+        records: { type: integer, format: int64 }
+    DiscardRequest:
+      type: object
+      required: [id, note, records, units, reasons, sources, firstDay, lastDay, state, requestedBy, requestedAt]
+      properties:
+        id: { type: string, format: uuid }
+        note: { type: string }
+        records: { type: integer }
+        units: { type: string, description: "Bytes, seconds and messages in one sum" }
+        reasons:
+          type: array
+          maxItems: 7
+          items: { $ref: "#/components/schemas/DiscardCount" }
+        sources:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/DiscardCount" }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        state: { $ref: "#/components/schemas/DiscardState" }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+    DiscardPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/DiscardRequest" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [status]
+      properties:
+        type: { type: string, example: "urn:chargeline:problem:wallet.insufficient" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        traceId: { type: string, description: Names this request in the logs and traces, example: 4bf92f3577b34da6a3ce929d0e0e4736 }
+        permission: { type: string, description: The permission the caller lacks, example: balance.read }

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "What a service counts in its own tables for one day, for the comparison with other services",
+  "type": "object",
+  "required": [
+    "service",
+    "measure",
+    "day",
+    "dimension",
+    "count",
+    "at"
+  ],
+  "properties": {
+    "service": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "measure": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z][a-z.-]*$",
+      "description": "What is counted, such as usage.accepted"
+    },
+    "day": {
+      "type": "string",
+      "format": "date",
+      "description": "The UTC day of the event"
+    },
+    "dimension": {
+      "type": "object",
+      "description": "What the count is split by, such as the source",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "units": {
+      "type": "string",
+      "pattern": "^[0-9]{1,30}(\\.[0-9]{1,6})?$",
+      "description": "Missing when units are not kept"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was counted. The latest one of a service, measure, day and dimension counts"
+    }
+  }
+}

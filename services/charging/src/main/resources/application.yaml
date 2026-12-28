@@ -1,10 +1,12 @@
+spring:
+  config:
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
+---
 server:
   port: 21002
 spring:
   application:
     name: charging
-  config:
-    import: [classpath:platform.yaml, classpath:messaging.yaml]
   datasource:
     hikari:
       maximum-pool-size: 20

@@ -1,7 +1,6 @@
-package dev.chargeline.charging.application;
+package dev.chargeline.platform.web;
 
 import dev.chargeline.platform.core.TenantContext;
-import dev.chargeline.platform.web.TenantDirectory;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -9,10 +8,8 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
-@Component
-class Rounds {
+public final class Rounds {
 
   private static final Logger LOG = LoggerFactory.getLogger(Rounds.class);
   private static final UUID BEFORE_ALL = new UUID(0, 0);
@@ -23,7 +20,7 @@ class Rounds {
     this.operators = operators;
   }
 
-  <P> void work(String what, UnaryOperator<P> page) {
+  public <P> void work(String what, UnaryOperator<P> page) {
     Map<UUID, P> places = new HashMap<>();
     boolean isMore = true;
     while (isMore) {

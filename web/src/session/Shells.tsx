@@ -15,6 +15,8 @@ const TASKS: (Task & { permission: Permission })[] = [
   { to: '/console/fallout', label: 'Stuck orders', permission: 'order.fallout.resolve' },
   { to: '/console/approvals', label: 'Approvals', permission: 'balance.adjust.approve' },
   { to: '/console/charging/unfunded', label: 'Unfunded usage', permission: 'usage.unfunded.read' },
+  { to: '/console/mediation', label: 'Usage files', permission: 'mediation.operate' },
+  { to: '/console/mediation/discards', label: 'Discard requests', permission: 'mediation.discard.approve' },
   { to: '/console/resources/numbers', label: 'Phone numbers', permission: 'order.create' },
   { to: '/console/resources/sims', label: 'SIM cards', permission: 'order.create' },
   { to: '/console/settings/templates', label: 'Message texts', permission: 'template.manage' },

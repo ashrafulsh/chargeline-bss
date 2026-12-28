@@ -1,10 +1,12 @@
+spring:
+  config:
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
+---
 server:
   port: 21006
 spring:
   application:
     name: insight
-  config:
-    import: [classpath:platform.yaml, classpath:messaging.yaml]
   jackson:
     default-property-inclusion: non_null
 chargeline:

@@ -29,6 +29,10 @@ Every field about a person, why it is there, how long it stays and what an erasu
 | `nf_registration` in charging | network functions and the operator each belongs to. The login of the service cannot read the table, only ask for one client | a function that returns one row |
 | `cap_consent` in charging | who agreed that a spending cap is lifted, when and to which text. The login id of the customer or of the member of staff | row level security | while the account exists, as proof | stays; the login leads to a customer without a name |
 | `charging_account`, `bucket`, `bucket_threshold`, `balance_entry`, `charge`, `purchase` in charging | the id of the customer; what an account has, paid and used | row level security | while the account exists, for the bills | stays; the same |
+| `mapped_line`, `identifier_map` in mediation | which line had a SUPI, a number or a fixed connection from when to when, to find who used it. A person only through the line | row level security | for ever, because late usage belongs to the owner of that time | stays; the line leads to a customer without a name |
+| `usage_record` in mediation | when a line used what, how much, in which network. The identifier is not stored, only the ids of line and account | row level security | while the bills need it | stays; the same |
+| `suspense_record.raw`, `.fix` in mediation | a record that cannot be used, as the source sent it, with its SUPI, number or fixed connection. Needed for the repair. Opening one is in the audit trail | row level security | with the file | stays; an identifier without a line leads to nobody |
+| `usage_file.uploaded_by`, `suspense_discard_request.requested_by`, `.decided_by`, `suspense_record.decided_by` in mediation | who gave a file in, who asked and who decided. The username of a member of staff | row level security | as proof | not a customer |
 
 Account number, cycle day, terms, limit and risk belong to the account and stay, because bills refer to them.
 
@@ -39,6 +43,8 @@ Account number, cycle day, terms, limit and risk belong to the account and stay,
 | audit trail and its archive | who changed which field of which customer. Names, birth dates, document numbers, contacts and the phone number of a repaired line only as `*** <HMAC>`. The username of the member of staff in clear, of a customer who signed in only the id of the login. An import of numbers or SIM cards is named after its first line | for ever; an erasure adds an entry and changes none |
 | topic `commerce.account.v1` | the name of the customer; the phone number, SUPI or fixed access of a line, its state and whether it is blocked, never the reason. Never a contact, a birth date or a document number | 30 days. An erasure sends a new event for each account; the older ones go when their 30 days are over, not at the same moment |
 | topics `charging.charge.v1`, `charging.balance.v1` | amounts, units and the ids of customer, account and line. No name and no number | 45 and 7 days |
+| volume `mediation-data` | the usage files as they came, with the SUPI, number or fixed connection and the times of each use. Readable only for the service. No page gives a file back | until the operator deletes them; they are the proof for a bill |
+| topic `mediation.usage.v1` | when a line used what, with the ids of account and line, and the network. No name and no identifier | 14 days |
 | `outbox_event` | the same events | 3 days after sending |
 | RabbitMQ `notification.send`, `notification.urgent` | only the id of a message | until it is sent |
 | the provider of email and SMS | the address, the name and the full text of each message. The service gives them away just before the call and keeps no copy. In the demo it is the sandbox, which keeps the newest 20,000 in memory and sends nothing | the terms of the provider; the sandbox until it stops |

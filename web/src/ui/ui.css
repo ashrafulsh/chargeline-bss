@@ -482,6 +482,28 @@ section + section {
 .cl-balance-free strong {
   font-size: var(--cl-text-lead);
 }
+.cl-counts {
+  display: grid;
+  gap: var(--cl-space-1);
+}
+.cl-count-bar {
+  display: flex;
+  height: 8px;
+  border: 1px solid var(--cl-edge);
+  background: var(--cl-surface);
+}
+.cl-count-bar .cl-good {
+  background: var(--cl-good);
+}
+.cl-count-bar .cl-quiet {
+  background: var(--cl-edge);
+}
+.cl-count-bar .cl-warn {
+  background: var(--cl-warn);
+}
+.cl-count-bar .cl-danger {
+  background: var(--cl-danger);
+}
 .cl-balance-bar {
   display: flex;
   height: 12px;

@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { useAddress } from './address'
 import { Amount, type Money } from './Amount'
 import { useHiddenColumns } from './columnChoice'
+import { CountBar, type Part } from './CountBar'
 import { asFailure } from './failure'
 import { IdText } from './IdText'
 import { PartBoundary } from './PartBoundary'
@@ -25,6 +26,7 @@ export type Column<Row> = ColumnBase &
     | { type: 'text'; value: (row: Row) => string | null | undefined; to?: (row: Row) => string | undefined }
     | { type: 'time' | 'id'; value: (row: Row) => string | null | undefined }
     | { type: 'amount'; value: (row: Row) => Money | null | undefined }
+    | { type: 'counts'; value: (row: Row) => Part[] }
     | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap; note?: (row: Row) => string | undefined }
   )
 
@@ -54,7 +56,7 @@ interface DataTableProps<Row> {
   condensed?: boolean
 }
 
-const WIDTH: Record<Column<unknown>['type'], number> = { text: 240, amount: 130, time: 230, state: 150, id: 180 }
+const WIDTH: Record<Column<unknown>['type'], number> = { text: 240, amount: 130, counts: 330, time: 230, state: 150, id: 180 }
 const CELL_PADDING = 24
 const CURRENCY_WIDTH = 40
 const DIGIT_WIDTH = 9.5
@@ -78,6 +80,7 @@ function cell<Row>(column: Column<Row>, row: Row): ReactNode {
     const money = column.value(row)
     return money ? <Amount {...money} /> : NOTHING
   }
+  if (column.type === 'counts') return <CountBar parts={column.value(row)} />
   const value = column.value(row)
   if (value === null || value === undefined || value === '') return NOTHING
   switch (column.type) {

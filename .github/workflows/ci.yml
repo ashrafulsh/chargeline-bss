@@ -94,9 +94,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modules: [":platform-core,:platform-test,:platform-telemetry,:platform-web", ":platform-messaging", ":gateway,:sandbox", ":charging,:rating-kernel", ":mediation,:insight", ":billing"]
+        modules: [":platform-core,:platform-test,:platform-telemetry,:platform-web", ":platform-messaging", ":gateway,:sandbox", ":charging,:rating-kernel", ":billing"]
         only: [""]
         include:
+          - { modules: ":mediation,:insight", only: "-DexcludedGroups=undisturbed" }
+          - { modules: ":mediation", only: "-Dgroups=undisturbed -Djacoco.skip" }
           - { modules: ":commerce", only: "-DexcludedGroups=long" }
           - { modules: ":commerce", only: "-Dgroups=long -Djacoco.skip" }
     steps:

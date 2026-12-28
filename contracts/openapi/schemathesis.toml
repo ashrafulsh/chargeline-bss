@@ -253,3 +253,47 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 412, 
 [[operations]]
 include-operation-id = "previewTemplate"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 422, 503]
+
+[[operations]]
+include-operation-id = "listUsageFiles"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "readUsageFile"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "uploadUsageFile"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 422, 503, 507]
+
+[[operations]]
+include-operation-id = "sendUsageEvents"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 422, 503]
+
+[[operations]]
+include-operation-id = "listSuspense"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "readSuspenseRecord"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "reprocessSuspense"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "listDiscardRequests"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "requestDiscard"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "approveDiscard"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "rejectDiscard"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]

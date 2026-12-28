@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A record of usage that belongs to a line and may be priced",
+  "type": "object",
+  "required": [
+    "accountId",
+    "subscriptionId",
+    "usageKey",
+    "source",
+    "recordId",
+    "part",
+    "isFinal",
+    "ratingGroup",
+    "startAt",
+    "endAt",
+    "eventDay",
+    "units",
+    "overlapsLive",
+    "receivedAt"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Also the key of the message. The owner of the line when the usage began, not now"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "usageKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of source, record id and part. Equal for the same usage, so a reader takes it once"
+    },
+    "source": {
+      "type": "string",
+      "description": "The code of the source"
+    },
+    "fileId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Missing when the record came without a file"
+    },
+    "recordId": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "The name of the record at its source"
+    },
+    "part": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "A long session is reported in parts"
+    },
+    "isFinal": {
+      "type": "boolean",
+      "description": "No part comes after this one"
+    },
+    "ratingGroup": {
+      "enum": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        90
+      ]
+    },
+    "startAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "endAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "eventDay": {
+      "type": "string",
+      "format": "date",
+      "description": "The UTC day of startAt"
+    },
+    "units": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740992,
+      "description": "Bytes, seconds or messages, by the rating group"
+    },
+    "uplink": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Bytes"
+    },
+    "downlink": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Bytes"
+    },
+    "chargingId": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "The name that the network uses for the session, also in live charging"
+    },
+    "servingNetwork": {
+      "type": "string",
+      "pattern": "^[0-9]{5,6}$",
+      "description": "Mobile country and network code"
+    },
+    "overlapsLive": {
+      "type": "boolean",
+      "description": "The network charges the traffic of this source live too, so a session may know it already"
+    },
+    "receivedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

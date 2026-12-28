@@ -127,7 +127,9 @@ services:
       POSTGRES_ADDRESS: postgres:5432
       RABBITMQ_ADDRESS: rabbitmq:5672
       KAFKA_ADDRESS: kafka:9092
+      MEDIATION_VOLUME: /data
       IDENTITY_KEYS: http://keycloak:8080/realms/chargeline/protocol/openid-connect/certs
+    volumes: [mediation-data:/data]
     secrets: [postgres_mediation_owner, postgres_mediation_app, cursor_key, audit_key, rabbitmq_password]
     depends_on:
       postgres: { condition: service_healthy }
@@ -412,6 +414,7 @@ networks:
 volumes:
   postgres-data:
   sandbox-data:
+  mediation-data:
   kafka-data:
   rabbitmq-data:
   keycloak-data:

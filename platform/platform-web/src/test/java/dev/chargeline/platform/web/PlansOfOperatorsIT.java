@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 class PlansOfOperatorsIT extends RulesTest {
 
@@ -62,6 +63,24 @@ class PlansOfOperatorsIT extends RulesTest {
       }
 
       assertThat(plan.toString()).contains("id = $1").doesNotContain("Rows Removed by Filter");
+    }
+  }
+
+  @Test
+  void aTableIsPlannedAsLargeAsItIsForEveryOperator() throws SQLException {
+    assertThat(expectedRows(LARGE)).isBetween(19_000L, 21_000L);
+    assertThat(expectedRows(UUID.randomUUID())).isBetween(19_000L, 21_000L);
+  }
+
+  private static long expectedRows(UUID operator) throws SQLException {
+    try (Connection app = as("commerce_app");
+        Statement statement = app.createStatement()) {
+      statement.execute("set app.tenant_id = '%s'".formatted(operator));
+      try (ResultSet plan =
+          statement.executeQuery("explain (format json) select id from plan_probe")) {
+        plan.next();
+        return new ObjectMapper().readTree(plan.getString(1)).at("/0/Plan/Plan Rows").asLong();
+      }
     }
   }
 

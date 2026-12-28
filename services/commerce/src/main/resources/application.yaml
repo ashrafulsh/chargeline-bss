@@ -1,10 +1,12 @@
+spring:
+  config:
+    import: [classpath:platform.yaml, classpath:messaging.yaml]
+---
 server:
   port: 21001
 spring:
   application:
     name: commerce
-  config:
-    import: [classpath:platform.yaml, classpath:messaging.yaml]
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}

@@ -100,6 +100,14 @@ export const routes: RouteObject[] = [
                 children: [{ path: '/console/charging/unfunded', lazy: async () => ({ Component: (await import('./usage/UnfundedPage')).UnfundedPage }) }],
               },
               {
+                element: <Needs permission="mediation.operate" />,
+                children: [{ path: '/console/mediation', lazy: async () => ({ Component: (await import('./mediation/MediationPage')).MediationPage }) }],
+              },
+              {
+                element: <Needs permission="mediation.discard.approve" />,
+                children: [{ path: '/console/mediation/discards', lazy: async () => ({ Component: (await import('./mediation/DiscardsPage')).DiscardsPage }) }],
+              },
+              {
                 element: <Needs permission="balance.adjust.approve" />,
                 children: [{ path: '/console/approvals', lazy: async () => ({ Component: (await import('./balances/ApprovalsPage')).ApprovalsPage }) }],
               },

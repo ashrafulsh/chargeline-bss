@@ -3,6 +3,13 @@ package dev.chargeline.commerce;
 import static dev.chargeline.commerce.ParentCycleIT.together;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.chargeline.platform.test.LocalPostgres;
+import dev.chargeline.platform.test.LocalServices;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -11,6 +18,35 @@ import org.springframework.http.HttpMethod;
 import tools.jackson.databind.node.ObjectNode;
 
 class FalloutIT extends DrivenCase {
+
+  private static final int OTHER_TASKS = 20_000;
+  private static final String GROW =
+      """
+      with others as (
+        insert into product_order (id, tenant_id, number, customer_id, billing_account_id, channel,
+                                   state, created_at, changed_at, submitted_at, completed_at)
+        select uuidv7(), r.tenant_id, 'OTHER-' || n, r.customer_id, r.billing_account_id,
+               r.channel, r.state, r.created_at, r.changed_at, r.submitted_at, r.completed_at
+          from product_order r cross join generate_series(1, ? / 5) n
+         where r.id = cast(? as uuid)
+        returning id, tenant_id
+      ), items as (
+        insert into product_order_item (id, tenant_id, order_id, line_no, action, state)
+        select uuidv7(), o.tenant_id, o.id, 1, 'ADD', 'DONE' from others o
+        returning id, tenant_id, order_id
+      ), added as (
+        insert into order_task (id, tenant_id, order_id, item_id, place, kind, state)
+        select uuidv7(), i.tenant_id, i.order_id, i.id, n, 'NOTIFY', 'DONE'
+          from items i cross join generate_series(1, 5) n
+        returning id
+      )
+      select count(*) from added
+      """;
+  private static final String TASKS_READ =
+      """
+      select seq_tup_read + coalesce(idx_tup_fetch, 0)
+        from pg_stat_xact_user_tables where relname = 'order_task'
+      """;
 
   @Test
   void aStuckOrderIsSeenAndExplained() {
@@ -30,6 +66,38 @@ class FalloutIT extends DrivenCase {
                 .body()
                 .get("items"))
         .isEmpty();
+  }
+
+  @Test
+  void aStepDoesNotReadTheTasksOfOtherOrders() throws SQLException {
+    Answer finished = ordered(newLineOf(field20));
+    settle();
+    assertThat(orderState(finished)).isEqualTo("COMPLETED");
+    addOrdersLike(finished);
+    ordered(newLineOf(field20));
+
+    long read =
+        inside(
+            () -> {
+              work();
+              return database.sql(TASKS_READ).query(Long.class).single();
+            });
+
+    assertThat(read).isPositive().isLessThan(OTHER_TASKS);
+  }
+
+  private static void addOrdersLike(Answer order) throws SQLException {
+    LocalPostgres postgres = LocalServices.postgres();
+    try (Connection connection =
+            DriverManager.getConnection(
+                postgres.url("commerce"), "postgres", postgres.superuserPassword());
+        PreparedStatement grow = connection.prepareStatement(GROW);
+        Statement statement = connection.createStatement()) {
+      grow.setInt(1, OTHER_TASKS);
+      grow.setString(2, order.id());
+      grow.execute();
+      statement.execute("analyze product_order, product_order_item, order_task");
+    }
   }
 
   @Test
