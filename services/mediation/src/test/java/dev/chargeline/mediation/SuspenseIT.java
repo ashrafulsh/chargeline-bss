@@ -210,12 +210,13 @@ class SuspenseIT extends MediationTest {
     loaded(new UsageFileText(SOURCE, 1).with("a", STRANGE, 5));
     itIs("2027-01-16T10:30:00Z");
     try (var threads = Executors.newFixedThreadPool(2);
-        Connection holder = owner().getDataSource().getConnection()) {
+        Connection holder = owner().getDataSource().getConnection();
+        var lock =
+            holder.prepareStatement(
+                "select id from usage_source where tenant_id = ? for update")) {
       holder.setAutoCommit(false);
-      holder
-          .createStatement()
-          .executeQuery(
-              "select id from usage_source where tenant_id = '" + operator + "' for update");
+      lock.setObject(1, operator);
+      lock.executeQuery();
       var both = List.of(threads.submit(suspense::retry), threads.submit(suspense::retry));
       await()
           .atMost(Duration.ofSeconds(2))
