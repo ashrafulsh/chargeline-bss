@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import random
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+FIELDS = ("recordId", "identifierKind", "identifier", "ratingGroup", "start", "seconds", "uplink",
+          "downlink", "otherUnits", "network", "chargingId", "part", "last")
+QUERY = """
+select json_build_object(
+  'format', s.format,
+  'sequence', coalesce(s.last_file_seq, 0) + 1,
+  'lines', (select json_agg(json_build_array(l.kind, l.value, extract(epoch from l.valid_from)))
+              from (select m.kind, m.value, m.valid_from from identifier_map m
+                     where m.tenant_id = s.tenant_id and m.valid_to is null
+                       and m.kind = case when s.code like '%-BNG-%' then 'ACCESS_REF' else m.kind end
+                       and (m.kind = 'ACCESS_REF') = (s.code like '%-BNG-%')
+                       and m.valid_from < now() - interval '1 minute'
+                     order by m.kind, m.value limit 10000) l))
+  from usage_source s where s.code = :'code' limit 1
+"""
+
+
+def arguments():
+    parser = argparse.ArgumentParser(prog="load/usagegen", description="Writes a file of invented usage for the running stack.")
+    parser.add_argument("--file", type=int, required=True, metavar="RECORDS", help="records in the file")
+    parser.add_argument("--dup", type=int, default=0, help="records that repeat an earlier one")
+    parser.add_argument("--unknown", type=int, default=0, help="records of a line nobody has")
+    parser.add_argument("--source", default="LK-PGW-01")
+    parser.add_argument("--sequence", type=int, help="number of the file, the next one by default")
+    parser.add_argument("--seed", type=int, default=random.SystemRandom().getrandbits(32))
+    parser.add_argument("--out", type=Path, help="where to write it, .local/usage by default")
+    wanted = parser.parse_args()
+    if min(wanted.dup, wanted.unknown) < 0 or wanted.file < wanted.dup + wanted.unknown + 1:
+        parser.error("--file must be larger than --dup and --unknown together")
+    return wanted
+
+
+def known(code):
+    container = os.environ.get("CHARGELINE_POSTGRES_CONTAINER", "chargeline-bss-postgres-1")
+    answer = subprocess.run(
+        ["docker", "exec", "-i", container, "psql", "--username", "postgres", "--dbname", "mediation", "--no-psqlrc",
+         "--tuples-only", "--no-align", "--set", "ON_ERROR_STOP=1", "--set", f"code={code}"],
+        input=QUERY, capture_output=True, text=True, check=False)
+    if answer.returncode != 0:
+        sys.exit(f"the database did not answer: {answer.stderr.strip()}")
+    if not answer.stdout.strip():
+        sys.exit(f"there is no source {code}")
+    source = json.loads(answer.stdout)
+    if not source["lines"]:
+        sys.exit(f"no line is known that {code} could report")
+    return source
+
+
+def moment(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def record(dice, name, line, now):
+    kind, value, since = line
+    seconds = dice.randint(1, 1800)
+    start = moment(dice.uniform(max(since + 1, now - timedelta(days=2).total_seconds()), now))
+    is_call = kind != "ACCESS_REF" and dice.random() < 0.2
+    group = "30" if is_call else "50" if kind == "ACCESS_REF" else "10"
+    up = "" if is_call else str(dice.randint(1_000, 2_000_000))
+    down = "" if is_call else str(dice.randint(10_000, 20_000_000))
+    other = str(seconds) if is_call else ""
+    return dict(zip(FIELDS, (name, kind, value, group, start, str(seconds), up, down, other, "00101", f"ch-{name}", "1", "F")))
+
+
+def main():
+    wanted = arguments()
+    dice = random.Random(wanted.seed)
+    source = known(wanted.source)
+    sequence = wanted.sequence if wanted.sequence is not None else source["sequence"]
+    now = datetime.now(timezone.utc).timestamp()
+    prefix = f"{sequence}-{dice.getrandbits(24):06x}"
+    fresh = wanted.file - wanted.dup
+    records = []
+    for number in range(fresh):
+        line = dice.choice(source["lines"])
+        if number < wanted.unknown:
+            line = ("SUPI", f"imsi-99970999{dice.randrange(10**7):07d}", line[2])
+        records.append(record(dice, f"rec-{prefix}-{number:07d}", line, now))
+    dice.shuffle(records)
+    good = [one for one in records if not one["identifier"].startswith("imsi-99970999")]
+    records += (dice.choice(good) for _ in range(wanted.dup))
+    units = sum(int(one[name] or 0) for one in records for name in ("uplink", "downlink", "otherUnits"))
+    is_csv = source["format"] == "clg-csv-1"
+    folder = Path(__file__).resolve().parent.parent / ".local" / "usage"
+    out = wanted.out or folder / f"{wanted.source}-{sequence:06d}.{'csv' if is_csv else 'jsonl'}"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8", newline="\n") as file:
+        if is_csv:
+            file.write(f"H|clg-csv-1|{wanted.source}|{sequence:06d}|{moment(now)}\n")
+            file.writelines("|".join(["R", *one.values()]) + "\n" for one in records)
+            file.write(f"T|{len(records)}|{units}\n")
+        else:
+            header = {"line": "H", "format": "clg-jsonl-1", "source": wanted.source, "sequence": f"{sequence:06d}", "madeAt": moment(now)}
+            file.write(json.dumps(header) + "\n")
+            file.writelines(json.dumps({"line": "R"} | {name: value for name, value in one.items() if value}) + "\n" for one in records)
+            file.write(json.dumps({"line": "T", "records": len(records), "units": units}) + "\n")
+    print(out)
+
+
+main()
