@@ -53,8 +53,8 @@ test('usage of a session and of a file is charged once, explained, priced again 
     data: {
       source: 'LK-PGW-01',
       records: [
-        { ...record, recordId: `live-${number}-${start}`, ratingGroup: '10', downlink: String(29 * MIB), chargingId: chargingIdOf(number) },
-        { ...record, recordId: `file-${number}-${start}`, ratingGroup: '20', downlink: String(MIB), chargingId: `ch-${number}` },
+        { ...record, recordId: `live-${number.slice(1)}-${start}`, ratingGroup: '10', downlink: String(29 * MIB), chargingId: chargingIdOf(number) },
+        { ...record, recordId: `file-${number.slice(1)}-${start}`, ratingGroup: '20', downlink: String(MIB), chargingId: `ch-${number}` },
       ],
     },
   })
