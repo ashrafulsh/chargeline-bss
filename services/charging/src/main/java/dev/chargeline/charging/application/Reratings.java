@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -59,6 +60,7 @@ public class Reratings {
 
   private record Moved(Place next, Sums sums) {}
 
+  private static final int MOST_ACCOUNTS = 100;
   private static final int TRIES_FOR_A_BUSY_ACCOUNT = 20;
   private static final Duration BETWEEN_TRIES = Duration.ofMillis(200);
 
@@ -102,15 +104,22 @@ public class Reratings {
   public RerateJob plan(Wish wish, String person) {
     String reason = Corrections.reason(wish.reason());
     boolean hasAccounts = wish.accounts() != null && !wish.accounts().isEmpty();
-    if (hasAccounts == (wish.version() != null)) {
+    if (hasAccounts == (wish.version() != null)
+        || (hasAccounts && wish.accounts().size() > MOST_ACCOUNTS)) {
       throw new ChargingRefused(Reason.RERATING_SCOPE);
     }
     return transaction.execute(status -> planned(wish, hasAccounts, reason, person));
   }
 
   private RerateJob planned(Wish wish, boolean hasAccounts, String reason, String person) {
-    if (plans.among(List.of(wish.newVersion())).apply(wish.newVersion()).isEmpty()) {
+    List<UUID> versions =
+        hasAccounts ? List.of(wish.newVersion()) : List.of(wish.newVersion(), wish.version());
+    if (versions.stream().map(plans.among(versions)).anyMatch(Optional::isEmpty)) {
       throw new ChargingRefused(Reason.OFFER_UNKNOWN);
+    }
+    UUID[] accounts = hasAccounts ? wish.accounts().stream().distinct().toArray(UUID[]::new) : null;
+    if (hasAccounts && known(accounts) < accounts.length) {
+      throw new ChargingRefused(Reason.ACCOUNT_UNKNOWN);
     }
     Instant now = clock.instant();
     UUID id = Uuid7.at(now);
@@ -131,9 +140,7 @@ public class Reratings {
                    and d.first >= cast(:now as timestamptz) - interval '91 days'
                 """)
             .param("id", id)
-            .param(
-                "accounts",
-                hasAccounts ? wish.accounts().stream().distinct().toArray(UUID[]::new) : null)
+            .param("accounts", accounts)
             .param("version", wish.version())
             .param("newVersion", wish.newVersion())
             .param("reason", reason)
@@ -152,6 +159,14 @@ public class Reratings {
         Change.of("rerating.plan", "rerating-job", id.toString()).to(facts(job)).because(reason));
     ask(id);
     return job;
+  }
+
+  private int known(UUID[] accounts) {
+    return database
+        .sql("select count(*) from charging_account where id = any(?)")
+        .param(accounts)
+        .query(Integer.class)
+        .single();
   }
 
   public RerateJob approve(UUID id, String person) {

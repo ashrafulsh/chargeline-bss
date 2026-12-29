@@ -32,7 +32,7 @@ public final class ChargingRefused extends RuntimeException {
     PRICE_MISSING("The offer has no price for some of this usage."),
     RERATING_UNKNOWN("There is no such job."),
     RERATING_NOT_WAITING("This job does not wait for an approval."),
-    RERATING_SCOPE("Name either accounts or one version of an offer."),
+    RERATING_SCOPE("Name either 1 to 100 accounts or one version of an offer."),
     RERATING_DAYS("The first day is more than 90 days ago."),
     NOT_ARRIVED("The account or the offer is not known here yet.");
 

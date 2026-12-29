@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -181,6 +183,19 @@ class RerateIT extends CorrectionScenes {
     assertThat(planned(with(wish, "offeringVersionId", offer)).problem())
         .isEqualTo("rerating.scope");
     assertThat(planned(with(wish, "accountIds", List.of())).status()).isBetween(400, 422);
+    assertThat(
+            planned(with(wish, "accountIds", Stream.generate(UUID::randomUUID).limit(101).toList()))
+                .problem())
+        .isEqualTo("rerating.scope");
+    assertThat(
+            planned(with(wish, "accountIds", List.of(accountOf(line), UUID.randomUUID())))
+                .problem())
+        .isEqualTo("account.unknown");
+    assertThat(planned(with(wish, "accountIds", Arrays.asList(accountOf(line), null))).status())
+        .isBetween(400, 422);
+    Map<String, Object> unknownVersion = with(wish, "offeringVersionId", UUID.randomUUID());
+    unknownVersion.remove("accountIds");
+    assertThat(planned(unknownVersion).problem()).isEqualTo("offer.unknown");
     assertThat(planned(with(wish, "from", "2026-10-01")).problem()).isEqualTo("rerating.days");
     assertThat(planned(with(wish, "to", "2026-12-01")).status()).isBetween(400, 422);
     assertThat(planned(with(wish, "reason", " ")).status()).isBetween(400, 422);
