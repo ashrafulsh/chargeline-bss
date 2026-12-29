@@ -2,8 +2,8 @@ begin;
 
 create temporary table line (id uuid, account uuid, supi text, since timestamptz) on commit drop;
 copy line from stdin;
-insert into tenant (id, slug, name, currency, zone)
-values ('0197a000-0000-7000-8000-0000000000ff', 'load', 'Load', 'EUR', 'Europe/Berlin')
+insert into tenant (id, slug, name, currency, zone, number_prefix)
+values ('0197a000-0000-7000-8000-0000000000ff', 'load', 'Load', 'EUR', 'Europe/Berlin', 'LD')
 on conflict do nothing;
 
 insert into usage_source (id, tenant_id, code, format, expected_every_minutes)
