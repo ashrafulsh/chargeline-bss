@@ -76,6 +76,8 @@ const ON_SALE = {
   ],
 }
 
+const PATIENT = { timeout: 4_000 }
+
 type Answer = [status: number, content: unknown]
 
 const server = vi.fn<typeof fetch>()
@@ -235,6 +237,33 @@ test('a line ends after a day that is not over yet', async () => {
   expect(await screen.findByRole('button', { name: 'Take back the end' })).toBeTruthy()
   expect(JSON.parse(sent()[0]?.body as string)).toEqual({ on: '2099-01-20' })
 })
+
+test('an older look at the line that comes back late does not hide the change', async () => {
+  answers[`GET ${LINE}`] = [200, { ...MIRAS, applying: true }]
+  answers[`POST ${LINE}/terminate`] = [200, { ...MIRAS, openOrders: [{ id: 'or-1', number: 'OR-1', waiting: false }] }]
+  open('/console/subscriptions/s-1')
+  await press('End line')
+  const question = await theQuestion('End line: +9995550100')
+  await userEvent.click(question.getByRole('radio', { name: /^Now/ }))
+  let comeBack: (older: Response) => void = () => undefined
+  const looks = server.mock.calls.length
+  server.mockImplementationOnce(() => new Promise((resolve) => (comeBack = resolve)))
+  await waitFor(() => {
+    expect(server.mock.calls.length).toBe(looks + 1)
+  }, PATIENT)
+
+  await userEvent.click(question.getByRole('button', { name: 'End line' }))
+  await waitFor(() => {
+    expect(sent()).toHaveLength(1)
+  })
+  await waitFor(() => {
+    expect(screen.queryByText('being applied')).toBeNull()
+  })
+  answers[`GET ${LINE}`] = [200, { ...MIRAS, version: '4', state: 'TERMINATED', actions: [] }]
+  comeBack(Response.json(MIRAS))
+
+  expect(await screen.findByText('Ended', undefined, PATIENT)).toBeTruthy()
+}, 15_000)
 
 test('each reason has its owner: nobody lifts an unpaid bill here, and fraud needs a supervisor', async () => {
   answers[`GET ${LINE}`] = [200, { ...MIRAS, state: 'SUSPENDED', reasons: ['DUNNING', 'FRAUD'], actions: ['SUSPEND', 'RESUME', 'TERMINATE'] }]

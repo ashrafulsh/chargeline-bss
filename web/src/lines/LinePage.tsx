@@ -46,6 +46,7 @@ function useAct(line: Subscription) {
     try {
       const answer = await send({ headers })
       startAnew(oncePerContent)
+      await client.cancelQueries({ queryKey: getReadSubscriptionQueryKey(line.id) })
       client.setQueryData<Subscription>(getReadSubscriptionQueryKey(line.id), (shown) =>
         shown && Number(shown.version) > Number(answer.version) ? shown : answer,
       )
