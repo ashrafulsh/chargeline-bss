@@ -21,7 +21,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -31,6 +34,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
 
 @Import(RoundTrips.class)
@@ -210,6 +214,131 @@ class ConsumerPollIT extends MessagingTest {
     assertThat(tries).hasValue(4);
   }
 
+  @Test
+  void aConsumerWithLanesWorksOnSeveralKeysAtOnceAndKeepsTheOrderOfEach() {
+    List<String> keys = Stream.generate(MessagingTest::freshKey).limit(4).toList();
+    List<List<Envelope>> batches = new CopyOnWriteArrayList<>();
+    AtomicInteger busy = new AtomicInteger();
+    AtomicInteger busiest = new AtomicInteger();
+    PollListener lanes =
+        listenerOf(
+            inLanes(
+                events -> {
+                  busiest.accumulateAndGet(busy.incrementAndGet(), Math::max);
+                  batches.add(events);
+                  effects.record("lanes", events);
+                  pause();
+                  busy.decrementAndGet();
+                }));
+
+    poll(lanes, mixed(keys, 480));
+
+    for (String key : keys) {
+      assertThat(effects.numbers("lanes", key)).hasSize(120).isSorted();
+    }
+    assertThat(batches)
+        .hasSize(12)
+        .allMatch(batch -> batch.size() <= 50)
+        .allMatch(batch -> batch.stream().map(Envelope::key).distinct().count() == 1);
+    assertThat(busiest).hasValue(3);
+  }
+
+  @Test
+  void aFailureInOneLaneStopsThePartitionThereAndNothingCountsTwice() {
+    List<String> keys = Stream.generate(MessagingTest::freshKey).limit(4).toList();
+    AtomicBoolean isBroken = new AtomicBoolean(true);
+    PollListener lanes =
+        listenerOf(
+            inLanes(
+                events -> {
+                  effects.record("lanes", events);
+                  if (isBroken.get()
+                      && events.stream()
+                          .anyMatch(event -> event.as(Effects.Data.class).number() == 101)) {
+                    throw new IllegalStateException("broken on purpose");
+                  }
+                }));
+    List<ConsumerRecord<String, String>> all = mixed(keys, 200);
+
+    Map<TopicPartition, OffsetAndMetadata> committed = poll(lanes, all);
+
+    assertThat(committed.get(ONE).offset()).isEqualTo(101);
+    assertThat(effects.numbers("lanes", keys.get(1))).hasSize(25).doesNotContain(101);
+    isBroken.set(false);
+    assertThat(poll(lanes, all.subList(101, 200)).get(ONE).offset()).isEqualTo(200);
+    for (String key : keys) {
+      assertThat(effects.numbers("lanes", key)).hasSize(50).isSorted();
+    }
+  }
+
+  @Test
+  void aBusyKeyIsTriedAgainAndNeverStopsAStrictConsumer() {
+    String key = freshKey();
+    AtomicInteger busyFor = new AtomicInteger(3);
+    PollListener lanes =
+        listenerOf(
+            inLanes(
+                events -> {
+                  effects.record("lanes", events);
+                  if (busyFor.getAndDecrement() > 0) {
+                    throw new CannotAcquireLockException("the account is busy");
+                  }
+                }));
+
+    assertThat(poll(lanes, records(key, 0, 10)).get(ONE).offset()).isEqualTo(10);
+    assertThat(effects.numbers("lanes", key)).hasSize(10);
+
+    busyFor.set(1000);
+    for (int round = 0; round < 2; round++) {
+      assertThat(poll(lanes, records(key, 10, 20)).get(ONE).offset()).isEqualTo(10);
+    }
+    assertThat(lanes.stoppedPartitions()).isZero();
+    assertThat(effects.numbers("lanes", key)).hasSize(10);
+  }
+
+  private static List<ConsumerRecord<String, String>> mixed(List<String> keys, int count) {
+    return IntStream.range(0, count)
+        .mapToObj(number -> records(keys.get(number % keys.size()), number, number + 1).getFirst())
+        .toList();
+  }
+
+  private static void pause() {
+    try {
+      Thread.sleep(100);
+    } catch (InterruptedException stopped) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  private static EventConsumer inLanes(Consumer<List<Envelope>> work) {
+    return new EventConsumer() {
+      @Override
+      public String name() {
+        return "lanes";
+      }
+
+      @Override
+      public List<String> topics() {
+        return List.of(FACTS.name());
+      }
+
+      @Override
+      public boolean strict() {
+        return true;
+      }
+
+      @Override
+      public int lanes() {
+        return 3;
+      }
+
+      @Override
+      public void handle(List<Envelope> events) {
+        work.accept(events);
+      }
+    };
+  }
+
   private static EventConsumer losingItsConnection(AtomicInteger tries) {
     return new EventConsumer() {
       @Override
@@ -245,8 +374,12 @@ class ConsumerPollIT extends MessagingTest {
   }
 
   private PollListener listener() {
+    return listenerOf(recorder);
+  }
+
+  private PollListener listenerOf(EventConsumer consumer) {
     return new PollListener(
-        recorder, work, dead, List.of(Duration.ofMillis(10)), Duration.ofSeconds(1), traces);
+        consumer, work, dead, List.of(Duration.ofMillis(10)), Duration.ofSeconds(1), traces);
   }
 
   private static Map<TopicPartition, OffsetAndMetadata> poll(

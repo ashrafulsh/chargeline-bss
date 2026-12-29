@@ -19,7 +19,7 @@ final class Topology {
 
   static final String DEAD_LETTER_EXCHANGE = "cl.dlx";
 
-  private static final int PARTITIONS = 12;
+  static final int PARTITIONS = 12;
 
   private Topology() {}
 

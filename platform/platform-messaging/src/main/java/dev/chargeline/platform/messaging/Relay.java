@@ -53,6 +53,21 @@ final class Relay implements Runnable {
        where id = any(?)
       """;
 
+  private static final Duration BETWEEN_RELEASES = Duration.ofSeconds(1);
+  private static final int FOR_A_RELEASE = 60_000;
+  private static final String RELEASE =
+      """
+      update outbox_event m
+         set payload = held_payload(m.type, m.tenant_id, m.payload, m.txid), held = false
+       where m.destination = ? and m.held and m.partition_no is not null
+         and m.published_at is null
+         and m.txid < pg_snapshot_xmin(pg_current_snapshot())
+         and m.txid <= coalesce(
+           (select min(o.txid) from outbox_event o
+             where o.destination = ? and o.published_at is null and not o.held),
+           m.txid)
+      """;
+
   private final Connections connections;
   private final Broker broker;
 
@@ -68,8 +83,14 @@ final class Relay implements Runnable {
         while (!takesTheLead(connection)) {
           Thread.sleep(AFTER_A_FAILURE);
         }
+        long released = System.nanoTime();
         while (true) {
-          Thread.sleep(pauseAfter(relayOnce(connection)));
+          Outcome outcome = relayOnce(connection);
+          if (System.nanoTime() - released >= BETWEEN_RELEASES.toNanos()) {
+            tryToRelease(connection);
+            released = System.nanoTime();
+          }
+          Thread.sleep(pauseAfter(outcome));
         }
       } catch (InterruptedException stopped) {
         Thread.currentThread().interrupt();
@@ -113,6 +134,31 @@ final class Relay implements Runnable {
       return Outcome.STUCK;
     }
     return batch.full() ? Outcome.BUSY : Outcome.IDLE;
+  }
+
+  private void tryToRelease(Connection connection) throws SQLException {
+    int patience = connection.getNetworkTimeout();
+    try {
+      connection.setNetworkTimeout(Runnable::run, FOR_A_RELEASE);
+      release(connection);
+    } catch (SQLException failed) {
+      if (connection.isClosed()) {
+        throw failed;
+      }
+      LOG.error("held rows for {} stay for now", broker.destination(), failed);
+    } finally {
+      if (!connection.isClosed()) {
+        connection.setNetworkTimeout(Runnable::run, patience);
+      }
+    }
+  }
+
+  int release(Connection connection) throws SQLException {
+    try (PreparedStatement release = connection.prepareStatement(RELEASE)) {
+      release.setString(1, broker.destination());
+      release.setString(2, broker.destination());
+      return release.executeUpdate();
+    }
   }
 
   private static Duration pauseAfter(Outcome outcome) {
