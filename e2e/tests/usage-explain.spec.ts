@@ -34,7 +34,8 @@ test('usage of a session and of a file is charged once, explained, priced again 
   const { id: numberId, number } = await numberEndingOn(page, works)
   const { id: order } = await orderLine(page, account, 'LK-POST-20', numberId)
   await expect.poll(async () => (await read<{ state: string }>(page, `/orders/${order}`)).state, FOLLOWS).toBe('COMPLETED')
-  await expect.poll(() => count('charging', `select count(*) from bucket where kind = 'ALLOWANCE' and account_id = :'value'`, account), FOLLOWS).toBeGreaterThan(0)
+  const begun = `select count(*) from bucket where kind = 'ALLOWANCE' and account_id = :'value' and valid_from <= date_trunc('second', now())`
+  await expect.poll(() => count('charging', begun, account), FOLLOWS).toBeGreaterThan(0)
   await expect.poll(() => count('mediation', `select count(*) from identifier_map where kind = 'MSISDN' and value = :'value'`, number), FOLLOWS).toBe(1)
 
   const opened = Math.ceil(Date.now() / 1000)
