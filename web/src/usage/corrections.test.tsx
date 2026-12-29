@@ -158,6 +158,15 @@ test('a charge explains itself', async () => {
   expect(drawer.textContent).toContain('20 %')
 })
 
+test('a charge on the bill gets its tax on the invoice', async () => {
+  answers[`GET ${API}/usage?accountId=a-1`] = [200, { items: [{ ...LATE, tax: '0', gross: '0.021000' }] }]
+  open('/console/customers/c-1?tab=usage&open=u-1')
+
+  const drawer = await screen.findByRole('dialog', { name: /Why home data costs/ })
+  expect(drawer.textContent).toContain('TaxAdded on the invoice (20 %)')
+  expect(drawer.textContent).not.toContain('With tax')
+})
+
 test('a billing operator takes a charge back with a reason', async () => {
   const user = userEvent.setup()
   answers[`POST ${API}/charges/u-1/reverse`] = [201, { ...BACK, reverses: 'u-1' }]

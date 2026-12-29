@@ -100,6 +100,7 @@ function Explained({ charge }: { charge: UsageCharge }) {
   const { explanation, currency, ratingGroup } = charge
   const measure = measureOfGroup(ratingGroup)
   const { onlineUnits, recordUnits, reason } = explanation
+  const taxedLater = isZero(charge.tax) && !isZero(charge.net) && !isZero(explanation.taxRate)
   return (
     <>
       <ul>
@@ -128,10 +129,14 @@ function Explained({ charge }: { charge: UsageCharge }) {
         <dd>{price(charge.net, currency)}</dd>
         <dt>Tax</dt>
         <dd>
-          {price(charge.tax, currency)} ({count(Number(explanation.taxRate) * 100)} %)
+          {taxedLater ? 'Added on the invoice' : price(charge.tax, currency)} ({count(Number(explanation.taxRate) * 100)} %)
         </dd>
-        <dt>With tax</dt>
-        <dd>{price(charge.gross, currency)}</dd>
+        {taxedLater ? null : (
+          <>
+            <dt>With tax</dt>
+            <dd>{price(charge.gross, currency)}</dd>
+          </>
+        )}
         <dt>Period</dt>
         <dd>
           Begins {day(charge.periodStart)}
@@ -169,7 +174,7 @@ export function Usage({ account: { id } }: { account: { id: string } }) {
   const columns: Column<UsageCharge>[] = [
     { name: 'at', title: 'Used until', type: 'time', value: ({ at }) => at },
     { name: 'service', title: 'Service', type: 'text', width: 150, value: ({ ratingGroup }) => groupName(ratingGroup) },
-    { name: 'line', title: 'Line', type: 'text', width: 150, optional: true, value: ({ line }) => line },
+    { name: 'note', title: 'Note', type: 'text', width: 200, value: noteOf },
     { name: 'units', title: 'Amount', type: 'text', width: 120, value: ({ units, ratingGroup }) => about(Number(units), measureOfGroup(ratingGroup)) },
     {
       name: 'allowance',
@@ -179,7 +184,7 @@ export function Usage({ account: { id } }: { account: { id: string } }) {
       value: ({ allowanceUnits, ratingGroup }) => (isZero(allowanceUnits) ? null : about(Number(allowanceUnits), measureOfGroup(ratingGroup))),
     },
     { name: 'net', title: 'Without tax', type: 'text', width: 140, value: ({ net, currency }) => price(net, currency) },
-    { name: 'note', title: 'Note', type: 'text', value: noteOf },
+    { name: 'line', title: 'Line', type: 'text', width: 150, optional: true, value: ({ line }) => line },
   ]
   return (
     <>

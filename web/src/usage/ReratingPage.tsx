@@ -132,11 +132,6 @@ export function ReratingPage() {
   })
   const columns: Column<ReratingJob>[] = [
     { name: 'about', title: 'For', type: 'text', width: 220, value: about },
-    { name: 'offer', title: 'New price from', type: 'text', width: 200, value: ({ newOffer }) => newOffer },
-    { name: 'reason', title: 'Reason', type: 'text', value: ({ reason }) => reason },
-    { name: 'difference', title: 'Difference', type: 'text', width: 150, value: difference },
-    { name: 'by', title: 'Planned by', type: 'text', width: 150, value: ({ requestedBy }) => requestedBy },
-    { name: 'at', title: 'Planned', type: 'time', value: ({ requestedAt }) => requestedAt },
     {
       name: 'state',
       title: 'State',
@@ -146,6 +141,11 @@ export function ReratingPage() {
       states: RERATING_STATES,
       note: ({ dryRun }) => (dryRun ? 'only a comparison' : undefined),
     },
+    { name: 'offer', title: 'New price from', type: 'text', width: 200, value: ({ newOffer }) => newOffer },
+    { name: 'reason', title: 'Reason', type: 'text', value: ({ reason }) => reason },
+    { name: 'difference', title: 'Difference', type: 'text', width: 150, value: difference },
+    { name: 'by', title: 'Planned by', type: 'text', width: 150, value: ({ requestedBy }) => requestedBy },
+    { name: 'at', title: 'Planned', type: 'time', value: ({ requestedAt }) => requestedAt },
   ]
   return (
     <>
