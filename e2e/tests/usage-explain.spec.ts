@@ -37,9 +37,11 @@ test('usage of a session and of a file is charged once, explained, priced again 
   await expect.poll(() => count('charging', `select count(*) from bucket where kind = 'ALLOWANCE' and account_id = :'value'`, account), FOLLOWS).toBeGreaterThan(0)
   await expect.poll(() => count('mediation', `select count(*) from identifier_map where kind = 'MSISDN' and value = :'value'`, number), FOLLOWS).toBe(1)
 
+  const opened = Math.ceil(Date.now() / 1000)
   network(number, 'open')
   network(number, 'update', '9')
   expect(network(number, 'release', '20')).toContain('HTTP 2 204')
+  const seconds = String(Math.max(1, Math.floor(Date.now() / 1000) - opened))
 
   const desk = await (await browser.newContext()).newPage()
   await signInWithCode(desk, 'tomas.billing', `/console/customers/${customer.id}?tab=usage`)
@@ -47,8 +49,8 @@ test('usage of a session and of a file is charged once, explained, priced again 
   const roaming = usage.getByRole('row').filter({ hasText: 'Roaming data' })
   await expect(usage.getByRole('row').filter({ hasText: 'Home data' })).toHaveCount(2)
 
-  const start = new Date().toISOString().replace(/\.\d+/, '')
-  const record = { identifierKind: 'MSISDN', identifier: number, start, seconds: '0', network: '00101', part: '1', last: 'F' }
+  const start = new Date(opened * 1000).toISOString().replace('.000', '')
+  const record = { identifierKind: 'MSISDN', identifier: number, start, seconds, network: '00101', part: '1', last: 'F' }
   const sent = await call<{ items: { result: string }[] }>(desk, 'POST', '/api/mediation/v1/usage-events', {
     data: {
       source: 'LK-PGW-01',
@@ -73,6 +75,7 @@ test('usage of a session and of a file is charged once, explained, priced again 
 
   await desk.goto(`/console/customers/${customer.id}?tab=usage`)
   await desk.getByRole('link', { name: 'Rate again' }).click()
+  await desk.getByRole('combobox', { name: 'Take the price from the offer' }).fill('LK-POST-20')
   await choose(desk, 'Take the price from the offer', 'LK-POST-20, Field 20')
   await choose(desk, 'Its version', 'Field 20, version 1')
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date(start))
