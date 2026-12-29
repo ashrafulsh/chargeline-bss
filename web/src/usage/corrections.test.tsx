@@ -146,6 +146,13 @@ test('the usage of an account tells what is late and what was taken back', async
   expect(back?.textContent).toContain('Takes a charge back')
 })
 
+test('usage of a closed period that was rated again says both', async () => {
+  answers[`GET ${API}/usage?accountId=a-1`] = [200, { items: [{ ...LATE, ratingVersion: 2 }] }]
+  open('/console/customers/c-1?tab=usage')
+
+  expect((await screen.findByRole('row', { name: /Home data/ })).textContent).toContain('Rated again, late')
+})
+
 test('a charge explains itself', async () => {
   open('/console/customers/c-1?tab=usage&open=u-1')
 

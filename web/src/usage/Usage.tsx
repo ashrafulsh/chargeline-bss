@@ -26,8 +26,8 @@ const isZero = (amount: string | undefined) => Number(amount ?? 0) === 0
 function noteOf({ late, reverses, reversedBy, ratingVersion }: UsageCharge) {
   if (reverses) return 'Takes a charge back'
   if (reversedBy) return 'Taken back later'
-  if (late) return 'Late, for an earlier period'
-  return ratingVersion > 1 ? 'Rated again' : null
+  if (ratingVersion > 1) return late ? 'Rated again, late' : 'Rated again'
+  return late ? 'Late, for an earlier period' : null
 }
 
 function Paid({ part, charge }: { part: UsagePart; charge: UsageCharge }) {
