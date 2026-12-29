@@ -1,5 +1,5 @@
 import { GROUPS } from '../catalog/offers'
-import type { SessionAbortReason, SessionAnomaly, SessionCallKind, SessionGrantResult, SessionNoticeReason, SessionNoticeState, SessionState, UnfundedReason } from '../generated/charging'
+import type { ReratingJobFailure, ReratingState, SessionAbortReason, SessionAnomaly, SessionCallKind, SessionGrantResult, SessionNoticeReason, SessionNoticeState, SessionState, UnfundedReason, UsageSource } from '../generated/charging'
 import type { Measure, StateMap } from '../ui'
 
 export const SESSION_STATES: Record<SessionState, StateMap[string]> = {
@@ -72,3 +72,25 @@ const known = (group: number) => GROUPS[group as keyof typeof GROUPS] as (typeof
 export const groupName = (group: number) => known(group)?.label ?? `Rating group ${String(group)}`
 
 export const measureOfGroup = (group: number): Measure => known(group)?.measure ?? 'BYTE'
+
+export const SOURCES: Record<UsageSource, string> = {
+  SESSION: 'Counted while it was used',
+  EVENT: 'Sent as one message',
+  RECORD: 'Came in a usage file',
+  REVERSAL: 'Taken back',
+}
+
+export const RERATING_STATES: Record<ReratingState, StateMap[string]> = {
+  PLANNED: { word: 'Is being compared', tone: 'quiet' },
+  COMPARED: { word: 'Compared', tone: 'waiting' },
+  APPROVED: { word: 'Starts soon', tone: 'quiet' },
+  RUNNING: { word: 'Running', tone: 'quiet' },
+  DONE: { word: 'Done', tone: 'good' },
+  FAILED: { word: 'Failed', tone: 'danger' },
+}
+
+export const RERATING_FAILURES: Record<ReratingJobFailure, string> = {
+  PRICE_MISSING: 'The new offer has no price for some of this usage. Plan it again with another version.',
+  SESSION_OPEN: 'A session of the account is running. Plan it again when the session has ended.',
+  RERATING_DAYS: 'Some of this usage is more than 90 days old, and the allowance that paid for it is closed. Plan it again with a later first day.',
+}
