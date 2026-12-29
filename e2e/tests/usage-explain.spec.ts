@@ -59,7 +59,7 @@ test('usage of a session and of a file is charged once, explained, priced again 
     },
   })
   expect(sent.items.map(({ result }) => result)).toEqual(['ACCEPTED', 'ACCEPTED'])
-  await expect.poll(() => count('charging', `select count(*) from record_outcome o join usage_match m on m.id = o.match_id where m.account_id = :'value'`, account), FOLLOWS).toBe(2)
+  await expect.poll(() => count('charging', `select count(*) from record_outcome o join usage_match m on m.id = o.match_id join charged_subscription s on s.id = m.subscription_id where s.account_id = :'value'`, account), FOLLOWS).toBe(2)
 
   await desk.reload()
   await expect(roaming).toHaveCount(1)
