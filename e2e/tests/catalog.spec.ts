@@ -81,6 +81,7 @@ test('an offer is drafted, its wrong price is refused and repaired, and it goes 
 test('an agent reads an offer and is refused a change', async ({ page }) => {
   await signIn(page, 'nadia.agent', '/console/catalog')
   await expect(page.getByRole('link', { name: 'New offer' })).toHaveCount(0)
+  await choose(page, 'State', 'Published')
   await page.getByRole('link', { name: 'LK-POST-20' }).click()
   await expect(page.getByRole('region', { name: 'Allowances' })).toBeVisible()
   await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0)

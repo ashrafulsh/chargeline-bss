@@ -246,4 +246,5 @@ def main():
             sys.exit("usage: scripts/identity.py admin <slug> <tenant id> | demo <id> <id> | network <client> | show")
 
 
-main()
+if __name__ == "__main__":
+    main()

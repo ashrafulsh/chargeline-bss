@@ -78,6 +78,11 @@
       "format": "date",
       "description": "First local day of the billing period of the event"
     },
+    "periodEnd": {
+      "type": "string",
+      "format": "date",
+      "description": "First local day after the billing period of the event. A cut-off names the same day. Missing in the oldest charges"
+    },
     "units": {
       "type": "string",
       "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,6})?$"

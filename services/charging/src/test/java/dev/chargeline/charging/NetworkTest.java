@@ -8,6 +8,7 @@ import dev.chargeline.charging.domain.Match;
 import dev.chargeline.charging.domain.SessionOutcome.Work;
 import dev.chargeline.charging.domain.UsageRecord;
 import dev.chargeline.platform.core.TenantContext;
+import dev.chargeline.platform.messaging.Envelope;
 import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.TestCertificates;
 import java.io.IOException;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -179,17 +181,76 @@ abstract class NetworkTest extends ApiTest {
     Match.Kind kind = group == 40 ? Match.Kind.EVENT : Match.Kind.SESSION;
     return inside(
         () ->
-            records.book(
-                new UsageRecord(
-                    UUID.randomUUID().toString(),
-                    line,
-                    chargingId == null ? null : chargingId.toString(),
-                    kind,
-                    group,
-                    units,
-                    start,
-                    end,
-                    last)));
+            records
+                .book(
+                    List.of(
+                        new UsageRecord(
+                            freshUsageKey(),
+                            line,
+                            chargingId == null ? null : chargingId.toString(),
+                            kind,
+                            group,
+                            units,
+                            start,
+                            end,
+                            last)))
+                .getFirst()
+                .work());
+  }
+
+  static String freshUsageKey() {
+    return (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", "");
+  }
+
+  static ObjectNode usage(UUID line, String id, int group, long units, Instant start, Instant end) {
+    return JSON.createObjectNode()
+        .put("accountId", accountOf(line).toString())
+        .put("subscriptionId", line.toString())
+        .put("usageKey", freshUsageKey())
+        .put("source", "TT-PGW-01")
+        .put("recordId", id)
+        .put("part", 1)
+        .put("isFinal", true)
+        .put("ratingGroup", group)
+        .put("startAt", start.toString())
+        .put("endAt", end.toString())
+        .put("eventDay", start.toString().substring(0, 10))
+        .put("units", units)
+        .put("chargingId", id)
+        .put("overlapsLive", true)
+        .put("receivedAt", "2027-01-05T10:00:00Z");
+  }
+
+  void arrives(ObjectNode... usages) {
+    hears(
+        "charging-records",
+        Stream.of(usages)
+            .map(
+                usage ->
+                    event(
+                        "usage.normalized",
+                        UUID.fromString(usage.get("accountId").asString()),
+                        usage))
+            .toArray(Envelope[]::new));
+  }
+
+  List<String> outcomes(UUID line) {
+    return owner()
+        .queryForList(
+            "select o.outcome || ' ' || o.units from record_outcome o"
+                + " join usage_match m on m.tenant_id = o.tenant_id and m.id = o.match_id"
+                + " where m.subscription_id = ? order by m.from_at, o.outcome",
+            String.class,
+            line);
+  }
+
+  String money(UUID line) {
+    return owner()
+        .queryForObject(
+            "select coalesce(sum(net), 0)::numeric(19, 6)::text from charge"
+                + " where subscription_id = ? and rating_group is not null",
+            String.class,
+            line);
   }
 
   long charged(UUID line) {
@@ -234,6 +295,9 @@ abstract class NetworkTest extends ApiTest {
   UUID lineOf(String kind, String monthly, long mebibytes, boolean shareable, String topUp) {
     UUID offer = UUID.randomUUID();
     ObjectNode facts = offerFacts(offer, "RECURRING", monthly, mebibytes, "CYCLE", shareable);
+    if (mebibytes == 0) {
+      facts.putArray("allowances");
+    }
     price(facts, 20, "BYTE", "0.002", 102400);
     price(facts, 40, "MESSAGE", "0.05", 1);
     hears("charging-offers", event("offering.published", offer, facts));
@@ -244,8 +308,7 @@ abstract class NetworkTest extends ApiTest {
     return line(account, main(offer, JANUARY));
   }
 
-  private static void price(
-      ObjectNode facts, int group, String unit, String amount, long stepUnits) {
+  static void price(ObjectNode facts, int group, String unit, String amount, long stepUnits) {
     facts
         .withArray("prices")
         .addObject()
@@ -346,6 +409,23 @@ abstract class NetworkTest extends ApiTest {
                 + " from bucket where account_id = ? and kind = 'ALLOWANCE'",
             String.class,
             accountOf(line));
+  }
+
+  static void used(UUID line, String kind, String amount) {
+    owner()
+        .update(
+            """
+            with changed as (
+              update bucket set used = used + ?::numeric where account_id = ? and kind = ?
+              returning tenant_id, id)
+            insert into balance_entry (tenant_id, bucket_id, kind, d_used, ref_type, ref_id)
+            select tenant_id, id, 'SETTLE', ?::numeric, 'CHARGE', gen_random_uuid()::text
+              from changed
+            """,
+            amount,
+            accountOf(line),
+            kind,
+            amount);
   }
 
   String purse(UUID line) {

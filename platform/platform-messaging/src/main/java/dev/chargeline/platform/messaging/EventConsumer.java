@@ -12,5 +12,9 @@ public interface EventConsumer {
     return false;
   }
 
+  default int lanes() {
+    return 0;
+  }
+
   void handle(List<Envelope> events);
 }

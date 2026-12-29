@@ -62,6 +62,8 @@ Many networks report a session twice: live, and later in a file. Both ways write
 
 Without a charging id nothing can be matched. So a client whose traffic also comes in files must send one, and a client without files (`files_too = false`) never shares a row with a file.
 
+How the records of files are read and priced, and what happens to those that come late, is in [late-usage.md](late-usage.md).
+
 Its limit: an id that comes back within hours, together with lost messages, can put a part on the wrong row. `MatchPropertyTest` plays 10,000 random sessions: none is wrong when an id stays away for two days, at most one in a thousand when it comes back at once.
 
 ## Special cases

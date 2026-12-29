@@ -4,12 +4,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 public final class MatchRows {
 
+  private static final String OF_ONE_RECORD = "record:";
   private static final Duration CLOCKS = Duration.ofSeconds(2);
   private static final Duration FAR = Duration.ofHours(24);
   private static final Duration SAME_EVENT = Duration.ofSeconds(60);
@@ -98,6 +101,14 @@ public final class MatchRows {
                         at));
   }
 
+  public static String ofOneRecord(UUID record) {
+    return OF_ONE_RECORD + record;
+  }
+
+  private static boolean isOfOneRecord(String chargingId) {
+    return chargingId != null && chargingId.startsWith(OF_ONE_RECORD);
+  }
+
   private static Stream<Match> free(Collection<Match> rows) {
     return rows.stream()
         .filter(row -> row.kind() == Match.Kind.SESSION)
@@ -111,9 +122,9 @@ public final class MatchRows {
         isFree
             .and(
                 row ->
-                    chargingId == null
-                        || row.chargingId() == null
-                        || chargingId.equals(row.chargingId()))
+                    chargingId == null && !isOfOneRecord(row.chargingId())
+                        || row.chargingId() == null && !isOfOneRecord(chargingId)
+                        || Objects.equals(chargingId, row.chargingId()))
             .and(row -> isWithin(row.fromAt(), at.minus(SAME_EVENT), at.plus(SAME_EVENT))),
         at);
   }

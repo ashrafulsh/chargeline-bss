@@ -70,23 +70,6 @@ class LimitVectorsIT extends NetworkTest {
     return created;
   }
 
-  private void used(UUID line, String kind, String amount) {
-    owner()
-        .update(
-            """
-            with changed as (
-              update bucket set used = used + ?::numeric where account_id = ? and kind = ?
-              returning tenant_id, id)
-            insert into balance_entry (tenant_id, bucket_id, kind, d_used, ref_type, ref_id)
-            select tenant_id, id, 'SETTLE', ?::numeric, 'CHARGE', gen_random_uuid()::text
-              from changed
-            """,
-            amount,
-            accountOf(line),
-            kind,
-            amount);
-  }
-
   private String limit(UUID line, String kind) {
     return owner()
         .queryForObject(

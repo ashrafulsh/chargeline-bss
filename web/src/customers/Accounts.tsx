@@ -6,6 +6,7 @@ import { Balances } from '../balances/Balances'
 import { usePerson } from '../session/person'
 import { Amount, Button, ConfirmAction, Flex, FormPage, LeaveGuard, LinkButton, StateView, StatusTag, useAddress, useFormats, useFormValue, When } from '../ui'
 import { Lines } from '../lines/Lines'
+import { Usage } from '../usage/Usage'
 import { AccountKindField, StaysHere, TermsFields } from './fields'
 import { ACCOUNT_STATES, ACCOUNTS, BUYS_AS, cycleOf, RISKS, termsOf, type Terms } from './words'
 
@@ -269,15 +270,29 @@ export function Accounts({ customer, mayWrite, onChanged }: Given) {
   )
 }
 
-export function AccountBalances({ customer }: { customer: Customer }) {
+function OfOneAccount({ customer, tab, children }: { customer: Customer; tab: string; children: (account: Account) => ReactNode }) {
   const shown = useShown(customer)
   if (!shown) return <StateView kind="empty" title="No account yet" />
   return (
     <div className="cl-offer">
-      <AccountList customer={customer} shown={shown} tab="balances" />
-      <div key={shown.id}>
-        <Balances account={shown} />
-      </div>
+      <AccountList customer={customer} shown={shown} tab={tab} />
+      <div key={shown.id}>{children(shown)}</div>
     </div>
+  )
+}
+
+export function AccountBalances({ customer }: { customer: Customer }) {
+  return (
+    <OfOneAccount customer={customer} tab="balances">
+      {(account) => <Balances account={account} />}
+    </OfOneAccount>
+  )
+}
+
+export function AccountUsage({ customer }: { customer: Customer }) {
+  return (
+    <OfOneAccount customer={customer} tab="usage">
+      {(account) => <Usage account={account} />}
+    </OfOneAccount>
   )
 }

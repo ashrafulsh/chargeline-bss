@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+import os
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from identity import SECRETS, Admin, text
+
+TENANT = "0197a000-0000-7000-8000-0000000000ff"
+CLIENT = "load-intake"
+LINES = f"""copy (select id, account_id, supi, (items -> 0 ->> 'from')::timestamptz from charged_subscription
+  where tenant_id = '{TENANT}') to stdout"""
+
+
+def psql(database, statement):
+    container = os.environ.get("CHARGELINE_POSTGRES_CONTAINER", "chargeline-bss-postgres-1")
+    answer = subprocess.run(
+        ["docker", "exec", "-i", container, "psql", "--username", "postgres", "--dbname", database, "--no-psqlrc",
+         "--quiet", "--set", "ON_ERROR_STOP=1"],
+        input=statement, capture_output=True, text=True, check=False)
+    if answer.returncode != 0:
+        sys.exit(f"the database {database} refused: {answer.stderr.strip()}")
+    return answer.stdout
+
+
+def mapper(name, kind, **config):
+    return {"name": name, "protocol": "openid-connect", "protocolMapper": kind,
+            "config": {**config, "access.token.claim": "true", "id.token.claim": "false"}}
+
+
+def fixed(claim, value):
+    return mapper(claim, "oidc-hardcoded-claim-mapper",
+                  **{"claim.name": claim, "claim.value": value, "jsonType.label": "String"})
+
+
+def client():
+    admin = Admin()
+    if admin.call("GET", f"/clients?{urllib.parse.urlencode({'clientId': CLIENT})}"):
+        return
+    secret = SECRETS / f"{CLIENT}.password"
+    if not secret.exists():
+        with open(os.open(secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as target:
+            target.write(text(32))
+    admin.call("POST", "/clients", {
+        "clientId": CLIENT, "enabled": True, "protocol": "openid-connect", "publicClient": False,
+        "clientAuthenticatorType": "client-secret", "secret": secret.read_text(encoding="utf-8"),
+        "standardFlowEnabled": False, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False,
+        "serviceAccountsEnabled": True, "fullScopeAllowed": True, "defaultClientScopes": ["basic"],
+        "optionalClientScopes": [],
+        "protocolMappers": [
+            mapper("audience", "oidc-audience-mapper", **{"included.custom.audience": "chargeline-api"}),
+            mapper("roles", "oidc-usermodel-realm-role-mapper",
+                   **{"claim.name": "roles", "multivalued": "true", "jsonType.label": "String"}),
+            fixed("tenant_id", TENANT),
+        ]})
+    admin.give(admin.find(f"service-account-{CLIENT}")["id"], "billing-operator")
+
+
+def main():
+    lines = psql("charging", LINES)
+    if not lines:
+        sys.exit("charging knows no line of the load operator: run load/sessions.sql first")
+    start = "copy line from stdin;\n"
+    before, after = (Path(__file__).parent / "intake.sql").read_text(encoding="utf-8").split(start)
+    psql("mediation", f"{before}{start}{lines}\\.\n{after}")
+    client()
+    print(f"{CLIENT} may give in usage for {lines.count(chr(10))} lines")
+
+
+main()

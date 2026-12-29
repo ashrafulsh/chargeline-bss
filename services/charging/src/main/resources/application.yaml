@@ -52,6 +52,12 @@ chargeline:
     connections: 256
     at-once: 16
     patience: 500ms
+  records:
+    enabled: ${RECORDS_ENABLED:true}
+    lanes: 4
+  markers:
+    enabled: ${MARKERS_ENABLED:true}
+    pause: 10s
   sweeper:
     enabled: ${SWEEPER_ENABLED:true}
     pause: 10s

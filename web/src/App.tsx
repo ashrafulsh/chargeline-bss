@@ -97,7 +97,16 @@ export const routes: RouteObject[] = [
               },
               {
                 element: <Needs permission="usage.unfunded.read" />,
-                children: [{ path: '/console/charging/unfunded', lazy: async () => ({ Component: (await import('./usage/UnfundedPage')).UnfundedPage }) }],
+                children: [
+                  { path: '/console/charging/unfunded', lazy: async () => ({ Component: (await import('./usage/UnfundedPage')).UnfundedPage }) },
+                  { path: '/console/charging/rerating', lazy: async () => ({ Component: (await import('./usage/ReratingPage')).ReratingPage }) },
+                ],
+              },
+              {
+                element: <Needs permission="usage.correct" />,
+                children: [
+                  { path: '/console/charging/rerating/new', lazy: async () => ({ Component: (await import('./usage/NewReratingPage')).NewReratingPage }) },
+                ],
               },
               {
                 element: <Needs permission="mediation.operate" />,

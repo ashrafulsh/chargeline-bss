@@ -41,6 +41,7 @@ public record SessionOutcome(Verdict verdict, boolean again, Set<Anomaly> anomal
       long units,
       BigDecimal valueAtList,
       String sourceRef,
+      int ratingVersion,
       Instant at) {}
 
   public record Done(

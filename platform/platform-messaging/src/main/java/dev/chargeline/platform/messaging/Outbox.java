@@ -11,8 +11,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 public final class Outbox {
 
@@ -21,9 +24,10 @@ public final class Outbox {
       """
       insert into outbox_event
         (event_id, tenant_id, destination, target, event_key, type, schema_version, payload, created_at,
-         headers)
+         headers,
+         partition_no, held)
       values (?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?,
-        jsonb_strip_nulls(jsonb_build_object('traceparent', cast(? as text))))
+        jsonb_strip_nulls(jsonb_build_object('traceparent', cast(? as text))), ?, ?)
       """;
 
   public record Row(
@@ -36,6 +40,8 @@ public final class Outbox {
       Object payload,
       Instant at,
       Map<String, String> headers) {}
+
+  private record Placed(Message message, Integer partition) {}
 
   private final JdbcTemplate database;
   private final Clock clock;
@@ -58,12 +64,25 @@ public final class Outbox {
 
   public List<UUID> publish(EventTopic topic, List<Message> events) {
     requireDeclared(topics.contains(topic), topic.name());
-    return write(KafkaBroker.DESTINATION, topic.name(), events);
+    return write(KafkaBroker.DESTINATION, topic.name(), anywhere(events));
+  }
+
+  public List<UUID> hold(EventTopic topic, List<Message> events) {
+    requireDeclared(topics.contains(topic), topic.name());
+    return write(
+        KafkaBroker.DESTINATION,
+        topic.name(),
+        events.stream()
+            .flatMap(
+                event ->
+                    IntStream.range(0, Topology.PARTITIONS)
+                        .mapToObj(partition -> new Placed(event, partition)))
+            .toList());
   }
 
   public List<UUID> enqueue(JobQueue queue, List<Message> jobs) {
     requireDeclared(queues.contains(queue), queue.name());
-    return write(RabbitBroker.DESTINATION, queue.name(), jobs);
+    return write(RabbitBroker.DESTINATION, queue.name(), anywhere(jobs));
   }
 
   public List<Row> prepared(EventTopic topic, List<Message> events) {
@@ -93,7 +112,11 @@ public final class Outbox {
     }
   }
 
-  private List<UUID> write(String destination, String target, List<Message> messages) {
+  private static List<Placed> anywhere(List<Message> messages) {
+    return messages.stream().map(message -> new Placed(message, null)).toList();
+  }
+
+  private List<UUID> write(String destination, String target, List<Placed> messages) {
     if (!TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("a message is written in the transaction of its change");
     }
@@ -102,7 +125,8 @@ public final class Outbox {
     String trace = traces.current();
     List<UUID> ids = new ArrayList<>(messages.size());
     List<Object[]> rows = new ArrayList<>(messages.size());
-    for (Message message : messages) {
+    for (Placed placed : messages) {
+      Message message = placed.message();
       UUID id = Uuid7.at(now);
       ids.add(id);
       rows.add(
@@ -114,17 +138,26 @@ public final class Outbox {
             message.key(),
             message.type(),
             message.schemaVersion(),
-            payload(message),
+            payload(placed),
             Timestamp.from(now),
-            trace
+            trace,
+            placed.partition(),
+            placed.partition() != null
           });
     }
     database.batchUpdate(INSERT, rows);
     return ids;
   }
 
-  private static String payload(Message message) {
-    String payload = Envelope.JSON.writeValueAsString(message.data());
+  private static String payload(Placed placed) {
+    Message message = placed.message();
+    JsonNode data = Envelope.JSON.valueToTree(message.data());
+    if (placed.partition() != null) {
+      ((ObjectNode) data)
+          .put("partition", placed.partition())
+          .put("partitions", Topology.PARTITIONS);
+    }
+    String payload = Envelope.JSON.writeValueAsString(data);
     if (payload.getBytes(StandardCharsets.UTF_8).length > LARGEST_PAYLOAD) {
       throw new IllegalArgumentException(
           "the payload of " + message.type() + " is larger than 256 KiB");

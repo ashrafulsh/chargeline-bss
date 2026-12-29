@@ -82,6 +82,10 @@ public class BalanceBook {
     }
   }
 
+  Set<UUID> stillUsed(List<UUID> ids, Instant since) {
+    return ids.isEmpty() ? Set.of() : buckets.stillUsed(ids, since);
+  }
+
   void openCaps(List<Bucket> caps) {
     Set<String> known = buckets.known(caps);
     open(caps.stream().filter(cap -> !known.contains(cap.sourceRef())).toList());

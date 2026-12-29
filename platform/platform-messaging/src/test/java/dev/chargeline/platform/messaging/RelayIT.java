@@ -9,10 +9,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import dev.chargeline.platform.test.LocalPostgres;
 import dev.chargeline.platform.test.LocalServices;
 import dev.chargeline.platform.test.RoundTrips;
 import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +37,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaAdmin;
 
 class RelayIT extends MessagingTest {
+
+  private static final int SENT_BEFORE = 50_000;
+  private static final String GROW =
+      """
+      insert into outbox_event
+        (event_id, tenant_id, destination, target, event_key, type, schema_version, payload,
+         created_at)
+      select gen_random_uuid(), gen_random_uuid(), 'kafka', 'sent', 'sent', 'sent', 1, '{}',
+             now()
+        from generate_series(1, ?)
+      """;
+  private static final String ROWS_READ =
+      """
+      select seq_tup_read + coalesce(idx_tup_fetch, 0)
+        from pg_stat_xact_user_tables where relname = 'outbox_event'
+      """;
 
   @Autowired private DataSource dataSource;
   @Autowired private KafkaBroker kafka;
@@ -110,6 +131,111 @@ class RelayIT extends MessagingTest {
         .sql("update outbox_event set held = false where event_id = ?")
         .param(held.getFirst())
         .update();
+  }
+
+  @Test
+  void aHeldEventWaitsForAnOlderTransactionThatIsStillOpen() throws SQLException {
+    try (Connection older = dataSource.getConnection()) {
+      older.setAutoCommit(false);
+      try (Statement writes = older.createStatement()) {
+        writes.execute("select pg_current_xact_id()");
+      }
+      List<UUID> held = hold();
+      List<UUID> later = publish(FACTS, numbered(freshKey(), 5));
+
+      awaitSent(later, PATIENCE);
+      await().during(Duration.ofSeconds(3)).atMost(PATIENCE).until(() -> waiting(held) == 12);
+
+      older.rollback();
+      awaitSent(held, PATIENCE);
+      assertThat(partitionsOf(held))
+          .containsExactlyElementsOf(IntStream.range(0, 12).boxed().toList());
+    }
+  }
+
+  @Test
+  void aHeldEventWaitsForAnOlderRowThatIsNotSentYet() throws SQLException {
+    relays.stop();
+    try (Connection connection = dataSource.getConnection()) {
+      Relay relay = new Relay(dataSource::getConnection, kafka);
+      await().atMost(PATIENCE).until(() -> relay.relayOnce(connection) == Relay.Outcome.IDLE);
+      publish(FACTS, numbered(freshKey(), 1));
+      List<UUID> held = hold();
+      publish(FACTS, numbered(freshKey(), 1));
+
+      assertThat(relay.release(connection)).isZero();
+      relay.relayOnce(connection);
+      await().atMost(PATIENCE).until(() -> relay.release(connection) == 12);
+
+      assertThat(waiting(held)).isEqualTo(12);
+      relay.relayOnce(connection);
+      assertThat(waiting(held)).isZero();
+    }
+  }
+
+  @Test
+  void aReleaseReadsTheSentRowsOnceAtMost() throws SQLException {
+    relays.stop();
+    try (Connection connection = dataSource.getConnection()) {
+      Relay relay = new Relay(dataSource::getConnection, kafka);
+      await().atMost(PATIENCE).until(() -> relay.relayOnce(connection) == Relay.Outcome.IDLE);
+      addSentRows(connection.getCatalog());
+      for (int no = 0; no < 5; no++) {
+        hold();
+      }
+      connection.setAutoCommit(false);
+
+      await().atMost(PATIENCE).until(() -> releasedBy(relay, connection) == 60);
+
+      long rows = rowsReadIn(connection);
+      connection.commit();
+      connection.setAutoCommit(true);
+      assertThat(rows).isPositive().isLessThan(2L * SENT_BEFORE);
+    }
+  }
+
+  private static long rowsReadIn(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement();
+        ResultSet read = statement.executeQuery(ROWS_READ)) {
+      read.next();
+      return read.getLong(1);
+    }
+  }
+
+  private static int releasedBy(Relay relay, Connection connection) throws SQLException {
+    int released = relay.release(connection);
+    if (released == 0) {
+      connection.rollback();
+    }
+    return released;
+  }
+
+  private static void addSentRows(String name) throws SQLException {
+    LocalPostgres postgres = LocalServices.postgres();
+    try (Connection owner =
+            DriverManager.getConnection(
+                postgres.url(name), "postgres", postgres.superuserPassword());
+        PreparedStatement grow = owner.prepareStatement(GROW);
+        Statement statement = owner.createStatement()) {
+      grow.setInt(1, SENT_BEFORE);
+      grow.execute();
+      statement.execute("analyze outbox_event");
+      statement.execute("update outbox_event set published_at = now() where published_at is null");
+    }
+  }
+
+  private List<UUID> hold() {
+    return effects.inTenant(() -> outbox.hold(FACTS, numbered(freshKey(), 1)));
+  }
+
+  private List<Integer> partitionsOf(List<UUID> held) {
+    return database
+        .sql(
+            "select partition_no from outbox_event where event_id = any(?)"
+                + " and (payload ->> 'partition')::int = partition_no order by partition_no")
+        .param(held.toArray(UUID[]::new))
+        .query(Integer.class)
+        .list();
   }
 
   @Test

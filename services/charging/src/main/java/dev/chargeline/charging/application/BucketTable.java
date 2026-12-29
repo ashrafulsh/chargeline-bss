@@ -120,6 +120,14 @@ class BucketTable {
         .set();
   }
 
+  Set<UUID> stillUsed(List<UUID> ids, Instant since) {
+    return database
+        .sql("select id from bucket where id = any(?) and (role = 'LIMIT' or valid_to > ?)")
+        .params(ids.toArray(UUID[]::new), Timestamp.from(since))
+        .query(UUID.class)
+        .set();
+  }
+
   Moved move(List<Movement> movements) {
     return database
         .sql("select moved as count, stops_at_its_limit from move_buckets(cast(? as jsonb))")

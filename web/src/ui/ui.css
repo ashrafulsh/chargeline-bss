@@ -410,6 +410,9 @@ section + section {
   align-items: center;
   gap: var(--cl-space-4);
 }
+.cl-form-end:not(:last-child) {
+  margin-bottom: var(--cl-space-4);
+}
 .cl-form-failure {
   margin-bottom: var(--cl-space-4);
 }

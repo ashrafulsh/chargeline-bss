@@ -17,6 +17,8 @@ tags:
     description: Spending caps with the consent that lifts them, and usage that nobody pays for
   - name: Sessions
     description: What the network asked for and used, for people only
+  - name: Usage
+    description: What usage cost and why, and the corrections that people make to it
   - name: Purchases
     description: One time prices that are paid from the wallet of a prepaid account, for the ordering service only
 paths:
@@ -285,6 +287,158 @@ paths:
         "401": { $ref: "#/components/responses/SignInFirst" }
         "403": { $ref: "#/components/responses/NotOpen" }
         "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/usage:
+    get:
+      tags: [Usage]
+      operationId: listUsage
+      summary: What an account used and what it cost, the newest first
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          description: First day, in the time zone of the account
+          schema: { type: string, format: date, example: "2027-01-01" }
+        - name: to
+          in: query
+          description: Last day, in the time zone of the account
+          schema: { type: string, format: date, example: "2027-01-31" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of charges for usage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsagePage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/charges/{id}/reverse:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Usage]
+      operationId: reverseCharge
+      summary: Take a charge for usage back
+      description: >-
+        Writes a new charge with the opposite amounts for the same time and gives money, allowance and room below
+        limits back. A charge can be taken back once. An issued invoice stays as it is.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChargeReversal" }
+      responses:
+        "201":
+          description: The opposite charge
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageCharge" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/rerating-jobs:
+    get:
+      tags: [Usage]
+      operationId: listReratingJobs
+      summary: Jobs that price past usage again, the newest first
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/After" }
+      responses:
+        "200":
+          description: One page of jobs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReratingJobPage" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Usage]
+      operationId: planReratingJob
+      summary: Plan to price past usage again
+      description: >-
+        The job first computes the difference and changes nothing. When it is COMPARED another person can approve it,
+        unless dryRun is true. Usage that belongs to an open session is refused with 409 session.open.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewReratingJob" }
+      responses:
+        "202":
+          description: The job, PLANNED
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReratingJob" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/NotJson" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/rerating-jobs/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Usage]
+      operationId: readReratingJob
+      summary: One job with its difference and how far it is
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReratingJob" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/charging/v1/rerating-jobs/{id}/approve:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Usage]
+      operationId: approveReratingJob
+      summary: Let a compared job change the charges
+      description: Only another person than the one who planned it.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The job, APPROVED. It starts by itself
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReratingJob" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/SignInFirst" }
+        "403": { $ref: "#/components/responses/NotOpen" }
+        "404": { $ref: "#/components/responses/NotThere" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/NotAllowed" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /internal/{tenantId}/purchases:
     parameters:
@@ -691,6 +845,126 @@ components:
         tries: { type: integer, example: 1 }
         lastTryAt: { type: string, format: date-time, description: Missing before the first try }
         lastStatus: { type: integer, description: "The HTTP status of the last answer, missing when there was none", example: 204 }
+    ChargeReversal:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, example: The counter of the gateway was wrong }
+    UsageSource: { type: string, enum: [SESSION, EVENT, RECORD, REVERSAL] }
+    UsagePart:
+      type: object
+      description: One step of the rating
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [ALLOWANCE, WALLET, BILL, UNFUNDED, LIMIT] }
+        bucketId: { type: string, format: uuid, description: Missing when no balance took part }
+        units: { type: string, description: "Bytes, seconds or messages of this step", example: "102400" }
+        steps: { type: integer, format: int64, description: How many steps of the price were counted }
+        amount: { type: string, description: The money of this step, example: "0.001200" }
+        before: { type: string, description: "What the allowance had free, the limit had used or the rounding had counted before" }
+        after: { type: string, description: The same after this step }
+    UsageExplanation:
+      type: object
+      required: [offer, price, taxRate, parts]
+      properties:
+        offer: { type: string, description: The offer that gave the price }
+        price: { type: string, description: For one step without tax, example: "0.001" }
+        taxRate: { type: string, example: "0.20" }
+        parts:
+          type: array
+          items: { $ref: "#/components/schemas/UsagePart" }
+        onlineUnits: { type: integer, format: int64, description: What the live session reported in total. Missing for live usage }
+        recordUnits: { type: integer, format: int64, description: What the files reported in total. Missing for live usage }
+        reason: { type: string, description: Why the charge was taken back. Only for staff }
+    UsageCharge:
+      type: object
+      required: [id, accountId, source, ratingGroup, from, at, units, allowanceUnits, net, tax, gross, currency, periodStart, late, ratingVersion, explanation]
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        line: { type: string, description: The number or the access of the line }
+        source: { $ref: "#/components/schemas/UsageSource" }
+        ratingGroup: { type: integer, example: 10 }
+        unit: { $ref: "#/components/schemas/BucketUnit" }
+        from: { type: string, format: date-time }
+        at: { type: string, format: date-time, description: When the usage ended. It decides price and period }
+        units: { $ref: "#/components/schemas/Quantity" }
+        allowanceUnits: { $ref: "#/components/schemas/Quantity" }
+        net: { $ref: "#/components/schemas/Quantity" }
+        tax: { $ref: "#/components/schemas/Quantity" }
+        gross: { $ref: "#/components/schemas/Quantity" }
+        currency: { type: string, example: EUR }
+        periodStart: { type: string, format: date }
+        late: { type: boolean, description: It arrived after its period was closed and goes on the next invoice }
+        reverses: { type: string, format: uuid, description: The charge that this one takes back }
+        reversedBy: { type: string, format: uuid, description: The charge that takes this one back }
+        ratingVersion: { type: integer, description: "1, and one more for each time it was priced again", example: 1 }
+        explanation: { $ref: "#/components/schemas/UsageExplanation" }
+    UsagePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/UsageCharge" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
+    ReratingState: { type: string, enum: [PLANNED, COMPARED, APPROVED, RUNNING, DONE, FAILED] }
+    NewReratingJob:
+      type: object
+      description: Either accountIds or offeringVersionId
+      required: [newOfferingVersionId, from, to, reason]
+      properties:
+        accountIds:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+        offeringVersionId: { type: string, format: uuid, description: Charges that this version of an offer priced }
+        newOfferingVersionId: { type: string, format: uuid, description: The version of an offer to price with now }
+        from: { type: string, format: date, description: "First day, in the time zone of the operator. At most 90 days ago" }
+        to: { type: string, format: date, description: "Last day, in the time zone of the operator" }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        dryRun: { type: boolean, default: false, description: Only compute the difference }
+    ReratingJob:
+      type: object
+      required: [id, newOfferingVersionId, from, to, reason, dryRun, state, requestedBy, requestedAt, currency, doneCharges, doneOldSum, doneNewSum]
+      properties:
+        id: { type: string, format: uuid }
+        accountIds:
+          type: array
+          items: { type: string, format: uuid }
+        offeringVersionId: { type: string, format: uuid }
+        offer: { type: string, description: The offer that is replaced }
+        newOfferingVersionId: { type: string, format: uuid }
+        newOffer: { type: string, description: The offer that prices now }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time, description: Usage that ended before this }
+        reason: { type: string }
+        dryRun: { type: boolean }
+        state: { $ref: "#/components/schemas/ReratingState" }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        approvedBy: { type: string }
+        approvedAt: { type: string, format: date-time }
+        currency: { type: string, example: EUR }
+        charges: { type: integer, description: How many charges are priced again. Missing until the job is COMPARED }
+        oldSum: { type: string, description: What they cost now without tax }
+        newSum: { type: string, description: What they would cost without tax }
+        unfundedUnits: { type: string, description: Units that nobody could pay at the new price }
+        doneCharges: { type: integer, description: How many charges the approved job has replaced }
+        doneOldSum: { $ref: "#/components/schemas/Quantity" }
+        doneNewSum: { $ref: "#/components/schemas/Quantity" }
+        failure: { type: string, enum: [SESSION_OPEN, PRICE_MISSING, RERATING_DAYS], description: Why the job is FAILED }
+        finishedAt: { type: string, format: date-time }
+    ReratingJobPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/ReratingJob" }
+        next: { type: string, description: Give this as after to read the next page. Missing on the last page. }
     NewPurchase:
       type: object
       required: [orderItemId, accountId, subscriptionId, offeringVersionId]

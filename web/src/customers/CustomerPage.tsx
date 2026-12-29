@@ -43,7 +43,7 @@ import {
   When,
   type Failure,
 } from '../ui'
-import { AccountBalances, Accounts } from './Accounts'
+import { AccountBalances, Accounts, AccountUsage } from './Accounts'
 import { CustomerFields, EmailField, PhoneField, PostalFields, StaysHere } from './fields'
 import { BUYS_AS, CONTACTS, contactsOf, ERASURE_REASONS, KINDS, optionsOf, placed, REVEAL_REASONS, STATES, type ContactFields } from './words'
 
@@ -51,6 +51,7 @@ const TABS = [
   { name: 'overview', label: 'Overview' },
   { name: 'accounts', label: 'Accounts' },
   { name: 'balances', label: 'Balances' },
+  { name: 'usage', label: 'Usage' },
   { name: 'contacts', label: 'Contacts' },
 ]
 
@@ -60,6 +61,7 @@ function useMay() {
     write: permissions.includes('customer.write'),
     reveal: permissions.includes('customer.reveal-sensitive'),
     seeBalances: permissions.includes('balance.read'),
+    seeUsage: permissions.includes('usage.read'),
     erase: permissions.includes('customer.erase'),
   }
 }
@@ -513,11 +515,13 @@ function Shown({ customer }: { customer: Customer }) {
           <span className="cl-muted">{accounts.length > 1 ? `${count(accounts.length)} accounts` : (only?.number ?? 'No account')}</span>
         </p>
       </PageHeader>
-      <PageTabs label="About this customer" tabs={TABS.filter(({ name }) => name !== 'balances' || may.seeBalances)} />
+      <PageTabs label="About this customer" tabs={TABS.filter(({ name }) => (name !== 'balances' || may.seeBalances) && (name !== 'usage' || may.seeUsage))} />
       {tab === 'accounts' ? (
         <Accounts customer={customer} mayWrite={may.write} onChanged={() => takeOver()} />
       ) : tab === 'balances' && may.seeBalances ? (
         <AccountBalances customer={customer} />
+      ) : tab === 'usage' && may.seeUsage ? (
+        <AccountUsage customer={customer} />
       ) : tab === 'contacts' ? (
         <Contacts customer={customer} />
       ) : (

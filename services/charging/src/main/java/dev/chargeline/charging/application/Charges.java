@@ -6,10 +6,12 @@ import dev.chargeline.platform.messaging.EventTopic;
 import dev.chargeline.platform.messaging.Message;
 import dev.chargeline.platform.messaging.Outbox;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -37,6 +39,7 @@ public class Charges {
       Instant eventStart,
       Instant eventEnd,
       LocalDate periodStart,
+      LocalDate periodEnd,
       BigDecimal units,
       BigDecimal allowanceUnits,
       BigDecimal moneyUnits,
@@ -73,29 +76,37 @@ public class Charges {
     return database
         .sql(
             """
-      select jsonb_build_object(
-               'id', id, 'source', source, 'sourceRef', source_ref, 'matchId', match_id,
-               'ratingVersion', rating_version,
-               'accountId', account_id, 'subscriptionId', subscription_id,
-               'ratingGroup', rating_group, 'eventStart', event_start, 'eventEnd', event_end,
-               'units', units::text, 'allowanceUnits', allowance_units::text,
-               'moneyUnits', money_units::text, 'billedUnits', billed_units::text,
-               'net', net::text, 'tax', tax::text, 'gross', gross::text, 'currency', currency,
-               'offeringVersionId', offering_version_id, 'taxCategory', tax_category,
-               'periodStart', period_start, 'explanation', explanation, 'reverses', reverses)
-        from charge c
-       where c.account_id = ? and c.source = ? and c.source_ref = any(?)
-         and not exists (
-           select from charge back
-            where back.tenant_id = c.tenant_id and back.source = 'REVERSAL'
-              and back.source_ref = c.id::text and back.event_end = c.event_end)
-      """)
+            select charge_row(c)::text
+              from charge c
+             where c.account_id = ? and c.source = ? and c.source_ref = any(?)
+               and not exists (
+                 select from charge back
+                  where back.tenant_id = c.tenant_id and back.source = 'REVERSAL'
+                    and back.source_ref = c.id::text and back.event_end = c.event_end)
+            """)
         .params(account.id(), source.name(), refs.toArray(String[]::new))
         .query(String.class)
         .list()
         .stream()
         .map(charge -> Json.MAPPER.readValue(charge, Charge.class))
         .toList();
+  }
+
+  Optional<Charge> one(UUID id) {
+    return database
+        .sql("select charge_row(c)::text from charge c where c.id = ?")
+        .param(id)
+        .query(String.class)
+        .optional()
+        .map(charge -> Json.MAPPER.readValue(charge, Charge.class));
+  }
+
+  boolean isReversed(Charge charge) {
+    return database
+        .sql("select exists (select from charge where reverses = ? and event_end = ?)")
+        .params(charge.id(), Timestamp.from(charge.eventEnd()))
+        .query(Boolean.class)
+        .single();
   }
 
   void record(Account account, List<Charge> charges) {
@@ -159,6 +170,7 @@ public class Charges {
         charge.eventStart(),
         charge.eventEnd(),
         charge.periodStart(),
+        charge.periodEnd(),
         charge.units(),
         charge.allowanceUnits(),
         charge.moneyUnits(),

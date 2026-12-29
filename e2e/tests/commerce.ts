@@ -15,9 +15,14 @@ export async function read<Answer>(page: Page, path: string) {
   return (await answer.json()) as Answer
 }
 
-export async function send<Answer>(page: Page, method: 'POST' | 'PUT', path: string, { data, version }: { data?: object; version?: string } = {}) {
+interface Wish {
+  data?: object
+  version?: string
+}
+
+export async function call<Answer>(page: Page, method: 'POST' | 'PUT', path: string, { data, version }: Wish = {}) {
   const token = (await page.context().cookies()).find(({ name }) => name === '__Host-cl-csrf')?.value ?? ''
-  const answer = await page.request.fetch(`${COMMERCE}${path}`, {
+  const answer = await page.request.fetch(path, {
     method,
     headers: {
       'X-XSRF-TOKEN': token,
@@ -29,6 +34,8 @@ export async function send<Answer>(page: Page, method: 'POST' | 'PUT', path: str
   expect(answer.ok(), await answer.text()).toBe(true)
   return (await answer.json()) as Answer
 }
+
+export const send = <Answer>(page: Page, method: 'POST' | 'PUT', path: string, wish: Wish = {}) => call<Answer>(page, method, `${COMMERCE}${path}`, wish)
 
 export function make<Answer>(page: Page, path: string, data: object) {
   return send<Answer>(page, 'POST', path, { data })
