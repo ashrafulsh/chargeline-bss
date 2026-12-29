@@ -44,6 +44,8 @@ test('an agent creates a customer, finds them by address and sees nothing privat
 
   await page.goto('/console/customers')
   await page.getByLabel(SEARCH).fill(email)
+  await page.getByLabel(SEARCH).press('Enter')
+  await expect(page.getByRole('row')).toHaveCount(2)
   await page.getByRole('link', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   await page.goto('/console/customers')
