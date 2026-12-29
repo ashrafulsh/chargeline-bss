@@ -22,11 +22,16 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
@@ -85,20 +90,35 @@ public class Periods {
 
   Optional<SessionScene> upToDate(
       Supplier<Optional<SessionScene>> scene, List<Use> uses, Instant now) {
-    Optional<SessionScene> found = scene.get();
-    if (found.isEmpty()) {
-      return found;
+    return allUpToDate(() -> scene.get().stream().toList(), List.of(uses), now).stream()
+        .findFirst();
+  }
+
+  List<SessionScene> allUpToDate(
+      Supplier<List<SessionScene>> scenes, List<List<Use>> uses, Instant now) {
+    List<SessionScene> found = scenes.get();
+    Collection<Account> behind =
+        found.stream()
+            .filter(scene -> isDue(scene.account(), now) || scene.policies().isEmpty())
+            .map(SessionScene::account)
+            .collect(Collectors.toMap(Account::id, Function.identity(), (one, same) -> one))
+            .values();
+    if (!behind.isEmpty()) {
+      behind.forEach(account -> arrange(account, false));
+      found = scenes.get();
     }
-    if (isDue(found.get().account(), now) || found.get().policies().isEmpty()) {
-      arrange(found.get().account(), false);
-      found = scene.get();
+    Map<String, Bucket> missing = new LinkedHashMap<>();
+    for (int number = 0; number < found.size(); number++) {
+      found
+          .get(number)
+          .missingCaps(uses.get(number), now, () -> Uuid7.at(now))
+          .forEach(cap -> missing.putIfAbsent(cap.sourceRef(), cap));
     }
-    List<Bucket> missing = found.orElseThrow().missingCaps(uses, now, () -> Uuid7.at(now));
     if (missing.isEmpty()) {
       return found;
     }
-    book.openCaps(missing);
-    return scene.get();
+    book.openCaps(List.copyOf(missing.values()));
+    return scenes.get();
   }
 
   private static boolean isDue(Account account, Instant now) {

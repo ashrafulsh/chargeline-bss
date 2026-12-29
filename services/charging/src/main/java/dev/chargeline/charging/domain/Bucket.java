@@ -2,6 +2,7 @@ package dev.chargeline.charging.domain;
 
 import dev.chargeline.rating.RatingGroup;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -76,6 +77,7 @@ public record Bucket(
     }
   }
 
+  public static final Duration USED_LATE = Duration.ofDays(90);
   private static final Instant FOR_EVER = Instant.parse("9999-12-31T00:00:00Z");
   private static final int AFTER_ALLOWANCES = 100;
   private static final List<Integer> ALL_PAID_USE =
@@ -204,6 +206,10 @@ public record Bucket(
 
   public String capCode() {
     return kind == Kind.CAP ? sourceRef.substring(sourceRef.lastIndexOf(':') + 1) : null;
+  }
+
+  boolean isClosedFor(Instant now) {
+    return kind.role() == Role.FUNDING && !validTo.isAfter(now.minus(USED_LATE));
   }
 
   boolean covers(Instant at) {

@@ -464,3 +464,20 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/suspense-high.md }
         annotations:
           summary: 'The share of records in suspense in a file of {{ $labels.source }} is {{ $values.value.Value }}.'
+      - uid: marker-late
+        title: A billing period is not closed for its invoices
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cl_marker_wait_seconds)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [1800] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/marker-late.md }
+        annotations:
+          summary: 'A cut-off marker has been waiting for {{ $values.value.Value }} seconds. No invoice of that period can be made.'

@@ -46,7 +46,11 @@ import tools.jackson.databind.node.ObjectNode;
 
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
-    properties = {"chargeline.charging.renewal-pause=1h", "chargeline.charging.warm-up=0s"})
+    properties = {
+      "chargeline.charging.renewal-pause=1h",
+      "chargeline.charging.warm-up=0s",
+      "chargeline.markers.enabled=false"
+    })
 @AutoConfigureRestTestClient
 @Import(RoundTrips.class)
 @ContextConfiguration(initializers = LocalServices.class)
@@ -101,6 +105,11 @@ abstract class ChargingTest {
     @Bean
     EventTopic accountsOfCommerce() {
       return ACCOUNTS;
+    }
+
+    @Bean
+    EventTopic usageOfMediation() {
+      return EventTopic.kept("mediation.usage.v1", Duration.ofDays(14));
     }
 
     @Bean
@@ -377,7 +386,7 @@ abstract class ChargingTest {
   List<JsonNode> sent(String type) {
     return owner()
         .queryForList(
-            "select payload::text from outbox_event where tenant_id = ? and type = ? order by id",
+            "select payload::text from outbox_event where tenant_id = ? and type = ? and not held order by id",
             String.class,
             operator,
             type)

@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
       BalanceController.class,
       SessionController.class,
       PurchaseController.class,
-      CapController.class
+      CapController.class,
+      UsageController.class
     })
 class ChargingProblems {
 
@@ -39,6 +40,16 @@ class ChargingProblems {
       case WALLET_INSUFFICIENT -> of(HttpStatus.CONFLICT, "wallet.insufficient", refused);
       case PURCHASE_CANCELLED -> of(HttpStatus.CONFLICT, "purchase.cancelled", refused);
       case PURCHASE_NOT_POSSIBLE -> of(HttpStatus.CONFLICT, "purchase.not-possible", refused);
+      case CHARGE_UNKNOWN -> of(HttpStatus.NOT_FOUND, "charge.unknown", refused);
+      case CHARGE_NOT_USAGE -> of(HttpStatus.CONFLICT, "charge.not-usage", refused);
+      case CHARGE_REVERSED -> of(HttpStatus.CONFLICT, "charge.reversed", refused);
+      case SESSION_OPEN -> of(HttpStatus.CONFLICT, "session.open", refused);
+      case OFFER_UNKNOWN -> of(HttpStatus.NOT_FOUND, "offer.unknown", refused);
+      case PRICE_MISSING -> of(HttpStatus.UNPROCESSABLE_CONTENT, "price.missing", refused);
+      case RERATING_UNKNOWN -> of(HttpStatus.NOT_FOUND, "rerating.unknown", refused);
+      case RERATING_NOT_WAITING -> of(HttpStatus.CONFLICT, "rerating.not-waiting", refused);
+      case RERATING_SCOPE -> of(HttpStatus.UNPROCESSABLE_CONTENT, "rerating.scope", refused);
+      case RERATING_DAYS -> of(HttpStatus.UNPROCESSABLE_CONTENT, "rerating.days", refused);
       case NOT_ARRIVED -> of(HttpStatus.SERVICE_UNAVAILABLE, "not-arrived-yet", refused);
     };
   }

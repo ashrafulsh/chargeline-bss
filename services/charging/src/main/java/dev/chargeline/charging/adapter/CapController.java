@@ -79,11 +79,7 @@ class CapController implements CapsApi {
   @RequiresPermission(Permission.USAGE_UNFUNDED_READ)
   public ResponseEntity<UnfundedPage> listUnfundedUsage(
       LocalDate from, LocalDate to, UnfundedReason reason, Integer limit, String after) {
-    requireYear(from);
-    requireYear(to);
-    if (from != null && to != null && from.isAfter(to)) {
-      throw invalid("The first day is after the last day.");
-    }
+    requireDays(from, to);
     int size = Cursors.size(limit);
     String list = "unfunded " + from + " " + to + " " + reason;
     List<String> last = cursors.read(list, after, 2);
@@ -102,6 +98,14 @@ class CapController implements CapsApi {
     Entry end = found.get(size - 1);
     return ResponseEntity.ok(
         page.next(cursors.after(list, end.at().toString(), end.id().toString())));
+  }
+
+  static void requireDays(LocalDate from, LocalDate to) {
+    requireYear(from);
+    requireYear(to);
+    if (from != null && to != null && from.isAfter(to)) {
+      throw invalid("The first day is after the last day.");
+    }
   }
 
   private static void requireYear(LocalDate day) {

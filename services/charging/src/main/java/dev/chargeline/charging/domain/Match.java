@@ -114,6 +114,13 @@ public record Match(
         liveSession, openedAt, fromAt, toAt, endedAt, finalRecord, onlineUnits, recordUnits, all);
   }
 
+  Match countedFromZero() {
+    Map<UUID, Long> none = new HashMap<>();
+    counters.keySet().forEach(price -> none.put(price, 0L));
+    return with(
+        liveSession, openedAt, fromAt, toAt, endedAt, finalRecord, onlineUnits, recordUnits, none);
+  }
+
   private Instant laterEnd(Instant end) {
     return endedAt == null ? end : later(endedAt, end);
   }

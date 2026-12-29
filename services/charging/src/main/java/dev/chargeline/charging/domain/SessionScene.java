@@ -32,6 +32,23 @@ public record SessionScene(
     return without(ratingGroup, at).findAny().isEmpty();
   }
 
+  SessionScene with(List<Bucket> nowInBuckets, List<Match> nowInRows) {
+    return new SessionScene(
+        account,
+        openSessions,
+        line,
+        session,
+        operation,
+        nowInBuckets,
+        policies,
+        held,
+        known,
+        matches,
+        nowInRows,
+        earlier,
+        chargingIdUsed);
+  }
+
   public List<Bucket> missingCaps(List<Use> uses, Instant now, Supplier<UUID> ids) {
     Map<String, Bucket> missing = new LinkedHashMap<>();
     for (Use use : uses) {

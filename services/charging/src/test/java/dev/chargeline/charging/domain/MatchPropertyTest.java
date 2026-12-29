@@ -163,21 +163,20 @@ class MatchPropertyTest {
     @Override
     void record(Piece piece, boolean isFinal) {
       apply(
-          RecordTurn.of(
-              scene(null),
-              new UsageRecord(
-                  id().toString(),
-                  line.id(),
-                  ID,
-                  Match.Kind.SESSION,
-                  10,
-                  piece.units(),
-                  piece.start(),
-                  piece.end(),
-                  isFinal),
-              version -> Optional.of(PLAN),
-              LATER,
-              this::id));
+          new RecordTurn(version -> Optional.of(PLAN), LATER, this::id)
+              .book(
+                  scene(null),
+                  new UsageRecord(
+                      id().toString(),
+                      line.id(),
+                      ID,
+                      Match.Kind.SESSION,
+                      10,
+                      piece.units(),
+                      piece.start(),
+                      piece.end(),
+                      isFinal))
+              .work());
     }
 
     @Override

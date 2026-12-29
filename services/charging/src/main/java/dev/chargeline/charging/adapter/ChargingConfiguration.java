@@ -3,9 +3,11 @@ package dev.chargeline.charging.adapter;
 import dev.chargeline.charging.application.BookCheck;
 import dev.chargeline.charging.application.CapPolicies;
 import dev.chargeline.charging.application.Charges;
+import dev.chargeline.charging.application.Markers;
 import dev.chargeline.charging.application.Notices;
 import dev.chargeline.charging.application.PeriodKeeper;
 import dev.chargeline.charging.application.Periods;
+import dev.chargeline.charging.application.Reratings;
 import dev.chargeline.charging.application.SessionWatch;
 import dev.chargeline.charging.application.Sweeper;
 import dev.chargeline.charging.application.TaxRates;
@@ -42,6 +44,11 @@ class ChargingConfiguration {
   }
 
   @Bean
+  JobQueue reratingQueue() {
+    return Reratings.QUEUE;
+  }
+
+  @Bean
   ApplicationRunner periodsAreRenewed(
       PeriodKeeper keeper,
       @Qualifier("messagingScheduler") TaskScheduler scheduler,
@@ -70,6 +77,15 @@ class ChargingConfiguration {
       ThreadPoolTaskScheduler sweepScheduler,
       @Value("${chargeline.sweeper.pause}") Duration pause) {
     return started -> sweepScheduler.scheduleWithFixedDelay(sweeper::work, pause);
+  }
+
+  @Bean
+  @ConditionalOnBooleanProperty("chargeline.markers.enabled")
+  ApplicationRunner periodsAreCut(
+      Markers markers,
+      @Qualifier("messagingScheduler") TaskScheduler scheduler,
+      @Value("${chargeline.markers.pause}") Duration pause) {
+    return started -> scheduler.scheduleWithFixedDelay(markers::work, pause);
   }
 
   @Bean

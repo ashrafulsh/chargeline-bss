@@ -60,7 +60,20 @@ final class Booking {
       int group,
       Instant from,
       Instant to,
-      long bookedBefore) {
+      long bookedBefore,
+      int version,
+      Plan offer) {
+
+    Usage(
+        UUID session,
+        Charge.Source source,
+        String ref,
+        int group,
+        Instant from,
+        Instant to,
+        long bookedBefore) {
+      this(session, source, ref, group, from, to, bookedBefore, 1, null);
+    }
 
     Optional<RatingGroup> known() {
       return Arrays.stream(RatingGroup.values()).filter(one -> one.code() == group).findFirst();
@@ -141,7 +154,8 @@ final class Booking {
       free(usage, match, due);
       return new Booked(match, Map.of());
     }
-    Optional<Priced> priced = known == null ? Optional.empty() : priceOf(known, at);
+    Optional<Priced> priced =
+        known == null ? Optional.empty() : priceOf(plansFor(usage, at), known);
     if (priced.isEmpty()) {
       unpaid(usage, Unpaid.NO_PRICE, match, due, null, at);
       return new Booked(match, Map.of());
@@ -224,11 +238,7 @@ final class Booking {
 
   private void free(Usage usage, Match match, long due) {
     Optional<Plan> plan =
-        itemsAt(usage.to()).stream()
-            .map(item -> plans.apply(item.offeringVersionId()))
-            .flatMap(Optional::stream)
-            .filter(one -> !one.prices().isEmpty())
-            .findFirst();
+        plansFor(usage, usage.to()).filter(one -> !one.prices().isEmpty()).findFirst();
     if (plan.isEmpty()) {
       unpaid(usage, Unpaid.NO_PRICE, match, due, null, usage.to());
       return;
@@ -260,12 +270,13 @@ final class Booking {
       BigDecimal gross,
       Explanation explanation) {
     Instant end = usage.to();
+    Cycle.Running period = account.cycle().at(ratedAt(end));
     return new Charge(
         ids.get(),
         usage.source(),
         usage.ref(),
         match.id(),
-        1,
+        usage.version(),
         account.id(),
         line.id(),
         usage.group(),
@@ -281,8 +292,9 @@ final class Booking {
         account.currency(),
         plan.versionId(),
         taxCategory,
-        account.cycle().at(ratedAt(end)).days().start(),
-        explanation,
+        period.days().start(),
+        period.days().end(),
+        usage.source() == Charge.Source.RECORD ? explanation.of(match) : explanation,
         null);
   }
 
@@ -358,6 +370,7 @@ final class Booking {
             units,
             value,
             usage.ref(),
+            usage.version(),
             at));
   }
 
@@ -428,9 +441,21 @@ final class Booking {
   }
 
   Optional<Priced> priceOf(RatingGroup group, Instant at) {
+    return priceOf(plansAt(at), group);
+  }
+
+  private Stream<Plan> plansFor(Usage usage, Instant at) {
+    return usage.offer() == null ? plansAt(at) : Stream.of(usage.offer());
+  }
+
+  private Stream<Plan> plansAt(Instant at) {
     return itemsAt(at).stream()
         .map(item -> plans.apply(item.offeringVersionId()))
-        .flatMap(Optional::stream)
+        .flatMap(Optional::stream);
+  }
+
+  private static Optional<Priced> priceOf(Stream<Plan> offers, RatingGroup group) {
+    return offers
         .flatMap(
             plan ->
                 plan.prices().stream()

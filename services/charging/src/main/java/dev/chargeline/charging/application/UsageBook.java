@@ -3,6 +3,8 @@ package dev.chargeline.charging.application;
 import dev.chargeline.charging.domain.Account;
 import dev.chargeline.charging.domain.Bucket;
 import dev.chargeline.charging.domain.Crossing;
+import dev.chargeline.charging.domain.RecordTurn;
+import dev.chargeline.charging.domain.Rerating;
 import dev.chargeline.charging.domain.SessionOutcome.Unfunded;
 import dev.chargeline.charging.domain.SessionOutcome.Unpaid;
 import dev.chargeline.charging.domain.SessionOutcome.Work;
@@ -20,6 +22,7 @@ import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.node.ObjectNode;
 
 @Component
 class UsageBook {
@@ -89,13 +92,48 @@ class UsageBook {
 
   void write(SessionScene scene, Work work) {
     Account account = scene.account();
-    table.write(
-        work,
-        outbox.prepared(Charges.TOPIC, Charges.messages(account, work.charges())),
-        told(work.unfunded(), account, scene.line().id()));
+    table.write(work, ofCharges(account, work), ofUnfunded(scene, work));
     count(work.unfunded());
-    if (!work.crossings().isEmpty()) {
-      List<String> made = table.cross(crossed(account, work.crossings()));
+    cross(crossed(account, work.crossings()));
+  }
+
+  void write(List<RecordTurn.Turn> turns) {
+    long late =
+        table.write(
+            turns.stream().map(turn -> outcome(turn.scene(), turn.work())).toList(),
+            turns.stream().map(RecordTurn.Turn::booked).toList());
+    afterCommit(() -> metrics.counter("cl.late.usage").increment(late));
+    count(turns.stream().flatMap(turn -> turn.work().unfunded().stream()).toList());
+    cross(
+        turns.stream()
+            .flatMap(turn -> crossed(turn.scene().account(), turn.work().crossings()).stream())
+            .toList());
+  }
+
+  void rerate(List<Rerating.Turn> turns) {
+    table.rerate(turns.stream().map(turn -> outcome(turn.scene(), turn.work())).toList());
+    count(turns.stream().flatMap(turn -> turn.work().unfunded().stream()).toList());
+    cross(
+        turns.stream()
+            .flatMap(turn -> crossed(turn.scene().account(), turn.work().crossings()).stream())
+            .toList());
+  }
+
+  private ObjectNode outcome(SessionScene scene, Work work) {
+    return SessionTable.outcome(work, ofCharges(scene.account(), work), ofUnfunded(scene, work));
+  }
+
+  private List<Outbox.Row> ofCharges(Account account, Work work) {
+    return outbox.prepared(Charges.TOPIC, Charges.messages(account, work.charges()));
+  }
+
+  private List<Outbox.Row> ofUnfunded(SessionScene scene, Work work) {
+    return told(work.unfunded(), scene.account(), scene.line().id());
+  }
+
+  private void cross(List<Crossed> crossings) {
+    if (!crossings.isEmpty()) {
+      List<String> made = table.cross(crossings);
       afterCommit(
           () -> made.forEach(kind -> metrics.counter("cl.thresholds", "kind", kind).increment()));
     }

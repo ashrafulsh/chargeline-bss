@@ -297,3 +297,27 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 
 [[operations]]
 include-operation-id = "rejectDiscard"
 checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "listUsage"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "reverseCharge"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "listReratingJobs"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 400, 401, 403, 503]
+
+[[operations]]
+include-operation-id = "planReratingJob"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]
+
+[[operations]]
+include-operation-id = "readReratingJob"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 503]
+
+[[operations]]
+include-operation-id = "approveReratingJob"
+checks.positive_data_acceptance.expected-statuses = ["2xx", 401, 403, 404, 409, 422, 503]

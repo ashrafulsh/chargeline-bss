@@ -31,6 +31,7 @@ public record Charge(
     UUID offeringVersionId,
     String taxCategory,
     LocalDate periodStart,
+    LocalDate periodEnd,
     Explanation explanation,
     UUID reverses) {
 
@@ -49,7 +50,39 @@ public record Charge(
       BigDecimal taxRate,
       Integer days,
       Integer daysInPeriod,
-      List<Part> parts) {}
+      List<Part> parts,
+      Long onlineUnits,
+      Long recordUnits,
+      String reason) {
+
+    Explanation(
+        String offer,
+        BigDecimal price,
+        BigDecimal taxRate,
+        Integer days,
+        Integer daysInPeriod,
+        List<Part> parts) {
+      this(offer, price, taxRate, days, daysInPeriod, parts, null, null, null);
+    }
+
+    Explanation of(Match match) {
+      return new Explanation(
+          offer,
+          price,
+          taxRate,
+          days,
+          daysInPeriod,
+          parts,
+          match.onlineUnits(),
+          match.recordUnits(),
+          reason);
+    }
+
+    Explanation because(String why) {
+      return new Explanation(
+          offer, price, taxRate, days, daysInPeriod, parts, onlineUnits, recordUnits, why);
+    }
+  }
 
   public record Part(
       Kind kind,
@@ -67,6 +100,31 @@ public record Charge(
       UNFUNDED,
       LIMIT
     }
+
+    BigDecimal taken() {
+      return switch (kind) {
+        case ALLOWANCE -> units;
+        case WALLET, LIMIT -> amount;
+        case BILL, UNFUNDED -> BigDecimal.ZERO;
+      };
+    }
+  }
+
+  public boolean isUsage() {
+    return ratingGroup != null && source != Source.REVERSAL;
+  }
+
+  public List<Movement> givingBack() {
+    return explanation.parts().stream()
+        .filter(part -> part.taken().signum() != 0)
+        .map(
+            part ->
+                Movement.used(part.bucketId(), Movement.Kind.REVERSAL, part.taken().negate(), id))
+        .toList();
+  }
+
+  public Charge reversed(UUID by, String why) {
+    return reversed(by, explanation.because(why));
   }
 
   public static Charge renewal(UUID id, Account account, Opening opening) {
@@ -84,6 +142,7 @@ public record Charge(
         opening.plan().versionId(),
         payment.price().taxCategory(),
         period.periodStart(),
+        opening.period().periodEnd(),
         new Explanation(
             opening.plan().name(),
             payment.price().net(),
@@ -107,6 +166,7 @@ public record Charge(
         plan.versionId(),
         price.taxCategory(),
         account.cycle().at(now).days().start(),
+        account.cycle().at(now).days().end(),
         new Explanation(plan.name(), price.net(), price.taxRate(), null, null, null));
   }
 
@@ -121,7 +181,8 @@ public record Charge(
       BigDecimal gross,
       UUID offer,
       String taxCategory,
-      LocalDate period,
+      LocalDate periodStart,
+      LocalDate periodEnd,
       Explanation explanation) {
     return new Charge(
         id,
@@ -144,12 +205,17 @@ public record Charge(
         account.currency(),
         offer,
         taxCategory,
-        period,
+        periodStart,
+        periodEnd,
         explanation,
         null);
   }
 
   public Charge reversed(UUID by) {
+    return reversed(by, explanation);
+  }
+
+  private Charge reversed(UUID by, Explanation told) {
     return new Charge(
         by,
         Source.REVERSAL,
@@ -172,7 +238,8 @@ public record Charge(
         offeringVersionId,
         taxCategory,
         periodStart,
-        explanation,
+        periodEnd,
+        told,
         id);
   }
 }
