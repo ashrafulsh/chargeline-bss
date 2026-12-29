@@ -142,6 +142,7 @@ public class Markers {
                       from jsonb_to_recordset(cast(? as jsonb)) as c (
                         "cycleDay" smallint, "periodStart" date, "periodEnd" date,
                         "cutAt" timestamptz, "holdHours" smallint)
+                     limit 31
                     on conflict do nothing
                     returning cycle_day
                     """)

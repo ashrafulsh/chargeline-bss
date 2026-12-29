@@ -212,15 +212,14 @@ class SessionTable {
   }
 
   List<SessionScene> scenesOf(List<Affected> rows, Instant now) {
-    return database
-        .sql("select record_scenes(cast(? as jsonb), cast(? as timestamptz))::text")
-        .param(Json.text(rows.stream().map(SessionTable::asked).toList()))
-        .param(now.toString())
-        .query(String.class)
-        .single()
-        .transform(found -> Json.MAPPER.readValue(found, FoundRecords.class))
-        .scenes()
-        .stream()
+    String found =
+        database
+            .sql("select record_scenes(cast(? as jsonb), cast(? as timestamptz))::text")
+            .param(Json.text(rows.stream().map(SessionTable::asked).toList()))
+            .param(now.toString())
+            .query(String.class)
+            .single();
+    return Json.MAPPER.readValue(found, FoundRecords.class).scenes().stream()
         .map(Found::scene)
         .toList();
   }
